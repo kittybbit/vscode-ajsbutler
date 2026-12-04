@@ -22,14 +22,14 @@ columns with the existing column selector.
 
   <!-- markdownlint-disable MD013 MD060 -->
 
-  | Profile | Purpose and representative existing columns |
-  | --- | --- |
-  | Basic information | Identify units and review comments |
-  | Execution environment | Check the execution agent, user, working path, and environment settings |
+  | Profile                       | Purpose and representative existing columns                                        |
+  | ----------------------------- | ---------------------------------------------------------------------------------- |
+  | Basic information             | Identify units and review comments                                                 |
+  | Execution environment         | Check the execution agent, user, working path, and environment settings            |
   | Abnormal completion and retry | Check end judgment, retry enablement, return-code range, retry count, and interval |
-  | Schedule | Check execution dates, start times, and start conditions |
-  | Event jobs | Check event reception, file monitoring, and wait settings |
-  | File transfer | Check source, destination, and auto-delete where applicable |
+  | Schedule                      | Check execution dates, start times, and start conditions                           |
+  | Event jobs                    | Check event reception, file monitoring, and wait settings                          |
+  | File transfer                 | Check source, destination, and auto-delete where applicable                        |
 
   <!-- markdownlint-enable MD013 MD060 -->
 
