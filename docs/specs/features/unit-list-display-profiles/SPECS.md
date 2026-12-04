@@ -38,7 +38,10 @@ columns with the existing column selector.
   existing individual and group column controls still work after application.
   Profile controls apply a set on demand. The column controls continue to
   show actual visibility after manual edits. Users can restore the existing
-  all-columns default.
+  all-columns default or hide all hideable columns. A compact profile choice,
+  both bulk actions, and Close stay available while the individual column
+  groups scroll. Applying a profile returns the choice to its prompt, keeps
+  focus there, and supports reapplying the same profile after manual edits.
 - **PROFILES-03**: The list opens with its existing default visibility. Applying
   a profile keeps the selected unit, current sort, search query, and tree
   context. Search continues to use the existing column visibility rules for
