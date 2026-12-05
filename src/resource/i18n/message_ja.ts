@@ -305,6 +305,14 @@ const jaValues = [
   "フローが大きすぎるため PNG で出力できません。",
   "フロー図を保存",
   "フロー図をコピー",
+  "表示列プロファイルを選択",
+  "表示列プロファイル",
+  "基本情報",
+  "実行環境",
+  "異常終了・リトライ",
+  "スケジュール",
+  "イベントジョブ",
+  "ファイル転送",
 ] as const;
 const messageKeys = Object.keys(en) as Array<keyof typeof en>;
 

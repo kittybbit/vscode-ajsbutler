@@ -9,6 +9,10 @@ import {
   getDisplayColumnSelectorControlLabels,
   getVisibleColumnSelectorColumns,
 } from "../../presentation/webview/editor/ajsTable/DisplayColumnSelector";
+import { setColumnVisibilityProfile } from "../../presentation/webview/editor/ajsTable/tableColumnActions";
+import { unitListColumnProfiles } from "../../presentation/webview/editor/ajsTable/tableColumnProfiles";
+import { unitInformationMessage } from "../../presentation/webview/editor/unitInformationLocalization";
+import { resolveTableGridRestorationFocus } from "../../presentation/webview/editor/ajsTable/navigation";
 import {
   getFixedTableVirtuosoStyle,
   getSearchHitCellSx,
@@ -126,6 +130,87 @@ suite("AJS Table Header", () => {
     assert.deepStrictEqual(createColumnVisibilityUpdate(["group.a"], true), {
       "group.a": true,
     });
+  });
+
+  test("replaces hideable column visibility with a selected profile", () => {
+    const columns = [
+      { id: "#", getCanHide: () => false },
+      { id: "group1.col1", getCanHide: () => true },
+      { id: "group2.col1", getCanHide: () => true },
+      { id: "group3.col1", getCanHide: () => true },
+    ];
+    const updates: unknown[] = [];
+    const table = {
+      getAllLeafColumns: () => columns,
+      setColumnVisibility: (update: unknown) => updates.push(update),
+    };
+
+    setColumnVisibilityProfile(table as never, ["group1.col1", "group2.col1"]);
+    setColumnVisibilityProfile(table as never, ["group1.col1"]);
+
+    assert.deepStrictEqual(updates, [
+      {
+        "group1.col1": true,
+        "group2.col1": true,
+        "group3.col1": false,
+      },
+      {
+        "group1.col1": true,
+        "group2.col1": false,
+        "group3.col1": false,
+      },
+    ]);
+  });
+
+  test("restores focus to a visible column when a profile hides the focused column", () => {
+    const basicProfileColumnIds = unitListColumnProfiles[0].columnIds;
+    const focus = resolveTableGridRestorationFocus(
+      { kind: "cell", absolutePath: "/root/job", columnId: "group2.col4" },
+      "/root/job",
+      ["/root/job"],
+      ["#", ...basicProfileColumnIds],
+      ["#"],
+    );
+
+    assert.deepStrictEqual(focus, {
+      kind: "cell",
+      absolutePath: "/root/job",
+      columnId: "#",
+    });
+  });
+
+  test("localizes each built-in column profile", () => {
+    assert.strictEqual(
+      unitInformationMessage("a11y.table.columnProfilesTitle", "en"),
+      "Column profiles",
+    );
+    assert.strictEqual(
+      unitInformationMessage("a11y.table.columnProfilesTitle", "ja"),
+      "表示列プロファイル",
+    );
+    const englishLabels = unitListColumnProfiles.map((profile) =>
+      unitInformationMessage(profile.labelKey, "en"),
+    );
+    const japaneseLabels = unitListColumnProfiles.map((profile) =>
+      unitInformationMessage(profile.labelKey, "ja"),
+    );
+
+    assert.deepStrictEqual(englishLabels, [
+      "Basic information",
+      "Execution environment",
+      "Abnormal completion and retry",
+      "Schedule",
+      "Event jobs",
+      "File transfer",
+    ]);
+    assert.deepStrictEqual(japaneseLabels, [
+      "基本情報",
+      "実行環境",
+      "異常終了・リトライ",
+      "スケジュール",
+      "イベントジョブ",
+      "ファイル転送",
+    ]);
   });
 
   test("preserves localized display-column controls and fallback", () => {

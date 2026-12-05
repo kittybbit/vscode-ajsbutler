@@ -283,6 +283,167 @@ suite("Table shell integration", () => {
     assert.ok(view.getByRole("dialog"));
   });
 
+  test("applies a display profile without losing list context or CSV columns", async () => {
+    const eventBridge = createViewerEventBridge();
+    const postedMessages: unknown[] = [];
+    window.EventBridge = eventBridge;
+    window.vscode = {
+      postMessage: (message: unknown) => postedMessages.push(message),
+    } as never;
+    const previousClipboard = Object.getOwnPropertyDescriptor(
+      navigator,
+      "clipboard",
+    );
+    let copiedCsv = "";
+    Object.defineProperty(navigator, "clipboard", {
+      configurable: true,
+      value: {
+        writeText: async (value: string) => {
+          copiedCsv = value;
+        },
+      },
+    });
+
+    try {
+      const view = renderTableViewer();
+      await dispatchTableDocument(
+        eventBridge,
+        toUnitListDocumentDto(parseAjsDocumentForTest(definition)),
+        postedMessages,
+      );
+      await waitFor(() =>
+        assert.ok(view.getByRole("grid", { name: "Unit list" })),
+      );
+
+      const nameHeader = view.getByRole("columnheader", {
+        name: /Unit name/,
+      });
+      fireEvent.click(within(nameHeader).getByRole("button"));
+      await waitFor(() =>
+        assert.strictEqual(nameHeader.getAttribute("aria-sort"), "ascending"),
+      );
+
+      const searchInput = view.getByPlaceholderText(
+        /search unit list/i,
+      ) as HTMLInputElement;
+      fireEvent.change(searchInput, { target: { value: "example" } });
+      fireEvent.keyUp(searchInput, { key: "Enter" });
+      await waitFor(() => assert.ok(view.getByLabelText("1 / 1")));
+
+      const selectedRow = getTableRowByCellText(view.container, "leaf-job");
+      assert.strictEqual(selectedRow.getAttribute("aria-selected"), "true");
+      const treeItem = getUnitTreeItemByAbsolutePath(
+        view.container,
+        "/root/jobnet/leaf-job",
+      );
+      const selectedTreeState = treeItem.getAttribute("aria-selected");
+
+      const selectorButton = view.getByRole("button", {
+        name: "Select display columns.",
+      });
+      selectorButton.focus();
+      fireEvent.click(selectorButton);
+      const profileSelect = view.getByRole("combobox", {
+        name: "Select a column profile",
+      }) as HTMLSelectElement;
+      profileSelect.focus();
+      fireEvent.change(profileSelect, {
+        target: { value: "basicInformation" },
+      });
+      assert.ok(
+        document.activeElement === profileSelect,
+        "applying a profile keeps focus on the selector while it stays open",
+      );
+      assert.strictEqual(profileSelect.value, "");
+      fireEvent.click(
+        view.getByRole("button", { name: "Close column selector." }),
+      );
+
+      await waitFor(() =>
+        assert.ok(
+          document.activeElement === selectorButton,
+          "closing the selector restores focus to its opener",
+        ),
+      );
+      assert.strictEqual(searchInput.value, "example");
+      assert.ok(view.getByLabelText("1 / 1"));
+      assert.strictEqual(
+        getTableRowByCellText(view.container, "leaf-job").getAttribute(
+          "aria-selected",
+        ),
+        "true",
+      );
+      assert.strictEqual(
+        getUnitTreeItemByAbsolutePath(
+          view.container,
+          "/root/jobnet/leaf-job",
+        ).getAttribute("aria-selected"),
+        selectedTreeState,
+      );
+      assert.strictEqual(
+        view
+          .getByRole("columnheader", { name: /Unit name/ })
+          .getAttribute("aria-sort"),
+        "ascending",
+      );
+      assert.ok(document.activeElement === selectorButton);
+
+      selectorButton.focus();
+      fireEvent.click(selectorButton);
+      fireEvent.click(
+        view
+          .getAllByText("Unit common definition information")
+          .at(-1) as HTMLElement,
+      );
+      const commentSwitch = view.getByRole("switch", {
+        name: "Comment",
+      }) as HTMLInputElement;
+      const execAgentSwitch = view.getByRole("switch", {
+        name: "Exec-agent",
+      }) as HTMLInputElement;
+      const manualProfileSelect = view.getByRole("combobox", {
+        name: "Select a column profile",
+      }) as HTMLSelectElement;
+      assert.strictEqual(commentSwitch.checked, true);
+      assert.strictEqual(execAgentSwitch.checked, false);
+      fireEvent.click(execAgentSwitch);
+      assert.strictEqual(manualProfileSelect.value, "");
+      fireEvent.click(
+        view.getByRole("button", { name: "Close column selector." }),
+      );
+      await waitFor(() => assert.ok(document.activeElement === selectorButton));
+
+      fireEvent.click(
+        view.getByRole("button", {
+          name: "Copy the contents to clipboard as CSV.",
+        }),
+      );
+      await waitFor(() => assert.ok(copiedCsv));
+      assert.match(copiedCsv, /Unit name/);
+      assert.match(copiedCsv, /Complete name of upper unit/);
+      assert.match(copiedCsv, /Unit type/);
+      assert.match(copiedCsv, /Comment/);
+      assert.match(copiedCsv, /Exec-agent/);
+      assert.doesNotMatch(copiedCsv, /Start Condition/);
+
+      fireEvent.click(
+        view.getByRole("button", {
+          name: "Save the contents as CSV.",
+        }),
+      );
+      const saveRequest = postedMessages.find((message) =>
+        isViewerMessage(message, "save"),
+      ) as { data?: unknown } | undefined;
+      assert.strictEqual(saveRequest?.data, copiedCsv);
+    } finally {
+      if (previousClipboard) {
+        Object.defineProperty(navigator, "clipboard", previousClipboard);
+      } else {
+        Reflect.deleteProperty(navigator, "clipboard");
+      }
+    }
+  });
+
   test("reports CSV copy only after clipboard write succeeds", async () => {
     const eventBridge = createViewerEventBridge();
     const postedMessages: unknown[] = [];

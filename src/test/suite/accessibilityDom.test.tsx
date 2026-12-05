@@ -29,6 +29,10 @@ import { useUnitTreeSelectorFocus } from "../../presentation/webview/editor/shar
 import type { UnitTreeNavigationRow } from "../../presentation/webview/editor/shared/unitTreeNavigation";
 import SharedUnitDetailPane from "../../presentation/webview/editor/shared/SharedUnitDetailPane";
 import DisplayColumnSelector from "../../presentation/webview/editor/ajsTable/DisplayColumnSelector";
+import {
+  unitInformationMessage,
+  unitInformationTableColumnLabels,
+} from "../../presentation/webview/editor/unitInformationLocalization";
 import { resolveTableGridRestorationFocus } from "../../presentation/webview/editor/ajsTable/navigation";
 import VirtualizedTable from "../../presentation/webview/editor/ajsTable/VirtualizedTable";
 import {
@@ -88,6 +92,7 @@ const createDeepTree = (
 type AccessibilityDeepTreeFixture = {
   mount: (rootUnits: FlowGraphUnitDto[], selectedUnitId: string) => void;
   mountGrid: (rowCount: number) => void;
+  mountColumnSelector: () => void;
   dispose: () => void;
 };
 
@@ -1040,6 +1045,207 @@ suite("Browser accessibility DOM", () => {
     }
   });
 
+  test("keeps fixed profile controls reachable above the scrolling manual controls", async function () {
+    this.timeout(30_000);
+    const browser = await chromium.launch({ timeout: 10_000 });
+
+    try {
+      const page = await browser.newPage({
+        viewport: { width: 420, height: 220 },
+      });
+      const browserErrors: string[] = [];
+      page.on("pageerror", (error) => browserErrors.push(error.message));
+      page.on("console", (message) => {
+        if (message.type() === "error") browserErrors.push(message.text());
+      });
+      await page.emulateMedia({ forcedColors: "active" });
+      const fixtureBundle = fs.readFileSync(
+        path.resolve(__dirname, "../fixtures/accessibilityDeepTree.bundle.js"),
+        "utf8",
+      );
+      await page.setContent(
+        `<!doctype html><html><body><script>${fixtureBundle}</script></body></html>`,
+        { timeout: 7_000 },
+      );
+      await page.evaluate(() => {
+        const fixture = (window as AccessibilityBrowserWindow)
+          .accessibilityDeepTreeFixture;
+        if (!fixture)
+          throw new Error("The accessibility browser fixture did not load.");
+        fixture.mountColumnSelector();
+      });
+
+      const opener = page.getByRole("button", { name: "Open column selector" });
+      await opener.focus();
+      await page.keyboard.press("Enter");
+      const profileSelect = page.getByRole("combobox", {
+        name: "Select a column profile",
+      });
+      await profileSelect.waitFor({ state: "visible" });
+      await page.locator(".MuiPopover-paper").evaluate(async (paper) => {
+        await Promise.all(
+          paper
+            .getAnimations()
+            .map((animation) => animation.finished.catch(() => undefined)),
+        );
+      });
+      assert.strictEqual(await profileSelect.inputValue(), "");
+      assert.deepStrictEqual(
+        await profileSelect.locator("option").allTextContents(),
+        [
+          "Select a column profile",
+          "Basic information",
+          "Execution environment",
+          "Abnormal completion and retry",
+          "Schedule",
+          "Event jobs",
+          "File transfer",
+        ],
+      );
+
+      const hideAll = page.getByRole("button", {
+        name: "All columns to invisible.",
+      });
+      const showAll = page.getByRole("button", {
+        name: "All columns to visible.",
+      });
+      const close = page.getByRole("button", {
+        name: "Close column selector.",
+      });
+      const heading = page.getByText("Columns", { exact: true });
+      const fixedControls = [heading, hideAll, showAll, close, profileSelect];
+      const initialBounds = await Promise.all(
+        fixedControls.map((control) => control.boundingBox()),
+      );
+      assert.ok(initialBounds.every((bounds) => bounds !== null));
+      const scrollRegion = page.getByTestId("column-selector-scroll-region");
+      const scrollState = await scrollRegion.evaluate((region) => {
+        const paper = region.closest<HTMLElement>(".MuiPopover-paper");
+        const bounds = paper?.getBoundingClientRect();
+        return {
+          clientHeight: region.clientHeight,
+          scrollHeight: region.scrollHeight,
+          overflowY: getComputedStyle(region).overflowY,
+          paperTop: bounds?.top ?? -1,
+          paperBottom: bounds?.bottom ?? -1,
+          paperRight: bounds?.right ?? -1,
+        };
+      });
+      assert.strictEqual(scrollState.overflowY, "auto");
+      assert.ok(scrollState.scrollHeight > scrollState.clientHeight);
+      assert.ok(scrollState.paperTop >= 0 && scrollState.paperBottom <= 220);
+      assert.ok(initialBounds[0]!.x < initialBounds[1]!.x);
+      assert.ok(initialBounds[1]!.x < initialBounds[2]!.x);
+      assert.ok(initialBounds[2]!.x < initialBounds[3]!.x);
+      assert.ok(initialBounds[4]!.y > initialBounds[0]!.y);
+      assert.ok(
+        scrollState.paperRight -
+          (initialBounds[3]!.x + initialBounds[3]!.width) <=
+          20,
+        "the close action is aligned to the right edge of the fixed header",
+      );
+
+      await scrollRegion.evaluate((region) => {
+        region.scrollTop = region.scrollHeight;
+      });
+      const scrolledBounds = await Promise.all(
+        fixedControls.map((control) => control.boundingBox()),
+      );
+      assert.deepStrictEqual(
+        scrolledBounds.map((bounds) => bounds?.y),
+        initialBounds.map((bounds) => bounds?.y),
+      );
+      await hideAll.click();
+      await showAll.click();
+
+      for (let tab = 0; tab < 16; tab += 1) {
+        const hasProfileFocus = await profileSelect.evaluate(
+          (select) => document.activeElement === select,
+        );
+        if (hasProfileFocus) break;
+        await page.keyboard.press("Tab");
+      }
+      const focusStyle = await profileSelect.evaluate((select) => ({
+        active: document.activeElement === select,
+        keyboardFocus: select.matches(":focus-visible"),
+        outlineStyle: getComputedStyle(select).outlineStyle,
+        outlineWidth: getComputedStyle(select).outlineWidth,
+        outlineColor: getComputedStyle(select).outlineColor,
+      }));
+      assert.deepStrictEqual(focusStyle, {
+        active: true,
+        keyboardFocus: true,
+        outlineStyle: "solid",
+        outlineWidth: "2px",
+        outlineColor: "rgb(0, 0, 0)",
+      });
+      await profileSelect.focus();
+      await page.keyboard.press("b");
+      await page.waitForFunction(() => {
+        const select = document.querySelector<HTMLSelectElement>(
+          'select[aria-label="Select a column profile"]',
+        );
+        return select?.value === "" && document.activeElement === select;
+      });
+
+      const group = page.getByTestId("column-selector-group-group2");
+      await group.scrollIntoViewIfNeeded();
+      await group
+        .getByText(unitInformationTableColumnLabels("en").group(2).label, {
+          exact: true,
+        })
+        .click();
+      const secondManualSwitch = group.getByRole("switch").nth(2);
+      const switchStates = await group
+        .getByRole("switch")
+        .evaluateAll((items) =>
+          items.map((item) => ({
+            label: item.closest("label")?.textContent?.trim(),
+            checked: (item as HTMLInputElement).checked,
+          })),
+        );
+      assert.strictEqual(
+        await secondManualSwitch.isChecked(),
+        false,
+        `manual switches after keyboard profile selection: ${JSON.stringify(switchStates)}`,
+      );
+      await secondManualSwitch.click();
+      assert.strictEqual(await secondManualSwitch.isChecked(), true);
+
+      await profileSelect.focus();
+      await page.keyboard.press("b");
+      await page.waitForFunction(() => {
+        const select = document.querySelector<HTMLSelectElement>(
+          'select[aria-label="Select a column profile"]',
+        );
+        return select?.value === "" && document.activeElement === select;
+      });
+      assert.strictEqual(await secondManualSwitch.isChecked(), false);
+      assert.strictEqual(await profileSelect.inputValue(), "");
+      assert.strictEqual(
+        await profileSelect.evaluate(
+          (select) => document.activeElement === select,
+        ),
+        true,
+      );
+      await showAll.click();
+      assert.strictEqual(await secondManualSwitch.isChecked(), true);
+      await page.keyboard.press("Escape");
+      assert.strictEqual(
+        await opener.evaluate((button) => document.activeElement === button),
+        true,
+      );
+      assert.deepStrictEqual(browserErrors, []);
+      await page.evaluate(() =>
+        (
+          window as AccessibilityBrowserWindow
+        ).accessibilityDeepTreeFixture?.dispose(),
+      );
+    } finally {
+      await browser.close();
+    }
+  });
+
   test("separates Enter focus handoff from Space selection", () => {
     const root = createUnit("/root", 0);
     const selected: string[] = [];
@@ -1337,6 +1543,10 @@ suite("Browser accessibility DOM", () => {
   });
 
   test("keeps grouped display-column controls discoverable and scoped", () => {
+    let columnVisibility: Record<string, boolean> = {
+      "group1.col1": true,
+      "group2.col2": false,
+    };
     const createLeafColumn = (id: string, label: string) => {
       const column = {
         id,
@@ -1344,49 +1554,121 @@ suite("Browser accessibility DOM", () => {
         columnDef: { header: label, enableHiding: true },
         getLeafColumns: () => [column],
         getCanHide: () => true,
-        getIsVisible: () => false,
+        getIsVisible: () => columnVisibility[id] ?? true,
       };
       return column;
     };
-    const alpha = createLeafColumn("group.alpha", "Alpha");
-    const beta = createLeafColumn("group.beta", "Beta");
+    const alpha = createLeafColumn("group1.col1", "Alpha");
+    const beta = createLeafColumn("group2.col2", "Beta");
     const group = {
       id: "group",
       columns: [alpha, beta],
       columnDef: { header: "Group columns", enableHiding: true },
       getLeafColumns: () => [alpha, beta],
       getCanHide: () => true,
-      getIsVisible: () => false,
+      getIsVisible: () => alpha.getIsVisible() || beta.getIsVisible(),
     };
     const visibilityUpdates: unknown[] = [];
     const anchor = document.createElement("button");
     document.body.append(anchor);
+    const viewRef: { current?: ReturnType<typeof render> } = {};
     const table = {
       getAllColumns: () => [group],
-      setColumnVisibility: (update: (current: object) => object) =>
-        visibilityUpdates.push(update({})),
-      toggleAllColumnsVisible: () => undefined,
+      getAllLeafColumns: () => [alpha, beta],
+      setColumnVisibility: (update: object | ((current: object) => object)) =>
+        (() => {
+          const next =
+            typeof update === "function" ? update(columnVisibility) : update;
+          columnVisibility = next as Record<string, boolean>;
+          visibilityUpdates.push(next);
+          viewRef.current?.rerender(renderSelector());
+        })(),
+      toggleAllColumnsVisible: (visible: boolean) => {
+        columnVisibility = Object.fromEntries(
+          [alpha, beta].map(({ id }) => [id, visible]),
+        );
+        visibilityUpdates.push({ allVisible: visible });
+        viewRef.current?.rerender(renderSelector());
+      },
     };
-    const view = render(
+    const renderSelector = () => (
       <ThemeProvider theme={createTheme()}>
         <DisplayColumnSelector
           table={table as never}
-          columnVisibility={{}}
+          columnVisibility={columnVisibility}
           anchorEl={anchor}
           open={true}
           onClose={() => undefined}
         />
-      </ThemeProvider>,
+      </ThemeProvider>
     );
+    const view = render(renderSelector());
+    viewRef.current = view;
 
     fireEvent.click(view.getByText("Group columns"));
     assert.ok(view.getByText("Alpha"));
     assert.ok(view.getByText("Beta"));
+    assert.deepStrictEqual(
+      Array.from(
+        (
+          view.getByRole("combobox", {
+            name: "Select a column profile",
+          }) as HTMLSelectElement
+        ).options,
+      ).map((option) => option.textContent),
+      [
+        "Select a column profile",
+        "Basic information",
+        "Execution environment",
+        "Abnormal completion and retry",
+        "Schedule",
+        "Event jobs",
+        "File transfer",
+      ],
+    );
+    assert.strictEqual(
+      unitInformationMessage("a11y.table.columnProfilePrompt", "ja"),
+      "表示列プロファイルを選択",
+    );
 
-    const leafSwitch = view.getAllByRole("switch").at(-1);
-    assert.ok(leafSwitch);
-    fireEvent.click(leafSwitch as HTMLElement);
-    assert.deepStrictEqual(visibilityUpdates, [{ "group.beta": true }]);
+    const profileSelect = view.getByRole("combobox", {
+      name: "Select a column profile",
+    }) as HTMLSelectElement;
+    assert.strictEqual(profileSelect.value, "");
+    profileSelect.focus();
+    fireEvent.change(profileSelect, { target: { value: "basicInformation" } });
+    assert.ok(
+      document.activeElement === profileSelect,
+      "applying a profile keeps focus on the selector",
+    );
+    assert.strictEqual(profileSelect.value, "");
+    assert.deepStrictEqual(visibilityUpdates.at(-1), {
+      "group1.col1": true,
+      "group2.col2": false,
+    });
+
+    const leafSwitch = view.getByRole("switch", { name: "Beta" });
+    fireEvent.click(leafSwitch);
+    assert.strictEqual((leafSwitch as HTMLInputElement).checked, true);
+    assert.deepStrictEqual(visibilityUpdates.at(-1), {
+      "group1.col1": true,
+      "group2.col2": true,
+    });
+    fireEvent.change(profileSelect, { target: { value: "basicInformation" } });
+    assert.strictEqual(profileSelect.value, "");
+    assert.deepStrictEqual(visibilityUpdates.at(-1), {
+      "group1.col1": true,
+      "group2.col2": false,
+    });
+
+    fireEvent.click(
+      view.getByRole("button", { name: "All columns to invisible." }),
+    );
+    assert.deepStrictEqual(visibilityUpdates.at(-1), { allVisible: false });
+    fireEvent.click(
+      view.getByRole("button", { name: "All columns to visible." }),
+    );
+    assert.deepStrictEqual(visibilityUpdates.at(-1), { allVisible: true });
   });
 
   test("keeps native flow actions one-shot and uses graph fallback focus", () => {

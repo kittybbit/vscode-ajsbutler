@@ -1,8 +1,14 @@
 import React, { useMemo, useState } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { createTheme, ThemeProvider } from "@mui/material/styles";
-import { getCoreRowModel, useReactTable } from "@tanstack/react-table";
+import {
+  getCoreRowModel,
+  useReactTable,
+  type VisibilityState,
+} from "@tanstack/react-table";
 import type { FlowGraphUnitDto } from "../../application/flow-graph/flowGraphDocument";
+import DisplayColumnSelector from "../../presentation/webview/editor/ajsTable/DisplayColumnSelector";
+import { tableColumnDef } from "../../presentation/webview/editor/ajsTable/tableColumnDef";
 import VirtualizedTable from "../../presentation/webview/editor/ajsTable/VirtualizedTable";
 import type { TableRowView } from "../../presentation/webview/editor/ajsTable/tableViewerData";
 import UnitTreeSelector from "../../presentation/webview/editor/shared/UnitTreeSelector";
@@ -123,6 +129,47 @@ export const mountGrid = (rowCount: number): void => {
   document.body.append(container);
   root = createRoot(container);
   root.render(<VirtualizedGridFixture rowCount={rowCount} />);
+};
+
+const ColumnSelectorFixture = () => {
+  const [columnVisibility, setColumnVisibility] = useState<VisibilityState>({});
+  const [anchorEl, setAnchorEl] = useState<HTMLButtonElement | null>(null);
+  const table = useReactTable({
+    data: [createTableRow(0)],
+    columns: tableColumnDef("en", () => undefined, new Map()),
+    state: { columnVisibility },
+    onColumnVisibilityChange: setColumnVisibility,
+    getCoreRowModel: getCoreRowModel(),
+  });
+
+  return (
+    <ThemeProvider theme={createTheme()}>
+      <button
+        type="button"
+        onClick={(event) => setAnchorEl(event.currentTarget)}
+      >
+        Open column selector
+      </button>
+      <DisplayColumnSelector
+        table={table}
+        columnVisibility={columnVisibility}
+        anchorEl={anchorEl}
+        open={anchorEl !== null}
+        onClose={() => setAnchorEl(null)}
+      />
+    </ThemeProvider>
+  );
+};
+
+export const mountColumnSelector = (): void => {
+  if (root !== undefined) {
+    throw new Error("The accessibility fixture is already mounted.");
+  }
+
+  container = document.createElement("div");
+  document.body.append(container);
+  root = createRoot(container);
+  root.render(<ColumnSelectorFixture />);
 };
 
 export const dispose = (): void => {
