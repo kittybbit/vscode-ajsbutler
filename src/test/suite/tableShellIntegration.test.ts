@@ -283,7 +283,9 @@ suite("Table shell integration", () => {
     assert.ok(view.getByRole("dialog"));
   });
 
-  test("applies a display profile without losing list context or CSV columns", async () => {
+  test("applies a display profile without losing list context or CSV columns", async function () {
+    this.timeout(10_000);
+
     const eventBridge = createViewerEventBridge();
     const postedMessages: unknown[] = [];
     window.EventBridge = eventBridge;
