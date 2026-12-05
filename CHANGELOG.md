@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- Added six built-in unit-list display profiles for basic information,
+  execution environment, abnormal completion and retry, schedules, event jobs,
+  and file transfer. The profile and bulk visibility controls stay available
+  while users scroll through manual column settings. Applying a profile resets
+  the selector prompt; manual column changes remain available and CSV continues
+  to use the visible columns.
+
 ## [1.19.0] - 2026-11-28
 
 - Added SVG and PNG choices to the Flow Viewer Save and Copy menus. Exports

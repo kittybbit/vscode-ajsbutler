@@ -31,6 +31,10 @@ presentation.
 - desktop and web viewers consume the same application-facing list shape
 - filtering, table-framework integration, and purely visual formatting remain
   presentation responsibilities
+- applying a built-in display profile replaces hideable-column visibility
+  according to its membership. Each profile keeps the unit name, upper unit's
+  complete name, and unit type visible in existing table order; manual group
+  and leaf controls remain available
 - raw parameter evidence remains distinguishable from effective values
 - displayed effective parameter values come from
   [Interpret JP1 Parameters](../domain-rules/interpret-jp1-parameters.md)
@@ -89,6 +93,25 @@ Scenario: Desktop and web viewers share list behavior
   Given the same JP1/AJS definition
   When desktop and web viewers open the unit list
   Then both can consume the same application-facing result
+
+Scenario: Built-in display profiles apply one-shot column presets
+  Given the unit-list display-column controls are open
+  When the user selects one of the six built-in profiles
+  Then hideable columns in the profile become visible
+  And other hideable columns become hidden
+  And the unit name, upper unit's complete name, and unit type remain visible
+    in existing table order
+  And the localized profile prompt is shown again
+  And the profile control remains available for another selection
+  And users can still change individual or grouped columns manually
+  And manual visibility changes do not synchronize the profile control
+
+Scenario: Profile controls remain available while manual columns scroll
+  Given the display-column controls are shorter than the complete manual
+    column list
+  When the user scrolls through the manual column groups
+  Then the profile selector and bulk visibility actions remain visible
+  And the manual column groups remain reachable
 
 Scenario: Effective schedule monitoring values are displayed
   Given interpreted schedule values under JP1-PARAM-SCHEDULE-WC-WT-001
