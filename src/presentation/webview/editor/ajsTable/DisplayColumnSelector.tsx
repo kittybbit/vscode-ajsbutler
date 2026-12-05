@@ -8,6 +8,7 @@ import FormControlLabel from "@mui/material/FormControlLabel";
 import IconButton from "@mui/material/IconButton";
 import List from "@mui/material/List";
 import ListItem from "@mui/material/ListItem";
+import NativeSelect from "@mui/material/NativeSelect";
 import Popover from "@mui/material/Popover";
 import Stack from "@mui/material/Stack";
 import Tooltip from "@mui/material/Tooltip";
@@ -21,7 +22,12 @@ import Switch from "@mui/material/Switch";
 import type { TableRowView } from "./tableViewerData";
 import { useMyAppContext } from "../MyContexts";
 import { unitInformationMessage } from "../unitInformationLocalization";
-import { setColumnVisibility, type UnitListColumn } from "./tableColumnActions";
+import {
+  setColumnVisibility,
+  setColumnVisibilityProfile,
+  type UnitListColumn,
+} from "./tableColumnActions";
+import { unitListColumnProfiles } from "./tableColumnProfiles";
 
 export { createColumnVisibilityUpdate } from "./tableColumnActions";
 
@@ -160,7 +166,7 @@ const ColumnAccordion: FC<{
   column: UnitListColumn;
   table: ReactTable<TableRowView>;
 }> = ({ column, table }) => (
-  <Accordion disableGutters>
+  <Accordion disableGutters data-testid={`column-selector-group-${column.id}`}>
     <AccordionSummary expandIcon={<ExpandMore />}>
       <Switch
         size="small"
@@ -193,6 +199,10 @@ const DisplayColumnSelector: FC<DisplayColumnSelectorProps> = ({
   console.log("render DisplayColumnSelector.");
   const { lang } = useMyAppContext();
   const controlLabels = getDisplayColumnSelectorControlLabels(lang);
+  const profilePrompt = unitInformationMessage(
+    "a11y.table.columnProfilePrompt",
+    lang,
+  );
 
   const visibleColumns = useMemo(
     () => getVisibleColumnSelectorColumns(table),
@@ -209,6 +219,8 @@ const DisplayColumnSelector: FC<DisplayColumnSelectorProps> = ({
       slotProps={{
         paper: {
           sx: {
+            display: "flex",
+            flexDirection: "column",
             width: 380,
             maxWidth: "calc(100vw - 2rem)",
             maxHeight: "calc(100vh - 5rem)",
@@ -223,6 +235,7 @@ const DisplayColumnSelector: FC<DisplayColumnSelectorProps> = ({
         alignItems="center"
         spacing={1}
         sx={{
+          flexShrink: 0,
           borderBottom: (theme) => `1px solid ${theme.palette.divider}`,
           paddingX: 1.5,
           paddingY: 1,
@@ -230,40 +243,98 @@ const DisplayColumnSelector: FC<DisplayColumnSelectorProps> = ({
       >
         <Typography
           variant="caption"
-          sx={{ fontWeight: 700, letterSpacing: "0.08em", marginRight: "auto" }}
+          sx={{ fontWeight: 700, letterSpacing: "0.08em" }}
         >
           {unitInformationMessage("a11y.table.columnsTitle", lang)}
         </Typography>
-        <Tooltip arrow title={controlLabels.hideAll}>
+        <Box sx={{ flexGrow: 1 }} />
+        <Stack direction="row" alignItems="center" spacing={0.25}>
+          <Tooltip arrow title={controlLabels.hideAll}>
+            <IconButton
+              aria-label={controlLabels.hideAll}
+              size="small"
+              onClick={() => table.toggleAllColumnsVisible(false)}
+            >
+              <ToggleOff fontSize="small" color="disabled" />
+            </IconButton>
+          </Tooltip>
+          <Tooltip arrow title={controlLabels.showAll}>
+            <IconButton
+              aria-label={controlLabels.showAll}
+              size="small"
+              onClick={() => table.toggleAllColumnsVisible(true)}
+            >
+              <ToggleOn fontSize="small" color="primary" />
+            </IconButton>
+          </Tooltip>
           <IconButton
-            aria-label={controlLabels.hideAll}
+            aria-label={unitInformationMessage("a11y.table.closeColumns", lang)}
             size="small"
-            onClick={() => table.toggleAllColumnsVisible(false)}
+            onClick={onClose}
           >
-            <ToggleOff fontSize="small" color="disabled" />
+            <CloseIcon fontSize="small" />
           </IconButton>
-        </Tooltip>
-        <Tooltip arrow title={controlLabels.showAll}>
-          <IconButton
-            aria-label={controlLabels.showAll}
-            size="small"
-            onClick={() => table.toggleAllColumnsVisible(true)}
-          >
-            <ToggleOn fontSize="small" color="primary" />
-          </IconButton>
-        </Tooltip>
-        <IconButton
-          aria-label={unitInformationMessage("a11y.table.closeColumns", lang)}
-          size="small"
-          onClick={onClose}
-        >
-          <CloseIcon fontSize="small" />
-        </IconButton>
+        </Stack>
       </Stack>
-      <Box sx={{ maxHeight: "calc(100vh - 9rem)", overflow: "auto" }}>
-        {visibleColumns.map((column) => (
-          <ColumnAccordion key={column.id} column={column} table={table} />
-        ))}
+      <Box
+        sx={{
+          flexShrink: 0,
+          borderBottom: (theme) => `1px solid ${theme.palette.divider}`,
+          paddingX: 1.5,
+          paddingY: 1,
+        }}
+      >
+        <NativeSelect
+          fullWidth
+          value=""
+          onChange={(event) => {
+            const profile = unitListColumnProfiles.find(
+              ({ id }) => id === event.target.value,
+            );
+            if (profile) setColumnVisibilityProfile(table, profile.columnIds);
+          }}
+          inputProps={{
+            "aria-label": profilePrompt,
+          }}
+          sx={{
+            "& .MuiNativeSelect-select": {
+              minHeight: "1.5em",
+              padding: "0.5em 2.5em 0.5em 0.75em",
+              "&:focus-visible": {
+                outline: "2px solid currentColor",
+                outlineOffset: 2,
+                borderRadius: "2px",
+              },
+            },
+            "@media (forced-colors: active)": {
+              "& .MuiNativeSelect-select:focus-visible": {
+                outlineColor: "ButtonText",
+              },
+            },
+          }}
+        >
+          <option value="">{profilePrompt}</option>
+          {unitListColumnProfiles.map((profile) => (
+            <option key={profile.id} value={profile.id}>
+              {unitInformationMessage(profile.labelKey, lang)}
+            </option>
+          ))}
+        </NativeSelect>
+      </Box>
+      <Box
+        data-testid="column-selector-scroll-region"
+        sx={{
+          flex: "1 1 auto",
+          minHeight: 0,
+          overflowY: "auto",
+          overscrollBehavior: "contain",
+        }}
+      >
+        <Box sx={{ paddingTop: 1 }}>
+          {visibleColumns.map((column) => (
+            <ColumnAccordion key={column.id} column={column} table={table} />
+          ))}
+        </Box>
       </Box>
     </Popover>
   );

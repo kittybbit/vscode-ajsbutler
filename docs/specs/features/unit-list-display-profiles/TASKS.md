@@ -4,8 +4,8 @@
 
 - Purpose: switch visible unit-list columns for review or investigation.
   See [feature acceptance](SPECS.md#requirements-and-acceptance).
-- Active slice: Slice 1 (Built-in Profiles). The previously reviewed implementation
-  is preserved pending the commit of the approved fixed-controls replan.
+- Active slice: Slice 1 (Built-in Profiles). The approved fixed-controls plan
+  is committed. The reviewed implementation has Completion Approval.
 - Decision context: the webview owns profile membership and applies it through
   the existing column visibility state. Start with the [slice](#slice-1-built-in-profiles).
 - Validate using the [validation index](#validation-index) and
@@ -15,16 +15,25 @@
 
 ## Current State
 
-- Lifecycle state: `PLAN_APPROVED`
+- Lifecycle state: `SLICE_APPROVED`
 - Feature kind: transient branch feature
 - Comparison base: `main` at `53c90e218094c8335ca0692c7880c1ed95517144`
 - Branch: `codex/unit-list-display-profiles`
-- Current layer head: approved formatter replan commit
-  `cfccf3cc2d3306897744d9d003fa72ae55d647b0`. The corrected Slice 1 product
-  and test patch remains uncommitted. It changes ten approved product/test
-  paths; exact hashes and the final patch identity are in the correction-loop
-  evidence record.
-- Next gate: selective planning commit before UI implementation resumes.
+- Current layer head: approved fixed-controls plan commit
+  `f4fe723b7095887fe8a71c11660302e78ac08257`. The uncommitted implementation
+  contains ten product/test paths: the six approved UI delta paths updated in
+  place and four unchanged paths carried forward from the reviewed patch. The
+  final patch manifest and validation evidence are recorded in
+  `/private/tmp/ajsbutler-unit-list-profile-fixed-controls-implementation-f4fe723/final/record.md`.
+- Readiness: approved behavior and boundary checks are complete. The aggregate
+  quality command passes. The full-repository check retains the same three
+  findings as the clean-plan baseline; details and SARIF are in the evidence
+  record.
+- Implementation review: Ready on final reviewed manifest SHA-256
+  `a887f584d478e816f02702683e4758ab6f6b4ccf477dd7261edb4607c52cf961`.
+- Completion Approval: Approved in current conversation for the exact
+  reviewed Slice 1 patch and paths in the final evidence record.
+- Next gate: completion commit, then PR publication.
 - Current replan evidence:
   `/private/tmp/ajsbutler-unit-list-profile-fixed-controls-replan.KL5Plj/record.md`.
   The record binds the plan-only patch to HEAD and the unchanged implementation
@@ -35,8 +44,8 @@
   `274c987e0b9129763804c9e56890a27b27e7791a2bb4b2f40fbb5a5498a00789`.
   See `/private/tmp/ajsbutler-unit-list-profile-corrections-cfccf3cc/metadata-p3/record.md`
   and `completion-review-gate.patch` in the same evidence directory. Completion
-  Approval was pending when the user requested the UI change. The new patch
-  requires independent implementation review and explicit Completion Approval.
+  Approval was pending when the user requested the UI change. The revised
+  implementation has since passed independent review.
 
 Apply the [Lifecycle State Contract](../../README.md#lifecycle-state-contract).
 
@@ -86,7 +95,7 @@ Apply [Human Approval](../../README.md#human-approval) and the
 
 ### Slice 1: Built-in Profiles
 
-- Lifecycle state: `PLAN_APPROVED`
+- Lifecycle state: `SLICE_APPROVED`
 - Scope and value: add six on-demand display presets to the existing Display
   Columns popover, alongside the existing show-all and manual controls. This
   slice delivers the complete built-in profile workflow and its regression
@@ -199,10 +208,11 @@ final Slice 1 implementation patch before the completion gate.
 
 - Prior evidence: the reviewed manifest and its P2 substantive and P3
   documentation evidence remain available through the prior Slice 1 review
-  record. Reuse individual results for checks with unchanged inputs, tools,
-  dependencies, configuration, and coverage. The affected selector, locale
-  resources, and test/fixture inputs require fresh evidence. An unchanged
-  suite inside the six-suite runner can run again with it.
+  record. The refreshed clean-plan baseline and final results for this patch
+  are recorded in
+  `/private/tmp/ajsbutler-unit-list-profile-fixed-controls-implementation-f4fe723/final/record.md`.
+  Reuse individual results only for checks with unchanged inputs, tools,
+  dependencies, configuration, and coverage.
 - Build both production targets and editor bundles with `rtk pnpm run build`.
   Compile test TypeScript with `rtk pnpm exec tsc -p tsconfig.test.json` and
   the browser fixtures with
@@ -222,7 +232,9 @@ final Slice 1 implementation patch before the completion gate.
   focus return when closing. The component and shell tests verify both bulk
   actions, localized prompt and labels, profile/no-profile transitions,
   manual controls, list context, and Copy/Save CSV. See
-  [traceability](TRACEABILITY.md).
+  [traceability](TRACEABILITY.md). Its current mappings already identify the
+  fixed dropdown and the browser and shell regressions, so the UI delta does
+  not require a separate mapping change.
 - Quality: after approved replan commit, capture a refreshed full baseline
   on the clean actual commit in this checkout. Preserve and hash the pending
   product/test patch including its untracked file before any temporary
@@ -245,6 +257,18 @@ final Slice 1 implementation patch before the completion gate.
 - Scope and docs: validate changed Markdown paths, local links and structure,
   check `rtk git diff --check`, include untracked paths in scope/whitespace
   inspection, and record any missing required evidence.
+- Implementation results: the production build, Web fixture bundle, test
+  TypeScript, six targeted suites (69 passing), and headless Web smoke passed.
+  The 420 × 220 Chromium regression confirms fixed controls stay in view while
+  manual accordions scroll, keyboard profile selection and reapplication work,
+  forced-colors focus is visible, and closing restores the opener. The
+  standard Qlty aggregate passes. Full-repository check exit 1 contains only
+  the three findings present in the clean-plan baseline: Prettier findings in
+  `docs/specs/README.md` and `docs/specs/evidence.md`, plus the existing unused
+  ESLint-disable finding in `src/test/suite/index.ts`. Final check SARIF has
+  three results; full smells reports 110 with the same per-rule counts as the
+  baseline. See the implementation evidence record for exact commands,
+  inventories, hashes, and output.
 - Review and gates: independent implementation review, explicit Completion
   Approval, then Main's completion commit and PR publication. The PR-only
   Verify workflow runs the complete `pnpm test` chain, including Desktop

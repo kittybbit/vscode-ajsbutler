@@ -350,4 +350,13 @@ export const en = {
   "flow.png.export.tooLarge": "The flow is too large to export as a PNG image.",
   "a11y.flow.controls.saveMenu": "Save flow diagram",
   "a11y.flow.controls.copyMenu": "Copy flow diagram",
+  "a11y.table.columnProfilePrompt": "Select a column profile",
+  "a11y.table.columnProfilesTitle": "Column profiles",
+  "table.columnProfile.basicInformation": "Basic information",
+  "table.columnProfile.executionEnvironment": "Execution environment",
+  "table.columnProfile.abnormalCompletionAndRetry":
+    "Abnormal completion and retry",
+  "table.columnProfile.schedule": "Schedule",
+  "table.columnProfile.eventJobs": "Event jobs",
+  "table.columnProfile.fileTransfer": "File transfer",
 };

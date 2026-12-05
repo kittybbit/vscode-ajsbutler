@@ -1,6 +1,7 @@
 import * as assert from "assert";
 import { buildUnitListView } from "../../application/unit-list/buildUnitListView";
 import { tableColumnDef } from "../../presentation/webview/editor/ajsTable/tableColumnDef";
+import { unitListColumnProfiles } from "../../presentation/webview/editor/ajsTable/tableColumnProfiles";
 import { parseAjsDocumentForTest } from "../support/parseAjs";
 
 type ColumnLike = {
@@ -111,6 +112,129 @@ suite("Table Column Definition", () => {
       "group10.group3.col1",
       "group10.group3.col2",
     ]);
+  });
+
+  test("keeps built-in profiles bound to existing leaf columns", () => {
+    const columns = tableColumnDef("en", () => undefined, new Map());
+    const availableColumnIds = new Set(
+      columns
+        .flatMap((column) => collectColumnIds(column))
+        .filter((id) => id.includes(".col")),
+    );
+
+    assert.deepStrictEqual(
+      unitListColumnProfiles.map(({ id, columnIds }) => ({ id, columnIds })),
+      [
+        {
+          id: "basicInformation",
+          columnIds: [
+            "group1.col1",
+            "group1.col2",
+            "group1.col3",
+            "group2.col1",
+          ],
+        },
+        {
+          id: "executionEnvironment",
+          columnIds: [
+            "group1.col1",
+            "group1.col2",
+            "group1.col3",
+            "group2.col4",
+            "group11.col4",
+            "group11.col5",
+            "group11.col6",
+            "group11.col15",
+            "group15.col1",
+          ],
+        },
+        {
+          id: "abnormalCompletionAndRetry",
+          columnIds: [
+            "group1.col1",
+            "group1.col2",
+            "group1.col3",
+            "group11.group3.col1",
+            "group11.group3.col2",
+            "group11.group3.col3",
+            "group11.group3.col4",
+            "group11.col12",
+            "group11.group4.col1",
+            "group11.group4.col2",
+            "group11.col13",
+            "group11.col14",
+          ],
+        },
+        {
+          id: "schedule",
+          columnIds: [
+            "group1.col1",
+            "group1.col2",
+            "group1.col3",
+            "group9.col1",
+            "group10.col2",
+            "group10.group1.col1",
+            "group10.group1.col2",
+            "group10.group1.col3",
+            "group10.col6",
+            "group10.group3.col1",
+            "group10.group3.col2",
+          ],
+        },
+        {
+          id: "eventJobs",
+          columnIds: [
+            "group1.col1",
+            "group1.col2",
+            "group1.col3",
+            "group13.col1",
+            "group13.col2",
+            "group13.col3",
+            "group13.col4",
+            "group13.col5",
+            "group13.col6",
+            "group13.col7",
+            "group13.col8",
+            "group13.group1.col1",
+            "group13.group1.col2",
+          ],
+        },
+        {
+          id: "fileTransfer",
+          columnIds: [
+            "group1.col1",
+            "group1.col2",
+            "group1.col3",
+            "group15.group1.col1",
+            "group15.group1.col2",
+            "group15.group1.col3",
+            "group15.group2.col1",
+            "group15.group2.col2",
+            "group15.group2.col3",
+            "group15.group3.col1",
+            "group15.group3.col2",
+            "group15.group3.col3",
+            "group15.group4.col1",
+            "group15.group4.col2",
+            "group15.group4.col3",
+          ],
+        },
+      ],
+    );
+
+    for (const profile of unitListColumnProfiles) {
+      assert.deepStrictEqual(profile.columnIds.slice(0, 3), [
+        "group1.col1",
+        "group1.col2",
+        "group1.col3",
+      ]);
+      for (const columnId of profile.columnIds) {
+        assert.ok(
+          availableColumnIds.has(columnId),
+          `${profile.id} references missing column ${columnId}`,
+        );
+      }
+    }
   });
 
   test("returns only primitive values or primitive arrays from accessors", () => {

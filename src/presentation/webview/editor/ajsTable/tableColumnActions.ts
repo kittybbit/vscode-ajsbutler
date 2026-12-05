@@ -23,3 +23,18 @@ export const setColumnVisibility = (
   );
   table.setColumnVisibility((current) => ({ ...current, ...update }));
 };
+
+export const setColumnVisibilityProfile = (
+  table: Table<TableRowView>,
+  columnIds: readonly string[],
+): void => {
+  const visibleColumnIds = new Set(columnIds);
+  const visibility = Object.fromEntries(
+    table
+      .getAllLeafColumns()
+      .filter((column) => column.getCanHide())
+      .map((column) => [column.id, visibleColumnIds.has(column.id)]),
+  );
+
+  table.setColumnVisibility(visibility);
+};
