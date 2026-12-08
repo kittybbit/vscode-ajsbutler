@@ -32,8 +32,8 @@ import {
 import { useFlowSearchState } from "./useFlowSearchState";
 import {
   createInitialFlowInteractionState,
-  reduceFlowInteractionState,
-  type FlowInteractionAction,
+  reduceFlowViewerInteraction,
+  type FlowViewerAction,
 } from "./flowInteractionController";
 import { useNestedExpansionState } from "./useNestedExpansionState";
 import { buildFlowNodeDetail } from "./flowNodeDetail";
@@ -294,7 +294,7 @@ const resolveFlowDocumentInteraction = (
   revision: number | undefined,
   lastRevision: number | undefined,
   document: ValidatedFlowGraphDocument | undefined,
-): FlowInteractionAction | undefined => {
+): FlowViewerAction | undefined => {
   if (revision === undefined) return { type: "contextChanged" };
   if (revision === lastRevision) return undefined;
   return { type: "embeddedDocumentChanged", document };
@@ -303,7 +303,7 @@ const resolveFlowDocumentInteraction = (
 const useFlowInteractionDocument = (
   revision: number | undefined,
   flowDocument: ValidatedFlowGraphDocument | undefined,
-  dispatch: Dispatch<FlowInteractionAction>,
+  dispatch: Dispatch<FlowViewerAction>,
 ): void => {
   const lastRevision = useRef<number | undefined>(undefined);
   useEffect(() => {
@@ -319,7 +319,7 @@ const useFlowInteractionDocument = (
 
 const useResetHiddenFlowFocus = (
   active: boolean | undefined,
-  dispatch: Dispatch<FlowInteractionAction>,
+  dispatch: Dispatch<FlowViewerAction>,
 ): void => {
   useEffect(() => {
     if (active === false) dispatch({ type: "embeddedDeactivated" });
@@ -328,7 +328,7 @@ const useResetHiddenFlowFocus = (
 
 type FlowScopeActionContext = {
   currentUnitId?: string;
-  dispatch: Dispatch<FlowInteractionAction>;
+  dispatch: Dispatch<FlowViewerAction>;
   embedded: boolean;
 };
 
@@ -408,7 +408,7 @@ export const useFlowViewerController = ({
   } = useFlowControllerDocument(embedding);
   const flowDocumentDto = flowDocument?.document;
   const [interactionState, dispatch] = useReducer(
-    reduceFlowInteractionState,
+    reduceFlowViewerInteraction,
     undefined,
     createInitialFlowInteractionState,
   );

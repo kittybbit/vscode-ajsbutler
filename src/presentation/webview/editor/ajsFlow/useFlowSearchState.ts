@@ -14,7 +14,7 @@ import {
   type FlowSearchSubmission,
 } from "./flowSearch";
 import type {
-  FlowInteractionAction,
+  FlowViewerAction,
   FlowInteractionState,
 } from "./flowInteractionController";
 import {
@@ -28,20 +28,20 @@ type UseFlowSearchStateParams = {
   flowDocument?: ValidatedFlowGraphDocument;
   embedded?: boolean;
   interactionState: FlowInteractionState;
-  dispatch: Dispatch<FlowInteractionAction>;
+  dispatch: Dispatch<FlowViewerAction>;
   unitById: ReadonlyMap<string, FlowGraphUnitDto>;
 };
 
 type SearchSubmitHandlerParams = {
   currentUnit?: FlowGraphUnitDto;
-  dispatch: Dispatch<FlowInteractionAction>;
+  dispatch: Dispatch<FlowViewerAction>;
   searchState: FlowSearchState;
   unitById: ReadonlyMap<string, FlowGraphUnitDto>;
 };
 
 const applyFlowSearchSubmission = (
   submission: FlowSearchSubmission,
-  dispatch: Dispatch<FlowInteractionAction>,
+  dispatch: Dispatch<FlowViewerAction>,
 ) => {
   if (submission.kind === "matched") {
     dispatch({
@@ -90,7 +90,7 @@ const applyFlowRevealTarget = ({
   flowDocument,
   target,
 }: {
-  dispatch: Dispatch<FlowInteractionAction>;
+  dispatch: Dispatch<FlowViewerAction>;
   embedded?: boolean;
   flowDocument: ValidatedFlowGraphDocument;
   target: FlowNavigationTargetDto;

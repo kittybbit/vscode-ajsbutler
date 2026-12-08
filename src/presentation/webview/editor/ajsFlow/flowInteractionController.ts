@@ -83,17 +83,7 @@ export type FlowInteractionAction =
       query: string;
       result?: FlowSearchResult;
     }
-  | { type: "externalReveal"; target: FlowNavigationTargetDto }
-  | EmbeddedFlowAction;
-
-type EmbeddedFlowAction =
-  | { type: "embeddedDocumentChanged"; document?: ValidatedFlowGraphDocument }
-  | { type: "embeddedDeactivated" }
-  | {
-      type: "embeddedReveal";
-      target: FlowNavigationTargetDto;
-      unitById: ReadonlyMap<string, FlowGraphUnitDto>;
-    };
+  | { type: "externalReveal"; target: FlowNavigationTargetDto };
 
 export const createInitialFlowInteractionState = (): FlowInteractionState => ({
   currentUnitId: undefined,
@@ -143,6 +133,163 @@ const mergeExpandedUnitIds = (
   currentUnitIds: readonly string[],
   requiredUnitIds: readonly string[],
 ): string[] => [...new Set([...currentUnitIds, ...requiredUnitIds])];
+
+export const reduceFlowInteractionState = (
+  state: FlowInteractionState,
+  action: FlowInteractionAction,
+): FlowInteractionState => {
+  switch (action.type) {
+    case "scopeChanged":
+      return {
+        ...state,
+        currentUnitId: action.currentUnitId,
+        preserveSearchOnNextScopeChange: false,
+        selectedUnitId:
+          action.currentUnitId === state.currentUnitId
+            ? state.selectedUnitId
+            : undefined,
+      };
+    case "scopeTransitionRequested":
+      return nextGraphFocusRequest(
+        {
+          ...state,
+          currentUnitId: action.targetScopeUnitId,
+          preserveSearchOnNextScopeChange: false,
+          selectedUnitId: undefined,
+        },
+        {
+          expectedScopeUnitId: action.targetScopeUnitId,
+          selectTarget: true,
+          targetUnitId: action.focusUnitId,
+        },
+      );
+    case "scopeReset":
+      if (state.preserveSearchOnNextScopeChange) {
+        return {
+          ...state,
+          preserveSearchOnNextScopeChange: false,
+        };
+      }
+      return {
+        ...state,
+        expandedUnitIds: [],
+        preserveSearchOnNextScopeChange: false,
+        searchState: createEmptyFlowSearchState(
+          state.searchState.focusRequestVersion,
+        ),
+      };
+    case "expandedUnitIdsChanged":
+      return {
+        ...state,
+        expandedUnitIds: action.expandedUnitIds,
+      };
+    case "selectionChanged":
+      return { ...state, selectedUnitId: action.unitId };
+    case "keyboardNavigationRequested":
+      return {
+        ...state,
+        selectedUnitId: action.unitId,
+        selectionFocusRequest: {
+          targetUnitId: action.unitId,
+          version: state.selectionFocusRequest.version + 1,
+        },
+      };
+    case "selectionCleared":
+      return { ...state, selectedUnitId: undefined };
+    case "contextChanged":
+      return { ...state, selectedUnitId: undefined };
+    case "treeSelectionChanged":
+      return {
+        ...state,
+        expandedUnitIds: mergeExpandedUnitIds(
+          state.expandedUnitIds,
+          action.expandedNestedUnitIds,
+        ),
+        selectedUnitId: action.selectedUnitId,
+        selectionFocusRequest: {
+          targetUnitId: action.selectedUnitId,
+          version: state.selectionFocusRequest.version + 1,
+        },
+      };
+    case "graphFocusRequested":
+      return nextGraphFocusRequest(state, {
+        expectedScopeUnitId: action.expectedScopeUnitId,
+        selectTarget: action.selectTarget,
+        targetUnitId: action.targetUnitId,
+      });
+    case "detailFocusRequested":
+      return {
+        ...state,
+        detailFocusRequestRevision: state.detailFocusRequestRevision + 1,
+        savedGraphFocusUnitId: action.unitId,
+        selectedUnitId: action.unitId,
+      };
+    case "detailFocusHandled":
+      return {
+        ...state,
+        detailFocusRequestRevision:
+          state.detailFocusRequestRevision === action.revision
+            ? 0
+            : state.detailFocusRequestRevision,
+      };
+    case "selectorFocusRequested":
+      return {
+        ...state,
+        savedGraphFocusUnitId: action.savedGraphFocusUnitId,
+        selectorFocusRequest: {
+          revision: state.selectorFocusRequest.revision + 1,
+          targetUnitId: action.targetUnitId,
+        },
+      };
+    case "selectorEscape":
+      return nextGraphFocusRequest(state, {
+        targetUnitId: state.savedGraphFocusUnitId,
+      });
+    case "searchCleared":
+      return {
+        ...state,
+        searchState: createEmptyFlowSearchState(
+          state.searchState.focusRequestVersion,
+        ),
+      };
+    case "searchNavigated":
+      return {
+        ...state,
+        searchState: moveFlowSearchResult(state.searchState, action.direction),
+      };
+    case "searchSubmitted":
+      return reduceSearchSubmission(state, action.query, action.result);
+    case "externalReveal": {
+      const preserveSearchOnNextScopeChange =
+        action.target.activeFlowScopeUnitId !== state.currentUnitId;
+      return {
+        ...state,
+        currentUnitId: action.target.activeFlowScopeUnitId,
+        expandedUnitIds: [...action.target.requiredExpandedAncestorUnitIds],
+        preserveSearchOnNextScopeChange,
+        selectedUnitId:
+          action.target.activeFlowScopeUnitId === state.currentUnitId
+            ? state.selectedUnitId
+            : undefined,
+        searchState: createRevealedFlowSearchState(
+          action.target.revealedUnitId,
+          state.searchState.focusRequestVersion + 1,
+        ),
+      };
+    }
+  }
+};
+
+type EmbeddedFlowAction =
+  | { type: "embeddedDocumentChanged"; document?: ValidatedFlowGraphDocument }
+  | { type: "embeddedDeactivated" }
+  | {
+      type: "embeddedReveal";
+      target: FlowNavigationTargetDto;
+      unitById: ReadonlyMap<string, FlowGraphUnitDto>;
+    };
+
+export type FlowViewerAction = FlowInteractionAction | EmbeddedFlowAction;
 
 const clearPendingFocus = (
   state: FlowInteractionState,
@@ -289,10 +436,7 @@ const embeddedRevealScopeContext = (
 
 const applyEmbeddedReveal = (
   state: FlowInteractionState,
-  {
-    target,
-    unitById,
-  }: Extract<FlowInteractionAction, { type: "embeddedReveal" }>,
+  { target, unitById }: Extract<EmbeddedFlowAction, { type: "embeddedReveal" }>,
 ): FlowInteractionState => {
   const { activeFlowScopeUnitId, revealedUnitId } = target;
   const focusInTree = unitById.get(revealedUnitId)?.unitType === "g";
@@ -310,154 +454,8 @@ const applyEmbeddedReveal = (
   return focusEmbeddedReveal(nextState, target, focusInTree);
 };
 
-const reduceRegularFlowInteraction = (
-  state: FlowInteractionState,
-  action: Exclude<FlowInteractionAction, EmbeddedFlowAction>,
-): FlowInteractionState => {
-  switch (action.type) {
-    case "scopeChanged":
-      return {
-        ...state,
-        currentUnitId: action.currentUnitId,
-        preserveSearchOnNextScopeChange: false,
-        selectedUnitId:
-          action.currentUnitId === state.currentUnitId
-            ? state.selectedUnitId
-            : undefined,
-      };
-    case "scopeTransitionRequested":
-      return nextGraphFocusRequest(
-        {
-          ...state,
-          currentUnitId: action.targetScopeUnitId,
-          preserveSearchOnNextScopeChange: false,
-          selectedUnitId: undefined,
-        },
-        {
-          expectedScopeUnitId: action.targetScopeUnitId,
-          selectTarget: true,
-          targetUnitId: action.focusUnitId,
-        },
-      );
-    case "scopeReset":
-      if (state.preserveSearchOnNextScopeChange) {
-        return {
-          ...state,
-          preserveSearchOnNextScopeChange: false,
-        };
-      }
-      return {
-        ...state,
-        expandedUnitIds: [],
-        preserveSearchOnNextScopeChange: false,
-        searchState: createEmptyFlowSearchState(
-          state.searchState.focusRequestVersion,
-        ),
-      };
-    case "expandedUnitIdsChanged":
-      return {
-        ...state,
-        expandedUnitIds: action.expandedUnitIds,
-      };
-    case "selectionChanged":
-      return { ...state, selectedUnitId: action.unitId };
-    case "keyboardNavigationRequested":
-      return {
-        ...state,
-        selectedUnitId: action.unitId,
-        selectionFocusRequest: {
-          targetUnitId: action.unitId,
-          version: state.selectionFocusRequest.version + 1,
-        },
-      };
-    case "selectionCleared":
-      return { ...state, selectedUnitId: undefined };
-    case "contextChanged":
-      return { ...state, selectedUnitId: undefined };
-    case "treeSelectionChanged":
-      return {
-        ...state,
-        expandedUnitIds: mergeExpandedUnitIds(
-          state.expandedUnitIds,
-          action.expandedNestedUnitIds,
-        ),
-        selectedUnitId: action.selectedUnitId,
-        selectionFocusRequest: {
-          targetUnitId: action.selectedUnitId,
-          version: state.selectionFocusRequest.version + 1,
-        },
-      };
-    case "graphFocusRequested":
-      return nextGraphFocusRequest(state, {
-        expectedScopeUnitId: action.expectedScopeUnitId,
-        selectTarget: action.selectTarget,
-        targetUnitId: action.targetUnitId,
-      });
-    case "detailFocusRequested":
-      return {
-        ...state,
-        detailFocusRequestRevision: state.detailFocusRequestRevision + 1,
-        savedGraphFocusUnitId: action.unitId,
-        selectedUnitId: action.unitId,
-      };
-    case "detailFocusHandled":
-      return {
-        ...state,
-        detailFocusRequestRevision:
-          state.detailFocusRequestRevision === action.revision
-            ? 0
-            : state.detailFocusRequestRevision,
-      };
-    case "selectorFocusRequested":
-      return {
-        ...state,
-        savedGraphFocusUnitId: action.savedGraphFocusUnitId,
-        selectorFocusRequest: {
-          revision: state.selectorFocusRequest.revision + 1,
-          targetUnitId: action.targetUnitId,
-        },
-      };
-    case "selectorEscape":
-      return nextGraphFocusRequest(state, {
-        targetUnitId: state.savedGraphFocusUnitId,
-      });
-    case "searchCleared":
-      return {
-        ...state,
-        searchState: createEmptyFlowSearchState(
-          state.searchState.focusRequestVersion,
-        ),
-      };
-    case "searchNavigated":
-      return {
-        ...state,
-        searchState: moveFlowSearchResult(state.searchState, action.direction),
-      };
-    case "searchSubmitted":
-      return reduceSearchSubmission(state, action.query, action.result);
-    case "externalReveal": {
-      const preserveSearchOnNextScopeChange =
-        action.target.activeFlowScopeUnitId !== state.currentUnitId;
-      return {
-        ...state,
-        currentUnitId: action.target.activeFlowScopeUnitId,
-        expandedUnitIds: [...action.target.requiredExpandedAncestorUnitIds],
-        preserveSearchOnNextScopeChange,
-        selectedUnitId:
-          action.target.activeFlowScopeUnitId === state.currentUnitId
-            ? state.selectedUnitId
-            : undefined,
-        searchState: createRevealedFlowSearchState(
-          action.target.revealedUnitId,
-          state.searchState.focusRequestVersion + 1,
-        ),
-      };
-    }
-  }
-};
-
 const isEmbeddedFlowAction = (
-  action: FlowInteractionAction,
+  action: FlowViewerAction,
 ): action is EmbeddedFlowAction =>
   action.type === "embeddedDocumentChanged" ||
   action.type === "embeddedDeactivated" ||
@@ -477,10 +475,10 @@ const reduceEmbeddedFlowInteraction = (
   }
 };
 
-export const reduceFlowInteractionState = (
+export const reduceFlowViewerInteraction = (
   state: FlowInteractionState,
-  action: FlowInteractionAction,
+  action: FlowViewerAction,
 ): FlowInteractionState =>
   isEmbeddedFlowAction(action)
     ? reduceEmbeddedFlowInteraction(state, action)
-    : reduceRegularFlowInteraction(state, action);
+    : reduceFlowInteractionState(state, action);
