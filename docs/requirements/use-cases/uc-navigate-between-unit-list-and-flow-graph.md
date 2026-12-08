@@ -3,22 +3,27 @@
 ## Goal
 
 Let users move from a unit in one viewer to the corresponding unit in the
-other viewer when that counterpart view is available.
+other viewer when that view is available, including switching modes in one
+Unified Viewer panel.
 
 ## Trigger
 
 - the user invokes a jump action from the unit-list for a selected unit
 - the user invokes a jump action from the flow-graph for a selected unit
+- the user switches modes in the Unified Viewer
 
 ## Inputs
 
 - selected unit identity
 - current document or definition context
 - availability of the counterpart viewer and target unit scope
+- current mode and display context when switching in a Unified Viewer panel
 
 ## Outputs
 
-- the counterpart viewer opens or focuses the corresponding unit
+- the counterpart viewer opens or focuses the corresponding unit, or the
+  Unified Viewer switches modes in the same panel
+- the destination view reveals the corresponding unit when available
 - if the counterpart viewer is unavailable, the current viewer state is kept
   stable and the action fails predictably
 
@@ -34,6 +39,8 @@ other viewer when that counterpart view is available.
   document context
 - if navigation changes the visible graph bounds or selected row, the target
   viewer should preserve its normal focus and fit behavior
+- switching between List and Flow in the Unified Viewer should keep each mode's
+  applicable display context for the live panel
 - flow-to-unit-list and unit-list-to-flow navigation should open the counterpart
   viewer when it is available for the same document but not already open, then
   reveal the target unit after the viewer is ready
@@ -64,6 +71,15 @@ Scenario: Jump from flow graph to matching unit row
   And a unit-list view can be built for the same document context
   When the user invokes jump to unit list
   Then the unit-list viewer opens or focuses the matching unit row
+
+Scenario: Switch modes in the Unified Viewer
+  Given a JP1/AJS definition is open in the Unified Viewer
+  And a unit is selected in List
+  When the user switches to Flow
+  Then the same panel shows Flow for the same definition
+  And the corresponding unit is revealed when available
+  When the user switches back to List
+  Then List retains its applicable display context
 
 Scenario: Counterpart viewer is unavailable
   Given a selected unit in one viewer

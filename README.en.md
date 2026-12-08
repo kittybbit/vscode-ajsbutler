@@ -30,6 +30,10 @@ JP1/AJS Butler reads JP1/AJS3 definition files in VS Code and presents units as 
 
 View units such as jobs and jobnets from a JP1/AJS definition in one list. The list keeps hierarchy and unit information together.
 
+### Unified Viewer
+
+Run `View: Open JP1/AJS Unified Viewer` to switch between the list and flow in one panel. When the selected unit is available in the destination view, the viewer reveals it and keeps each mode's display context. The existing commands for opening the list and flow separately remain available.
+
 ### Search and filtering
 
 Search the list or the flow view for the unit you need. Flow search covers names, comments, and paths in the current scope and moves to matching results.
@@ -63,9 +67,9 @@ Run `JP1/AJS: Import JP1/AJS Definition via WebAPI (Beta)` to read definition in
 1. [Install JP1/AJS Butler from the VS Code Marketplace](https://marketplace.visualstudio.com/items?itemName=kittybbit.vscode-ajsbutler).
 2. Open a JP1/AJS definition file in the active VS Code editor.
 3. If needed, set the language mode to `JP1/AJS` with the identifier `jp1ajs`. Automatic file recognition is not assumed.
-4. Open the Command Palette and run `View: Open JP1/AJS table viewer`.
+4. Open the Command Palette and run `View: Open JP1/AJS Unified Viewer`.
 
-Once the list is open, search for a unit and open its details. To try the flow first, run `View: Open JP1/AJS flow viewer` in step 4 instead.
+Once the list is open, search for a unit and open its details. Use the mode buttons at the top to switch to Flow. To open a separate viewer, run `View: Open JP1/AJS table viewer` or `View: Open JP1/AJS flow viewer` instead.
 
 ## Screens and actions
 
