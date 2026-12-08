@@ -14,8 +14,16 @@
 ## Current state
 
 - Lifecycle state: `SLICE_APPROVED`.
-- Next gate: commit the approved UV-S1 patch and publish its PR.
-- Independent implementation review: Ready, with no open findings.
+- Next gate: commit the reviewed correction, update PR #359, and verify
+  its new head.
+- Correction review: Ready, with no open findings. Reviewed substantive
+  SHA-256 `a22bac656b2ba768b31fa55c857c60c1ecd65d8569dcbc2845d9f817a4bc164e`.
+  Reviewed annotated SHA-256:
+  `65acf3013aab3165cbaddb56a56f208345d102d111ab5bf983c61783eaa87696`.
+- Interim gate authority: the user directed work to continue after
+  independent review clears the findings, with human approvals reserved
+  for Feature Exit. The correction stays within the approved UV-S1 scope.
+- Original implementation review: Ready for the first published commit.
   Reviewed substantive SHA-256:
   `ee6ea60f27821b1e459fc0a65a177f5fb282a252ad704fef0a74fa58eb0881bc`.
   Reviewed annotated SHA-256:
@@ -38,22 +46,25 @@ The exact proposed paths are listed under
 [Approval boundary](#approval-boundary). Apply the
 [approval-gated commit policy](../../README.md#approval-gated-commit-policy).
 
-## Completion Approval
+## Original Completion Approval
 
 - Status: Approved
 - Approved at: approved in current conversation
 - Approved scope: UV-S1 as reviewed above, including the recorded 41 changed
   paths in the implementation evidence and this gate annotation.
 - Review verdict: Ready.
-- Commit status: pending.
+- Commit status: published at `5c45cfa6533467111b29c2eff9d72b7faae5b65b`.
 
 ## Native stack references
 
 - Layer 1 / top: UV-S1 on `codex/unified-viewer` targeting `main`, comparison
   base `5444b9e2903034cea148b79295098082562a4d62` (`origin/main` at planning).
   Predecessor: none. Planning commit
-  `a7929849450830ccfce06d37bc6b167e62b1db28`. Completion head,
-  PR URL and exact-head checks: pending.
+  `a7929849450830ccfce06d37bc6b167e62b1db28`. Original published head
+  `5c45cfa6533467111b29c2eff9d72b7faae5b65b` on
+  [PR #359](https://github.com/kittybbit/vscode-ajsbutler/pull/359).
+  The Qlty Cloud check at that head reported two reducer findings.
+  The correction review, approval, commit and new head checks are pending.
 - Final feature head and closure patch: pending. Update the same PR after the
   approved closure commit, verify its required GitHub and applicable Cloud
   gates, and record the merge result in that PR. Follow the
@@ -251,7 +262,7 @@ or boundary expansion through Main before editing. See
   and findings. Finish with exact-path diff, whitespace, and changed-doc
   Markdown lint/links/scope checks.
 - See [Implementation evidence](#implementation-evidence) for the observed
-  outcomes. The focused commit and current-head PR checks are pending.
+  outcomes. The correction commit and updated PR head checks are pending.
 
 ### Implementation evidence
 
@@ -260,13 +271,17 @@ or boundary expansion through Main before editing. See
   focus behavior through the presentation embedding contract. Flow observes
   each document revision once so a repeated React effect cannot cancel a
   valid reveal. A reveal into a different Flow scope retains expansions
-  that apply there and adds any ancestors needed for the target. The host
-  adapter routes tagged CSV/SVG saves by panel type.
+  that apply there and adds any ancestors needed for the target. The
+  Flow reducer module owns both action paths. The regular action reducer
+  uses its original contract, and the viewer dispatch handles embedded
+  actions alongside regular actions. The host adapter routes tagged
+  CSV/SVG saves by panel type.
 - **Identity and scope.** The substantive working-tree SHA-256 is
-  `ee6ea60f27821b1e459fc0a65a177f5fb282a252ad704fef0a74fa58eb0881bc`.
+  `a22bac656b2ba768b31fa55c857c60c1ecd65d8569dcbc2845d9f817a4bc164e`.
   The validation record links the exact input and changed-path manifests,
-  output hashes, tool identities, commands, and results.
-  `/private/tmp/unified-viewer-uv-s1.JNoNHeM0/scope-expansion-correction/validation-record.md`
+  output hashes, observed results and the correction diff against the
+  published head.
+  `/private/tmp/unified-viewer-uv-s1.JNoNHeM0/cloud-reducer-correction/validation-record.md`
 - **Full host suite passed.** The macOS run built production and test
   bundles and passed all 1,086 Desktop stable tests, the named
   architecture dependency suite, Desktop 1.75.0 and Chromium Web.
