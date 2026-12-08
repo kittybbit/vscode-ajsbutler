@@ -24,6 +24,7 @@ export {
 } from "./tableSemanticRenderer";
 
 type VirtualizedTableProps = {
+  embedded?: boolean;
   headerGroups: HeaderGroup<TableRowView>[];
   rows: Row<TableRowView>[];
   rowIndex?: number;
@@ -70,6 +71,7 @@ export const getColumnVisibilityRevision = (
 const tableComponents = createTableComponents(omitVirtuosoContext);
 
 const VirtualizedTable: FC<VirtualizedTableProps> = ({
+  embedded,
   headerGroups,
   rows,
   rowIndex,
@@ -108,7 +110,8 @@ const VirtualizedTable: FC<VirtualizedTableProps> = ({
 
   const gridFocus = useTableGridFocus({
     documentRevision,
-    rowIndex,
+    // Embedded reveals use the explicit focus request. Selection alone leaves scroll intact.
+    rowIndex: embedded ? undefined : rowIndex,
     rowAbsolutePaths,
     selectedAbsolutePath,
     visibleColumnIds,

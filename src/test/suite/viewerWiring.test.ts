@@ -14,6 +14,7 @@ import { ViewerFactory } from "../../presentation/vscode/webview/ViewerFactory";
 import {
   AJS_FLOW_VIEWER_TYPE,
   AJS_TABLE_VIEWER_TYPE,
+  AJS_UNIFIED_VIEWER_TYPE,
 } from "../../presentation/vscode/webview/constant";
 import { saveFlowSvgFile } from "../../presentation/vscode/webview/messageHandlers";
 import { mountViewerPanel } from "../../presentation/vscode/webview/mountViewerPanel";
@@ -284,16 +285,22 @@ const createCounterpartRevealDeps = (
 });
 
 suite("Viewer wiring", () => {
-  test("adds Blob image decoding permission to Flow alone", () => {
+  test("adds Blob image decoding permission to viewers with Flow", () => {
     const context = {
       extensionUri: vscode.Uri.file("/extension"),
     } as vscode.ExtensionContext;
     const flow = createViewerPanelFixture(AJS_FLOW_VIEWER_TYPE, "Flow");
     const table = createViewerPanelFixture(AJS_TABLE_VIEWER_TYPE, "Table");
+    const unified = createViewerPanelFixture(
+      AJS_UNIFIED_VIEWER_TYPE,
+      "Unified",
+    );
 
     mountViewerPanel(context, flow.panel, AJS_FLOW_VIEWER_TYPE);
     mountViewerPanel(context, table.panel, AJS_TABLE_VIEWER_TYPE);
 
+    mountViewerPanel(context, unified.panel, AJS_UNIFIED_VIEWER_TYPE);
+    assert.match(unified.panel.webview.html, /img-src vscode-webview: blob:/u);
     assert.match(flow.panel.webview.html, /img-src vscode-webview: blob:/u);
     assert.match(table.panel.webview.html, /img-src vscode-webview:;/u);
     assert.doesNotMatch(table.panel.webview.html, /img-src[^;]*\bblob:/u);
@@ -728,7 +735,7 @@ suite("Viewer wiring", () => {
     }
   });
 
-  test("creates viewer subscriptions for both table and flow viewers", () => {
+  test("creates subscriptions for the table, flow, and unified viewers", () => {
     const context = { subscriptions: [] } as vscode.ExtensionContext;
     const telemetry: TelemetryPort = {
       report() {},
@@ -741,13 +748,16 @@ suite("Viewer wiring", () => {
       buildUnitList: () => ({ errors: [] }),
     });
 
-    assert.strictEqual(subscriptions.length, 4);
-    assert.strictEqual(new Set(subscriptions).size, subscriptions.length);
-    assert.deepStrictEqual(context.subscriptions, []);
-    subscriptions.forEach((subscription) => {
-      assert.strictEqual(typeof subscription.dispose, "function");
-      subscription.dispose();
-    });
+    try {
+      assert.strictEqual(subscriptions.length, 6);
+      assert.strictEqual(new Set(subscriptions).size, subscriptions.length);
+      assert.deepStrictEqual(context.subscriptions, []);
+      subscriptions.forEach((subscription) => {
+        assert.strictEqual(typeof subscription.dispose, "function");
+      });
+    } finally {
+      subscriptions.forEach((subscription) => subscription.dispose());
+    }
   });
 
   test("completes overlapping opens once, reuses a displayed panel, and ignores duplicate acknowledgements", async () => {

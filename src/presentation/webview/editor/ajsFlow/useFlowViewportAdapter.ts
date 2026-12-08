@@ -28,6 +28,7 @@ export type FlowRendererReady = (
 ) => void;
 
 type UseFlowViewportAdapterParams = {
+  active?: boolean;
   edges: Edge[];
   focusRequestVersion: number;
   layoutRequestIdentity: object;
@@ -250,6 +251,7 @@ export const useFlowViewportAdapter = (
   const [rendererReadyVersion, setRendererReadyVersion] = useState(0);
 
   const {
+    active = true,
     edges,
     focusRequestVersion,
     layoutRequestIdentity,
@@ -261,6 +263,7 @@ export const useFlowViewportAdapter = (
   } = params;
 
   useEffect(() => {
+    if (!active) return undefined;
     return runViewportAdapterEffect(
       {
         edges,
@@ -282,6 +285,7 @@ export const useFlowViewportAdapter = (
       },
     );
   }, [
+    active,
     edges,
     focusRequestVersion,
     layoutRequestIdentity,

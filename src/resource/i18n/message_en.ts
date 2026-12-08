@@ -359,4 +359,10 @@ export const en = {
   "table.columnProfile.schedule": "Schedule",
   "table.columnProfile.eventJobs": "Event jobs",
   "table.columnProfile.fileTransfer": "File transfer",
+  "unified.modes": "Viewer mode",
+  "unified.table": "List",
+  "unified.flow": "Flow",
+  "unified.modeUnavailable":
+    "This view is unavailable for the current definition.",
+  "unified.targetUnavailable": "The selected unit is unavailable in this view.",
 };

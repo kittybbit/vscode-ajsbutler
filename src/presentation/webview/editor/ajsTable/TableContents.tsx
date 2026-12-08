@@ -3,7 +3,6 @@ import React, {
   useCallback,
   useEffect,
   useMemo,
-  useReducer,
   useRef,
   useState,
 } from "react";
@@ -39,11 +38,11 @@ import {
   selectUnitTreeUnitInTable,
 } from "./navigation";
 import type { TableGridFocusRequest } from "./tableNavigationModel";
-import { getTableSearchResultPosition } from "./tableSearchState";
 import type {
   TableSearchDirection,
   TableSearchState,
 } from "./tableSearchState";
+import { getTableSearchResultPosition } from "./tableSearchState";
 import UnitListDetailPanel from "./UnitListDetailPanel";
 import {
   createUnitListDetailResolver,
@@ -52,8 +51,12 @@ import {
 import {
   findRowIndexByIdentity,
   useTableRowRevealState,
+  useTableSelectionActions,
 } from "./tableRowReveal";
-import { useTableSearchController } from "./tableSearchController";
+import {
+  useTableSearchAnnouncement,
+  useTableSearchController,
+} from "./tableSearchController";
 import { useTableModelSetup } from "./tableModel";
 import {
   createTableViewerData,
@@ -73,6 +76,11 @@ import {
   formatUnitInformationMessage,
   unitInformationMessage,
 } from "../unitInformationLocalization";
+import {
+  useEmbeddedReveal,
+  useEmbeddedSelection,
+  type EmbeddedViewer,
+} from "../shared/embeddedViewer";
 import type { TableGridFocus } from "./tableNavigationModel";
 
 export type AjsTableSearchState = {
@@ -88,6 +96,8 @@ type TableDocumentState = {
 };
 
 type TableViewerShellProps = {
+  embedding?: EmbeddedViewer;
+  openCounterpart: (path: string) => void;
   theme: Theme;
   table: ReactTable<TableRowView>;
   rows: Row<TableRowView>[];
@@ -181,6 +191,8 @@ const useTableViewerTheme = (isDarkMode: boolean): Theme =>
   );
 
 const TableViewerShell = ({
+  embedding,
+  openCounterpart,
   theme,
   table,
   rows,
@@ -233,11 +245,12 @@ const TableViewerShell = ({
         sx={{
           width: "100%",
           minWidth: 0,
-          height: "100vh",
+          height: embedding ? "100%" : "100vh",
           overflow: "hidden",
         }}
       >
         <Header
+          embedded={!!embedding}
           table={table}
           columnVisibility={columnVisibility}
           searchedAbsolutePath={searchState.searchedAbsolutePath}
@@ -280,6 +293,7 @@ const TableViewerShell = ({
               }}
             >
               <VirtualizedTable
+                embedded={!!embedding}
                 headerGroups={table.getHeaderGroups()}
                 rows={rows}
                 rowIndex={rowIndex}
@@ -307,7 +321,7 @@ const TableViewerShell = ({
                   setDialogData(selectedDetail.definition)
                 }
                 onOpenFlow={() =>
-                  navigateToFlow(selectedDetail.row.absolutePath)
+                  openCounterpart(selectedDetail.row.absolutePath)
                 }
                 onReturnFocus={returnToGrid}
               />
@@ -315,7 +329,7 @@ const TableViewerShell = ({
           </Stack>
         </Box>
       </Stack>
-      {dialogData && (
+      {dialogData && (embedding?.active ?? true) && (
         <UnitDefinitionDialog
           dialogData={dialogData}
           onClose={() => setDialogData(undefined)}
@@ -365,105 +379,6 @@ const applySelectedTableAnnouncement = ({
     );
   }
   previousSelectedPathRef.current = selectedAbsolutePath;
-};
-
-const applyTableSearchAnnouncement = ({
-  announceTable,
-  getTableUnitName,
-  lang,
-  previousSearchSignatureRef,
-  hasObservedSearchRef,
-  searchState,
-}: TableAnnouncementInput & {
-  previousSearchSignatureRef: React.MutableRefObject<string | undefined>;
-  hasObservedSearchRef: React.MutableRefObject<boolean>;
-  searchState: TableSearchState;
-}): void => {
-  const position = getTableSearchResultPosition(searchState);
-  const signature = tableSearchSignature(searchState, position);
-  if (!hasObservedSearchRef.current) {
-    hasObservedSearchRef.current = true;
-    previousSearchSignatureRef.current = signature;
-    return;
-  }
-  announceTableSearchResult({
-    announceTable,
-    getTableUnitName,
-    lang,
-    position,
-    searchState,
-    signature,
-  });
-  previousSearchSignatureRef.current = signature;
-};
-
-const tableSearchSignature = (
-  searchState: TableSearchState,
-  position: ReturnType<typeof getTableSearchResultPosition>,
-): string | undefined =>
-  position
-    ? `${searchState.searchedAbsolutePath ?? ""}:${position.current}:${position.total}`
-    : undefined;
-
-const announceTableSearchResult = ({
-  announceTable,
-  getTableUnitName,
-  lang,
-  position,
-  searchState,
-  signature,
-}: {
-  announceTable: (eventKey: string, message: string) => void;
-  getTableUnitName: (absolutePath: string) => string;
-  lang: string;
-  position: ReturnType<typeof getTableSearchResultPosition>;
-  searchState: TableSearchState;
-  signature: string | undefined;
-}): void => {
-  const kind = tableSearchAnnouncementKind(
-    position,
-    searchState.searchedAbsolutePath,
-  );
-  const announcement = {
-    cleared: () => ({
-      eventKey: "table:search:cleared",
-      message: unitInformationMessage("a11y.announce.searchCleared", lang),
-    }),
-    empty: () => ({
-      eventKey: "table:search:no-results",
-      message: unitInformationMessage("a11y.announce.searchNoResults", lang),
-    }),
-    results: () => ({
-      eventKey: `table:search:${signature}`,
-      message: formatUnitInformationMessage(
-        "a11y.announce.searchResults",
-        lang,
-        {
-          count: position?.total ?? 0,
-          current: position?.current ?? 0,
-          total: position?.total ?? 0,
-          unit: getTableUnitName(searchState.searchedAbsolutePath ?? ""),
-        },
-      ),
-    }),
-    none: () => undefined,
-  }[kind]();
-  if (announcement) announceTable(announcement.eventKey, announcement.message);
-};
-
-type TableSearchAnnouncementKind = "cleared" | "empty" | "results" | "none";
-
-const tableSearchAnnouncementKind = (
-  position: ReturnType<typeof getTableSearchResultPosition>,
-  searchedAbsolutePath: string | undefined,
-): TableSearchAnnouncementKind => {
-  const index =
-    Number(position !== undefined) + Number((position?.total ?? 0) > 0);
-  return [
-    "cleared",
-    "empty",
-    searchedAbsolutePath === undefined ? "none" : "results",
-  ][index] as TableSearchAnnouncementKind;
 };
 
 const applyTableSortingAnnouncement = ({
@@ -546,18 +461,12 @@ const useTableAnnouncements = ({
       selectedAbsolutePath,
     });
   }, [announceTable, getTableUnitName, lang, selectedAbsolutePath]);
-  const previousSearchSignatureRef = useRef<string | undefined>(undefined);
-  const hasObservedSearchRef = useRef(false);
-  useEffect(() => {
-    applyTableSearchAnnouncement({
-      announceTable,
-      getTableUnitName,
-      lang,
-      previousSearchSignatureRef,
-      hasObservedSearchRef,
-      searchState,
-    });
-  }, [announceTable, getTableUnitName, lang, searchState]);
+  useTableSearchAnnouncement({
+    announceTable,
+    getTableUnitName,
+    lang,
+    searchState,
+  });
   const previousSortingSignatureRef = useRef<string | undefined>(undefined);
   const hasObservedSortingRef = useRef(false);
   useEffect(() => {
@@ -580,164 +489,6 @@ const useTableAnnouncements = ({
   return { announcementHostRef, handleCopied };
 };
 
-type TableRowSelectionDispatch = React.Dispatch<
-  Parameters<typeof reduceTableRowSelection>[1]
->;
-
-const commitTableRowSelection = ({
-  absolutePath,
-  committedAbsolutePathRef,
-  dispatchRowSelection,
-  setDetailPaneClosed,
-}: {
-  absolutePath: string;
-  committedAbsolutePathRef: React.MutableRefObject<string | undefined>;
-  dispatchRowSelection: TableRowSelectionDispatch;
-  setDetailPaneClosed: React.Dispatch<React.SetStateAction<boolean>>;
-}): boolean => {
-  if (committedAbsolutePathRef.current === absolutePath) return false;
-  committedAbsolutePathRef.current = absolutePath;
-  setDetailPaneClosed(false);
-  dispatchRowSelection({ type: "select", absolutePath });
-  return true;
-};
-
-const focusedTablePath = (
-  focusedGridFocusRef: React.MutableRefObject<TableGridFocus | undefined>,
-): string | undefined =>
-  focusedGridFocusRef.current?.kind === "cell"
-    ? focusedGridFocusRef.current.absolutePath
-    : undefined;
-
-const commitTableFocusedRow = ({
-  absolutePath,
-  committedAbsolutePathRef,
-  commitRowSelection,
-  focusedGridFocusRef,
-}: {
-  absolutePath: string | undefined;
-  committedAbsolutePathRef: React.MutableRefObject<string | undefined>;
-  commitRowSelection: (absolutePath: string) => boolean;
-  focusedGridFocusRef: React.MutableRefObject<TableGridFocus | undefined>;
-}): string | undefined => {
-  const targetPath =
-    absolutePath ??
-    focusedTablePath(focusedGridFocusRef) ??
-    committedAbsolutePathRef.current;
-  if (!targetPath) return undefined;
-  commitRowSelection(targetPath);
-  return targetPath;
-};
-
-const resolveTableDetailFocusRevision = (
-  currentRevision: number,
-  requestedRevision: number,
-): number => (currentRevision === requestedRevision ? 0 : currentRevision);
-
-const useTableSelectionActions = () => {
-  const [detailPaneClosed, setDetailPaneClosed] = useState(false);
-  const [detailFocusRequestRevision, setDetailFocusRequestRevision] =
-    useState(0);
-  const [restoreGridFocusRequest, setRestoreGridFocusRequest] =
-    useState<TableGridFocusRequest>({ revision: 0 });
-  const [focusTreeRequest, setFocusTreeRequest] =
-    useState<UnitTreeFocusRequest>({ revision: 0 });
-  const [selectedAbsolutePath, dispatchRowSelection] = useReducer(
-    reduceTableRowSelection,
-    undefined,
-  );
-  const committedAbsolutePathRef = useRef<string | undefined>(undefined);
-  const focusedGridFocusRef = useRef<TableGridFocus | undefined>(undefined);
-  const commitRowSelection = useCallback(
-    (absolutePath: string) =>
-      commitTableRowSelection({
-        absolutePath,
-        committedAbsolutePathRef,
-        dispatchRowSelection,
-        setDetailPaneClosed,
-      }),
-    [],
-  );
-  const selectRow = useCallback(
-    (absolutePath: string) => commitRowSelection(absolutePath),
-    [commitRowSelection],
-  );
-  const commitFocusedRow = useCallback(
-    (absolutePath?: string): string | undefined => {
-      return commitTableFocusedRow({
-        absolutePath,
-        committedAbsolutePathRef,
-        commitRowSelection,
-        focusedGridFocusRef,
-      });
-    },
-    [commitRowSelection],
-  );
-  const requestGridFocus = useCallback((absolutePath?: string) => {
-    setRestoreGridFocusRequest((request) => ({
-      revision: request.revision + 1,
-      absolutePath,
-    }));
-  }, []);
-  const closeDetailPane = useCallback(() => {
-    const targetPath = commitFocusedRow();
-    setDetailPaneClosed(true);
-    requestGridFocus(targetPath);
-  }, [commitFocusedRow, requestGridFocus]);
-  const openDetailPane = useCallback(() => {
-    setDetailFocusRequestRevision((revision) => revision + 1);
-  }, []);
-  const handleDetailFocusRequest = useCallback((revision: number) => {
-    setDetailFocusRequestRevision((current) =>
-      resolveTableDetailFocusRevision(current, revision),
-    );
-  }, []);
-  const returnToGrid = useCallback(() => {
-    const targetPath = commitFocusedRow();
-    requestGridFocus(targetPath);
-  }, [commitFocusedRow, requestGridFocus]);
-  return {
-    closeDetailPane,
-    commitFocusedRow,
-    committedAbsolutePathRef,
-    detailFocusRequestRevision,
-    detailPaneClosed,
-    dispatchRowSelection,
-    focusTreeRequest,
-    focusedGridFocusRef,
-    handleDetailFocusRequest,
-    openDetailPane,
-    requestGridFocus,
-    restoreGridFocusRequest,
-    returnToGrid,
-    selectRow,
-    selectedAbsolutePath,
-    setFocusTreeRequest,
-  };
-};
-
-const syncTableDocumentSelection = ({
-  committedAbsolutePathRef,
-  documentRevision,
-  focusedGridFocusRef,
-  observedDocumentRevisionRef,
-  selectedAbsolutePath,
-}: {
-  committedAbsolutePathRef: React.MutableRefObject<string | undefined>;
-  documentRevision: number;
-  focusedGridFocusRef: React.MutableRefObject<TableGridFocus | undefined>;
-  observedDocumentRevisionRef: React.MutableRefObject<number>;
-  selectedAbsolutePath: string | undefined;
-}): void => {
-  if (observedDocumentRevisionRef.current !== documentRevision) {
-    observedDocumentRevisionRef.current = documentRevision;
-    committedAbsolutePathRef.current = undefined;
-    focusedGridFocusRef.current = undefined;
-  } else {
-    committedAbsolutePathRef.current = selectedAbsolutePath;
-  }
-};
-
 const useTableTreeActions = ({
   committedAbsolutePathRef,
   revealPath,
@@ -745,7 +496,9 @@ const useTableTreeActions = ({
   setFocusTreeRequest,
   unitByAbsolutePath,
   unitById,
+  openCounterpart,
 }: {
+  openCounterpart: (path: string) => void;
   committedAbsolutePathRef: React.MutableRefObject<string | undefined>;
   revealPath: (absolutePath: string) => void;
   selectedUnitId: string | undefined;
@@ -760,8 +513,9 @@ const useTableTreeActions = ({
     [revealPath, unitById],
   );
   const openTreeUnitScope = useCallback(
-    (unitId: string) => openUnitTreeUnitInFlow(unitId, unitById),
-    [unitById],
+    (unitId: string) =>
+      openUnitTreeUnitInFlow(unitId, unitById, openCounterpart),
+    [openCounterpart, unitById],
   );
   const focusUnitTree = useCallback(
     (absolutePath?: string) => {
@@ -808,15 +562,8 @@ const useTableDisplayAcknowledgement = (
   }, [documentRevision, displayResult]);
 };
 
-const useTableViewerLifecycle = ({
-  changeDocument,
-  dispatchRowSelection,
-  documentRevision,
-  displayResult,
-  resetSearch,
-  revealUnit,
-  tableData,
-}: {
+type TableViewerLifecycle = {
+  embedded: boolean;
   changeDocument: (type: string, data: unknown) => void;
   dispatchRowSelection: React.Dispatch<
     Parameters<typeof reduceTableRowSelection>[1]
@@ -826,41 +573,144 @@ const useTableViewerLifecycle = ({
   resetSearch: () => void;
   revealUnit: (data: unknown) => boolean;
   tableData: TableViewerData["tableData"];
-}): void => {
-  useTableDisplayAcknowledgement(documentRevision, displayResult);
-
-  useEffect(() => {
-    dispatchRowSelection({ type: "documentChanged" });
-    resetSearch();
-  }, [dispatchRowSelection, resetSearch, tableData]);
-
-  useEffect(() => {
-    window.EventBridge.addCallback(CHANGE_DOCUMENT, changeDocument);
-    const revealUnitFn = (_type: string, data: unknown): void => {
-      if (revealUnit(data)) resetSearch();
-    };
-    window.EventBridge.addCallback(REVEAL_UNIT, revealUnitFn);
-    window.vscode.postMessage(createViewerReadyRequest());
-    return () => {
-      window.EventBridge.removeCallback(CHANGE_DOCUMENT, changeDocument);
-      window.EventBridge.removeCallback(REVEAL_UNIT, revealUnitFn);
-    };
-  }, [changeDocument, resetSearch, revealUnit]);
 };
 
-const TableContents = () => {
+const subscribeStandaloneTable = ({
+  changeDocument,
+  resetSearch,
+  revealUnit,
+}: Pick<
+  TableViewerLifecycle,
+  "changeDocument" | "resetSearch" | "revealUnit"
+>): VoidFunction => {
+  window.EventBridge.addCallback(CHANGE_DOCUMENT, changeDocument);
+  const revealUnitFn = (_type: string, data: unknown): void => {
+    if (revealUnit(data)) resetSearch();
+  };
+  window.EventBridge.addCallback(REVEAL_UNIT, revealUnitFn);
+  window.vscode.postMessage(createViewerReadyRequest());
+  return () => {
+    window.EventBridge.removeCallback(CHANGE_DOCUMENT, changeDocument);
+    window.EventBridge.removeCallback(REVEAL_UNIT, revealUnitFn);
+  };
+};
+
+const useStandaloneTableReset = ({
+  dispatchRowSelection,
+  embedded,
+  resetSearch,
+  tableData,
+}: Pick<
+  TableViewerLifecycle,
+  "dispatchRowSelection" | "embedded" | "resetSearch" | "tableData"
+>): void => {
+  useEffect(() => {
+    if (embedded) return;
+    dispatchRowSelection({ type: "documentChanged" });
+    resetSearch();
+  }, [dispatchRowSelection, embedded, resetSearch, tableData]);
+};
+
+const useStandaloneTableSubscription = ({
+  changeDocument,
+  embedded,
+  resetSearch,
+  revealUnit,
+}: Pick<
+  TableViewerLifecycle,
+  "changeDocument" | "embedded" | "resetSearch" | "revealUnit"
+>): void => {
+  useEffect(() => {
+    if (embedded) return undefined;
+    return subscribeStandaloneTable({
+      changeDocument,
+      resetSearch,
+      revealUnit,
+    });
+  }, [changeDocument, embedded, resetSearch, revealUnit]);
+};
+
+const useTableViewerLifecycle = ({
+  changeDocument,
+  dispatchRowSelection,
+  documentRevision,
+  displayResult,
+  resetSearch,
+  revealUnit,
+  tableData,
+  embedded,
+}: TableViewerLifecycle): void => {
+  useTableDisplayAcknowledgement(
+    embedded ? 0 : documentRevision,
+    displayResult,
+  );
+
+  useStandaloneTableReset({
+    dispatchRowSelection,
+    embedded,
+    resetSearch,
+    tableData,
+  });
+
+  useStandaloneTableSubscription({
+    changeDocument,
+    embedded,
+    resetSearch,
+    revealUnit,
+  });
+};
+
+const getEmbeddedTableViewerData = (
+  document: EmbeddedViewer["document"],
+): TableViewerData => {
+  if (!document) return createTableViewerData(undefined, new Map());
+  try {
+    return parseTableDocumentState(document).viewerData;
+  } catch {
+    return createTableViewerData(undefined, new Map());
+  }
+};
+
+const useTableContentInputs = (embedding?: EmbeddedViewer) => {
+  const standalone = useChangeDocument();
+  const embeddedDocument = embedding?.document;
+  const embeddedViewerData = useMemo(
+    () => getEmbeddedTableViewerData(embeddedDocument),
+    [embeddedDocument],
+  );
+  if (embedding) {
+    return {
+      standalone,
+      viewerData: embeddedViewerData,
+      documentRevision: embedding.revision,
+      openCounterpart: embedding.onOpenCounterpart,
+      rowsByPath: embeddedViewerData.rowViewByPath,
+    };
+  }
+  return {
+    standalone,
+    viewerData: standalone.viewerData,
+    documentRevision: standalone.documentRevision,
+    openCounterpart: navigateToFlow,
+    rowsByPath: undefined,
+  };
+};
+
+const TableContents = ({ embedding }: { embedding?: EmbeddedViewer }) => {
   console.log("render TableContents.");
-
   const { isDarkMode, lang } = useMyAppContext();
-
   const [dialogData, setDialogData] = useState<
     UnitDefinitionDialogDto | undefined
   >();
   const [sorting, setSorting] = useState<SortingState>([]);
   const [columnVisibility, setColumnVisibility] = useState<VisibilityState>({});
-  const { viewerData, changeDocument, documentRevision, displayResult } =
-    useChangeDocument();
-  const tableSelection = useTableSelectionActions();
+  const {
+    standalone,
+    viewerData,
+    documentRevision,
+    openCounterpart,
+    rowsByPath,
+  } = useTableContentInputs(embedding);
   const {
     closeDetailPane,
     commitFocusedRow,
@@ -878,16 +728,9 @@ const TableContents = () => {
     selectRow,
     selectedAbsolutePath,
     setFocusTreeRequest,
-  } = tableSelection;
-  const observedDocumentRevisionRef = useRef(0);
+  } = useTableSelectionActions({ documentRevision, rowsByPath });
+  useEmbeddedSelection(embedding, selectedAbsolutePath);
   const { tableData } = viewerData;
-  syncTableDocumentSelection({
-    committedAbsolutePathRef,
-    documentRevision,
-    focusedGridFocusRef,
-    observedDocumentRevisionRef,
-    selectedAbsolutePath,
-  });
   const rowViews = tableData?.rows;
   const rowsRef = useRef<ReadonlyArray<Row<TableRowView>>>([]);
   const { handleJump, revealPath, revealUnit } = useTableRowRevealState(
@@ -923,6 +766,7 @@ const TableContents = () => {
       setFocusTreeRequest,
       unitByAbsolutePath: viewerData.unitByAbsolutePath,
       unitById: viewerData.unitById,
+      openCounterpart,
     });
   const onGridFocusChange = useCallback((focus: TableGridFocus): void => {
     focusedGridFocusRef.current = focus;
@@ -956,6 +800,7 @@ const TableContents = () => {
     rows,
     parameterSearchValuesByPath,
     revealPath,
+    refreshRevision: embedding?.revision,
   });
 
   const { announcementHostRef, handleCopied } = useTableAnnouncements({
@@ -967,19 +812,23 @@ const TableContents = () => {
   });
 
   useTableViewerLifecycle({
-    changeDocument,
+    changeDocument: standalone.changeDocument,
     dispatchRowSelection,
     documentRevision,
-    displayResult,
+    displayResult: standalone.displayResult,
+    embedded: !!embedding,
     resetSearch,
     revealUnit,
     tableData,
   });
 
+  useEmbeddedReveal(embedding, revealUnit);
   const theme = useTableViewerTheme(isDarkMode);
 
   return (
     <TableViewerShell
+      embedding={embedding}
+      openCounterpart={openCounterpart}
       theme={theme}
       table={table}
       rows={rows}

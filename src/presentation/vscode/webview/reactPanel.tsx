@@ -1,6 +1,6 @@
 import * as vscode from "vscode";
 import { v4 } from "uuid";
-import { AJS_FLOW_VIEWER_TYPE } from "./constant";
+import { supportsFlowViewer } from "./constant";
 
 export function initReactPanel(
   context: vscode.ExtensionContext,
@@ -20,10 +20,9 @@ function _getHtmlForWebview(
   bundle: string,
 ): string {
   const nonce = v4();
-  const imageSource =
-    panel.viewType === AJS_FLOW_VIEWER_TYPE
-      ? `${panel.webview.cspSource} blob:`
-      : panel.webview.cspSource;
+  const imageSource = supportsFlowViewer(panel.viewType)
+    ? `${panel.webview.cspSource} blob:`
+    : panel.webview.cspSource;
 
   return `
 <!DOCTYPE html>

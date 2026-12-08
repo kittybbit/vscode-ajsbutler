@@ -6,6 +6,7 @@ import {
   AJS_TABLE_VIEWER_BUNDLE_SRC,
   AJS_TABLE_VIEWER_TYPE,
   getViewerBundleSrc,
+  AJS_UNIFIED_VIEWER_TYPE,
 } from "../../presentation/vscode/webview/constant";
 import { mountViewerPanel } from "../../presentation/vscode/webview/mountViewerPanel";
 
@@ -14,6 +15,10 @@ suite("Viewer bundle", () => {
     assert.strictEqual(
       getViewerBundleSrc(AJS_TABLE_VIEWER_TYPE),
       AJS_TABLE_VIEWER_BUNDLE_SRC,
+    );
+    assert.strictEqual(
+      getViewerBundleSrc(AJS_UNIFIED_VIEWER_TYPE),
+      "./out/unifiedViewer.js",
     );
     assert.strictEqual(
       getViewerBundleSrc(AJS_FLOW_VIEWER_TYPE),

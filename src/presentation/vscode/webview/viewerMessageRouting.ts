@@ -4,6 +4,7 @@ import {
   createSearchExecutedEvent,
 } from "../../../application/telemetry/telemetryEvent";
 import type { TelemetryPort } from "../../../application/telemetry/TelemetryPort";
+import { AJS_UNIFIED_VIEWER_TYPE } from "./constant";
 import { postResourceMessage } from "./messageHandlers";
 import {
   isInvalidViewerSaveRequest,
@@ -17,6 +18,7 @@ import {
   SEARCH,
   CSV_EXPORT,
   DISPLAY,
+  type UnifiedViewerSaveData,
   type ViewerDisplayResult,
   type ViewerFlowPngSaveRequest,
   type ViewerNavigationRequest,
@@ -37,6 +39,10 @@ export type ViewerPanelHandlers = {
   onDisplay?: (result: ViewerDisplayResult, panel: vscode.WebviewPanel) => void;
   onDisposed?: (panel: vscode.WebviewPanel) => void;
   onSave?: (content: string, sourceUri: vscode.Uri) => Promise<boolean>;
+  onUnifiedSave?: (
+    data: UnifiedViewerSaveData,
+    sourceUri: vscode.Uri,
+  ) => Promise<boolean>;
   onSavePng?: (bytes: ArrayBuffer, sourceUri: vscode.Uri) => Promise<boolean>;
 };
 
@@ -71,6 +77,7 @@ type ViewerMessageRoutingDeps = {
   ) => void;
   onDisplay: (result: ViewerDisplayResult) => void;
   onSave?: (content: string, sourceUri: vscode.Uri) => Promise<boolean>;
+  onUnifiedSave?: ViewerPanelHandlers["onUnifiedSave"];
   onSavePng?: (bytes: ArrayBuffer, sourceUri: vscode.Uri) => Promise<boolean>;
   showErrorMessage: (message: string) => Thenable<string | undefined>;
 };
@@ -125,21 +132,50 @@ const reportTelemetrySafely = (
   }
 };
 
+const bindViewerSave = <TData>(
+  save: ((data: TData, sourceUri: vscode.Uri) => Promise<boolean>) | undefined,
+  data: TData,
+  sourceUri: vscode.Uri,
+): (() => Promise<boolean>) | undefined =>
+  save?.bind(undefined, data, sourceUri);
+
+type ViewerSaveHandlers = Pick<
+  ViewerMessageRoutingDeps,
+  "onSave" | "onUnifiedSave"
+>;
+
+const selectViewerSaveHandlers = ({
+  panel,
+  onSave,
+  onUnifiedSave,
+}: ViewerSaveHandlers &
+  Pick<ViewerMessageRoutingDeps, "panel">): ViewerSaveHandlers =>
+  panel.viewType === AJS_UNIFIED_VIEWER_TYPE
+    ? { onSave: undefined, onUnifiedSave }
+    : { onSave, onUnifiedSave: undefined };
+
+const resolveViewerSave = (
+  data: ViewerSaveRequest["data"],
+  sourceUri: vscode.Uri,
+  { onSave, onUnifiedSave }: ViewerSaveHandlers,
+): (() => Promise<boolean>) | undefined =>
+  typeof data === "string"
+    ? bindViewerSave(onSave, data, sourceUri)
+    : bindViewerSave(onUnifiedSave, data, sourceUri);
+
 const handleSaveMessage = (
   event: ViewerSaveRequest,
   {
-    onSave,
-    sourceUri,
+    document,
     showErrorMessage,
-  }: Pick<ViewerMessageRoutingDeps, "onSave" | "showErrorMessage"> & {
-    sourceUri: vscode.Uri;
-  },
+    ...handlers
+  }: Pick<
+    ViewerMessageRoutingDeps,
+    "document" | "onSave" | "onUnifiedSave" | "showErrorMessage"
+  >,
 ): void => {
-  if (typeof event.data !== "string") {
-    showErrorMessageSafely(showErrorMessage, SAVE_DATA_ERROR_MESSAGE);
-    return;
-  }
-  if (!onSave) {
+  const runSave = resolveViewerSave(event.data, document.uri, handlers);
+  if (!runSave) {
     showErrorMessageSafely(
       showErrorMessage,
       SAVE_HANDLER_UNAVAILABLE_ERROR_MESSAGE,
@@ -147,7 +183,7 @@ const handleSaveMessage = (
     return;
   }
   void Promise.resolve()
-    .then(() => onSave(event.data, sourceUri))
+    .then(runSave)
     .catch(() => {
       showErrorMessageSafely(showErrorMessage, SAVE_OPERATION_ERROR_MESSAGE);
     });
@@ -190,6 +226,7 @@ const createViewerMessageRoutes = ({
   onNavigate,
   onDisplay,
   onSave,
+  onUnifiedSave,
   onSavePng,
   showErrorMessage,
 }: ViewerMessageRoutingDeps): ViewerMessageRouteMap => ({
@@ -212,9 +249,10 @@ const createViewerMessageRoutes = ({
   },
   [SAVE]: (event) =>
     handleSaveMessage(event, {
+      document,
       onSave,
+      onUnifiedSave,
       showErrorMessage,
-      sourceUri: document.uri,
     }),
   [FLOW_PNG_SAVE]: (event) =>
     handleFlowPngSaveMessage(event, {
@@ -236,6 +274,7 @@ const createViewerMessageRoutes = ({
     ),
   [DISPLAY]: (event) => onDisplay(event.data),
   [NAVIGATE]: (event) => {
+    if (panel.viewType === AJS_UNIFIED_VIEWER_TYPE) return;
     runViewerHostOperationSafely(
       () => onNavigate(document, event),
       () =>
@@ -276,7 +315,10 @@ const showInvalidViewerRequestError = (
 export const createViewerMessageHandler = (
   deps: ViewerMessageRoutingDeps,
 ): ((value: unknown) => void) => {
-  const routes = createViewerMessageRoutes(deps);
+  const routes = createViewerMessageRoutes({
+    ...deps,
+    ...selectViewerSaveHandlers(deps),
+  });
   return (value: unknown): void => {
     const event = parseViewerRequest(value);
     if (!event) {
@@ -382,6 +424,12 @@ export const registerViewerPanel = ({
       handlers.onSave,
       (content, sourceUri) =>
         invokeRegisteredSvgSave(handlers, content, sourceUri),
+    ),
+    onUnifiedSave: createActivePanelSaveHandler(
+      isActivePanel,
+      handlers.onUnifiedSave,
+      (data, sourceUri) =>
+        handlers.onUnifiedSave?.(data, sourceUri) ?? Promise.resolve(false),
     ),
     onSavePng: createActivePanelSaveHandler(
       isActivePanel,

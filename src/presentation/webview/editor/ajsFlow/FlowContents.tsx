@@ -26,6 +26,10 @@ import {
 import type { UnitTreeFocusRequest } from "../shared/UnitTreeSelector";
 import { viewerGlobalStyles } from "../../shared/viewerTheme";
 import { createViewerTheme, viewerSurfaceSx } from "../../shared/viewerTheme";
+import {
+  useEmbeddedSelection,
+  type EmbeddedViewer,
+} from "../shared/embeddedViewer";
 import { navigateToTable } from "./nodes/Utils";
 import { type FlowMiniMapColors } from "./flowMiniMap";
 import type { CurrentUnitIdStateType } from "./flowViewerStateTypes";
@@ -303,14 +307,28 @@ const useFlowTheme = (): Theme => {
 
 const useSelectedNodeUnitListAction = (
   selectedNodeDetail: FlowViewerController["selectedNodeDetail"],
-) =>
-  useMemo(
+  embedding?: EmbeddedViewer,
+) => {
+  const openCounterpart = embedding?.onOpenCounterpart ?? navigateToTable;
+  return useMemo(
     () =>
       selectedNodeDetail
-        ? () => navigateToTable(selectedNodeDetail.absolutePath)
+        ? () => openCounterpart(selectedNodeDetail.absolutePath)
         : () => undefined,
-    [selectedNodeDetail],
+    [openCounterpart, selectedNodeDetail],
   );
+};
+
+const useReportFlowSelection = (
+  embedding: EmbeddedViewer | undefined,
+  selectedUnitId: string | undefined,
+  unitById: FlowViewerController["unitById"],
+): void => {
+  const selectedUnit = selectedUnitId
+    ? unitById.get(selectedUnitId)
+    : undefined;
+  useEmbeddedSelection(embedding, selectedUnit?.absolutePath);
+};
 
 const useFlowMiniMapColors = (theme: Theme): FlowMiniMapColors =>
   useMemo(
@@ -476,7 +494,12 @@ const useFlowViewerActions = ({
   };
 };
 
-const FlowContents: FC = () => {
+const visibleFlowDialog = (
+  data: FlowViewerController["dialogData"],
+  active?: boolean,
+): FlowViewerController["dialogData"] => (active === false ? undefined : data);
+
+const FlowContents: FC<{ embedding?: EmbeddedViewer }> = ({ embedding }) => {
   console.log("render FlowContents.");
 
   const theme = useFlowTheme();
@@ -545,7 +568,9 @@ const FlowContents: FC = () => {
     unitById,
     returnFromDetail,
     selectionFocusRequest,
-  } = useFlowViewerController({ theme });
+  } = useFlowViewerController({ theme, embedding });
+  useReportFlowSelection(embedding, selectedUnitId, unitById);
+  const embedded = !!embedding;
   const hasExportableGraph = nodes.some(isExportableFlowNode);
   const handleSaveSvg = useCallback(
     () =>
@@ -553,10 +578,11 @@ const FlowContents: FC = () => {
         nodes,
         edges,
         mode: flowSaveMode,
+        embedded,
         language: lang,
         setExportStatus,
       }),
-    [edges, flowSaveMode, lang, nodes],
+    [edges, embedded, flowSaveMode, lang, nodes],
   );
   const handleCopySvg = useCallback(
     () => copyFlowSvg({ nodes, edges, language: lang, setExportStatus }),
@@ -590,8 +616,9 @@ const FlowContents: FC = () => {
     ),
     [beginPngExport, edges, finishPngExport, lang, nodes],
   );
-  useFlowDisplayAcknowledgement();
+  useFlowDisplayAcknowledgement(!embedded);
   const { onRendererReady, reactFlowInstanceRef } = useFlowViewportAdapter({
+    active: embedding?.active,
     edges,
     focusRequestVersion,
     layoutRequestIdentity,
@@ -604,8 +631,10 @@ const FlowContents: FC = () => {
         ? selectionFocusRequest.targetUnitId
         : undefined,
   });
-  const openSelectedNodeUnitList =
-    useSelectedNodeUnitListAction(selectedNodeDetail);
+  const openSelectedNodeUnitList = useSelectedNodeUnitListAction(
+    selectedNodeDetail,
+    embedding,
+  );
   const miniMapColors = useFlowMiniMapColors(theme);
   const viewerActions = useFlowViewerActions({
     currentUnitIdState,
@@ -690,7 +719,7 @@ const FlowContents: FC = () => {
           spacing={0}
           sx={{
             width: "100%",
-            height: "100vh",
+            height: embedded ? "100%" : "100vh",
             overflow: "hidden",
           }}
         >
@@ -725,7 +754,7 @@ const FlowContents: FC = () => {
             clearTreeHoveredUnit={clearTreeHoveredUnit}
             currentUnitIdState={currentUnitIdState}
             detailFocusRequestRevision={detailFocusRequestRevision}
-            dialogData={dialogData}
+            dialogData={visibleFlowDialog(dialogData, embedding?.active)}
             edges={edges}
             focusGraphRequest={focusGraphRequest}
             focusSelectorRequest={focusSelectorRequest}

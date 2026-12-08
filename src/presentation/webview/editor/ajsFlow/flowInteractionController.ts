@@ -1,5 +1,16 @@
+import type {
+  FlowGraphUnitDto,
+  ValidatedFlowGraphDocument,
+} from "../../../../application/flow-graph/flowGraphDocument";
+import { resolveNextCurrentUnitId } from "./useFlowViewerEffects";
+import {
+  collectExpandableNestedUnitIds,
+  isNestedJobnetUnit,
+} from "./nestedExpansion";
+import { isUnitInCurrentFlowScope } from "./flowTreeSelection";
 import type { FlowNavigationTargetDto } from "../../../../application/navigation/resolveNavigationTarget";
 import {
+  findFlowSearchResult,
   mergeExpandedAncestorUnitIds,
   type FlowSearchResult,
 } from "./flowSearch";
@@ -72,7 +83,17 @@ export type FlowInteractionAction =
       query: string;
       result?: FlowSearchResult;
     }
-  | { type: "externalReveal"; target: FlowNavigationTargetDto };
+  | { type: "externalReveal"; target: FlowNavigationTargetDto }
+  | EmbeddedFlowAction;
+
+type EmbeddedFlowAction =
+  | { type: "embeddedDocumentChanged"; document?: ValidatedFlowGraphDocument }
+  | { type: "embeddedDeactivated" }
+  | {
+      type: "embeddedReveal";
+      target: FlowNavigationTargetDto;
+      unitById: ReadonlyMap<string, FlowGraphUnitDto>;
+    };
 
 export const createInitialFlowInteractionState = (): FlowInteractionState => ({
   currentUnitId: undefined,
@@ -123,9 +144,175 @@ const mergeExpandedUnitIds = (
   requiredUnitIds: readonly string[],
 ): string[] => [...new Set([...currentUnitIds, ...requiredUnitIds])];
 
-export const reduceFlowInteractionState = (
+const clearPendingFocus = (
   state: FlowInteractionState,
-  action: FlowInteractionAction,
+): FlowInteractionState => ({
+  ...state,
+  graphFocusRequest: { revision: state.graphFocusRequest.revision },
+  selectorFocusRequest: { revision: state.selectorFocusRequest.revision },
+  selectionFocusRequest: { version: state.selectionFocusRequest.version },
+  detailFocusRequestRevision: 0,
+  savedGraphFocusUnitId: undefined,
+});
+
+const refreshFlowSearch = (
+  state: FlowSearchState,
+  scope: FlowGraphUnitDto | undefined,
+  unitById: ReadonlyMap<string, FlowGraphUnitDto>,
+): FlowSearchState => {
+  if (state.query === undefined)
+    return createEmptyFlowSearchState(state.focusRequestVersion);
+  const result = findFlowSearchResult(scope, state.query, unitById);
+  const updated = createSubmittedFlowSearchState(
+    state.query,
+    result,
+    state.focusRequestVersion,
+  );
+  const retainedMatch = updated.matchedUnitIds.find(
+    (id) => id === state.searchedUnitId,
+  );
+  if (retainedMatch) updated.searchedUnitId = retainedMatch;
+  return updated;
+};
+
+const retainFlowExpansion = (
+  expanded: string[],
+  scope?: FlowGraphUnitDto,
+): string[] => {
+  const expandable = new Set(collectExpandableNestedUnitIds(scope));
+  const retained = expanded.filter((id) => expandable.has(id));
+  return retained.length === expanded.length ? expanded : retained;
+};
+
+const isEmbeddedScope = (unit: FlowGraphUnitDto): boolean =>
+  unit.unitType === "rc" || isNestedJobnetUnit(unit);
+
+const retainEmbeddedScope = (
+  scope: FlowGraphUnitDto | undefined,
+  document: ValidatedFlowGraphDocument | undefined,
+): string | undefined => {
+  if (scope && isEmbeddedScope(scope)) return scope.id;
+  return resolveNextCurrentUnitId(document, undefined);
+};
+
+const retainEmbeddedSelection = (
+  selection: FlowGraphUnitDto | undefined,
+  scope: FlowGraphUnitDto | undefined,
+  unitById: ReadonlyMap<string, FlowGraphUnitDto>,
+): string | undefined => {
+  if (selection && isUnitInCurrentFlowScope(selection, scope, unitById))
+    return selection.id;
+  return undefined;
+};
+
+const lookupFlowUnit = (
+  unitById: ReadonlyMap<string, FlowGraphUnitDto>,
+  id: string | undefined,
+): FlowGraphUnitDto | undefined =>
+  id === undefined ? undefined : unitById.get(id);
+
+const emptyFlowUnitById: ReadonlyMap<string, FlowGraphUnitDto> = new Map();
+
+const refreshEmbeddedFlow = (
+  state: FlowInteractionState,
+  document: ValidatedFlowGraphDocument | undefined,
+): FlowInteractionState => {
+  const unitById = document?.index.unitById ?? emptyFlowUnitById;
+  const savedScope = lookupFlowUnit(unitById, state.currentUnitId);
+  const currentUnitId = retainEmbeddedScope(savedScope, document);
+  const scope = lookupFlowUnit(unitById, currentUnitId);
+  const selection = lookupFlowUnit(unitById, state.selectedUnitId);
+  return {
+    ...clearPendingFocus(state),
+    currentUnitId,
+    expandedUnitIds: retainFlowExpansion(state.expandedUnitIds, scope),
+    selectedUnitId: retainEmbeddedSelection(selection, scope, unitById),
+    searchState: refreshFlowSearch(state.searchState, scope, unitById),
+  };
+};
+
+const expandForReveal = (
+  retained: string[],
+  required: readonly string[],
+): string[] =>
+  required.every((id) => retained.includes(id))
+    ? retained
+    : mergeExpandedUnitIds(retained, required);
+
+const focusEmbeddedReveal = (
+  state: FlowInteractionState,
+  { activeFlowScopeUnitId, revealedUnitId }: FlowNavigationTargetDto,
+  focusInTree: boolean,
+): FlowInteractionState => {
+  if (focusInTree) {
+    return {
+      ...state,
+      selectorFocusRequest: {
+        revision: state.selectorFocusRequest.revision + 1,
+        targetUnitId: revealedUnitId,
+      },
+    };
+  }
+  return nextGraphFocusRequest(state, {
+    expectedScopeUnitId: activeFlowScopeUnitId,
+    targetUnitId: revealedUnitId,
+    selectTarget: true,
+  });
+};
+
+const embeddedRevealScopeContext = (
+  state: FlowInteractionState,
+  {
+    activeFlowScopeUnitId,
+    requiredExpandedAncestorUnitIds,
+  }: FlowNavigationTargetDto,
+  unitById: ReadonlyMap<string, FlowGraphUnitDto>,
+): Pick<FlowInteractionState, "expandedUnitIds" | "searchState"> => {
+  if (state.currentUnitId === activeFlowScopeUnitId) {
+    return {
+      expandedUnitIds: expandForReveal(
+        state.expandedUnitIds,
+        requiredExpandedAncestorUnitIds,
+      ),
+      searchState: state.searchState,
+    };
+  }
+  const scope = unitById.get(activeFlowScopeUnitId);
+  return {
+    expandedUnitIds: expandForReveal(
+      retainFlowExpansion(state.expandedUnitIds, scope),
+      requiredExpandedAncestorUnitIds,
+    ),
+    searchState: refreshFlowSearch(state.searchState, scope, unitById),
+  };
+};
+
+const applyEmbeddedReveal = (
+  state: FlowInteractionState,
+  {
+    target,
+    unitById,
+  }: Extract<FlowInteractionAction, { type: "embeddedReveal" }>,
+): FlowInteractionState => {
+  const { activeFlowScopeUnitId, revealedUnitId } = target;
+  const focusInTree = unitById.get(revealedUnitId)?.unitType === "g";
+  const nextState: FlowInteractionState = {
+    ...state,
+    currentUnitId: activeFlowScopeUnitId,
+    preserveSearchOnNextScopeChange: false,
+    ...embeddedRevealScopeContext(state, target, unitById),
+    selectedUnitId: revealedUnitId,
+    selectionFocusRequest: {
+      version: state.selectionFocusRequest.version + 1,
+      targetUnitId: focusInTree ? undefined : revealedUnitId,
+    },
+  };
+  return focusEmbeddedReveal(nextState, target, focusInTree);
+};
+
+const reduceRegularFlowInteraction = (
+  state: FlowInteractionState,
+  action: Exclude<FlowInteractionAction, EmbeddedFlowAction>,
 ): FlowInteractionState => {
   switch (action.type) {
     case "scopeChanged":
@@ -268,3 +455,32 @@ export const reduceFlowInteractionState = (
     }
   }
 };
+
+const isEmbeddedFlowAction = (
+  action: FlowInteractionAction,
+): action is EmbeddedFlowAction =>
+  action.type === "embeddedDocumentChanged" ||
+  action.type === "embeddedDeactivated" ||
+  action.type === "embeddedReveal";
+
+const reduceEmbeddedFlowInteraction = (
+  state: FlowInteractionState,
+  action: EmbeddedFlowAction,
+): FlowInteractionState => {
+  switch (action.type) {
+    case "embeddedDocumentChanged":
+      return refreshEmbeddedFlow(state, action.document);
+    case "embeddedDeactivated":
+      return clearPendingFocus(state);
+    case "embeddedReveal":
+      return applyEmbeddedReveal(state, action);
+  }
+};
+
+export const reduceFlowInteractionState = (
+  state: FlowInteractionState,
+  action: FlowInteractionAction,
+): FlowInteractionState =>
+  isEmbeddedFlowAction(action)
+    ? reduceEmbeddedFlowInteraction(state, action)
+    : reduceRegularFlowInteraction(state, action);

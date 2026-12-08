@@ -16,6 +16,7 @@ import {
   waitForQuickInput,
   waitForWebviewFrame,
 } from "./flowImageWorkbench";
+import { exerciseUnifiedViewerWorkbench } from "./unifiedViewerWorkbench";
 
 const fixtureDirectory = path.resolve(
   __dirname,
@@ -384,6 +385,8 @@ export const runFlowImageWebSmoke = async (
       return btoa(binary);
     });
     await assertPngMatchesSvg(frame, downloadedSvg, copiedPngBase64);
+    await exerciseUnifiedViewerWorkbench(page);
+    console.log("[web-test] Unified Viewer round trips passed");
   } finally {
     try {
       await context?.close();

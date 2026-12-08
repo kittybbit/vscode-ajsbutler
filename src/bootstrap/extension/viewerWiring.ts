@@ -21,6 +21,7 @@ import { WebviewMediator } from "../../presentation/vscode/webview/WebviewMediat
 import {
   AJS_FLOW_VIEWER_TYPE,
   AJS_TABLE_VIEWER_TYPE,
+  AJS_UNIFIED_VIEWER_TYPE,
 } from "../../presentation/vscode/webview/constant";
 import { getTelemetryHost } from "../../presentation/vscode/telemetryHost";
 import { WebviewStore } from "../../presentation/vscode/webview/WebviewStore";
@@ -64,6 +65,7 @@ const viewerConfigs: ViewerConfig[] = [
     saveHandler: ({ content, sourceUri }) =>
       saveFlowSvgFile(content, sourceUri),
   },
+  { viewType: AJS_UNIFIED_VIEWER_TYPE },
 ];
 
 const saveFlowPngRequest = ({
@@ -76,6 +78,7 @@ const pngSaveHandlersByUiKind: Readonly<
 > = {
   [vscode.UIKind.Desktop]: new Map([
     [AJS_FLOW_VIEWER_TYPE, saveFlowPngRequest],
+    [AJS_UNIFIED_VIEWER_TYPE, saveFlowPngRequest],
   ]),
   [vscode.UIKind.Web]: new Map(),
 };
@@ -95,14 +98,18 @@ type ViewerDisplayState = {
   pending: PendingViewerOpen[];
 };
 
-const resolveViewerFeature = (viewType: string): "table" | "flow" =>
-  viewType === AJS_FLOW_VIEWER_TYPE ? "flow" : "table";
+const trackedViewerFeatures = new Map<string, "table" | "flow">([
+  [AJS_TABLE_VIEWER_TYPE, "table"],
+  [AJS_FLOW_VIEWER_TYPE, "flow"],
+]);
 
 const reportViewerOpenCompleted = (
   telemetry: TelemetryPort,
-  feature: "table" | "flow",
+  viewType: string,
   result: ViewerDisplayResult,
 ): void => {
+  const feature = trackedViewerFeatures.get(viewType);
+  if (!feature) return;
   try {
     telemetry.report(
       createViewerOpenCompletedEvent({
@@ -148,9 +155,8 @@ const beginViewerOpen = (
   state: ViewerDisplayState,
   viewType: string,
 ): void => {
-  const feature = resolveViewerFeature(viewType);
   state.pending.push((completion) =>
-    reportViewerOpenCompleted(telemetry, feature, completion),
+    reportViewerOpenCompleted(telemetry, viewType, completion),
   );
   settleViewerDisplay(state);
 };
@@ -176,11 +182,7 @@ const failPendingViewerOpens = (
 };
 
 const reportOpenFailure = (telemetry: TelemetryPort, viewType: string): void =>
-  reportViewerOpenCompleted(
-    telemetry,
-    resolveViewerFeature(viewType),
-    "failed",
-  );
+  reportViewerOpenCompleted(telemetry, viewType, "failed");
 
 const revealPanelSafely = (panel: vscode.WebviewPanel): boolean => {
   try {
@@ -561,6 +563,12 @@ const saveCsvAndReport = async ({
   return saved;
 };
 
+const saveUnifiedText = {
+  csv: saveCsvAndReport,
+  svg: ({ content, sourceUri }: ViewerSaveRequest) =>
+    saveFlowSvgFile(content, sourceUri),
+};
+
 const createViewerHandler = <TRequest, TArgs extends unknown[]>(
   handler: ((request: TRequest) => Promise<boolean>) | undefined,
   createRequest: (...args: TArgs) => TRequest,
@@ -622,6 +630,8 @@ const createViewerFactory = ({
         factoryByViewType,
         pendingRevealByPanel,
       }),
+      onUnifiedSave: ({ format, content }, sourceUri) =>
+        saveUnifiedText[format]({ content, sourceUri, telemetry }),
       onDisplay: (result, panel) =>
         updateViewerResult(
           getViewerDisplayState(displayStateByPanel, panel),

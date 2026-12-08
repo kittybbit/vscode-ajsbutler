@@ -23,6 +23,7 @@ import type {
 import type { FlowNodeData } from "./flowNodePresentationModel";
 import { useFlowGraphState } from "./useFlowGraphState";
 import {
+  resolveFlowDocumentChange,
   useFlowDocumentSubscription,
   useFlowScopeReset,
   useFlowViewerOverflow,
@@ -32,6 +33,7 @@ import { useFlowSearchState } from "./useFlowSearchState";
 import {
   createInitialFlowInteractionState,
   reduceFlowInteractionState,
+  type FlowInteractionAction,
 } from "./flowInteractionController";
 import { useNestedExpansionState } from "./useNestedExpansionState";
 import { buildFlowNodeDetail } from "./flowNodeDetail";
@@ -43,10 +45,15 @@ import {
 import { applyHoveredUnitToFlowNodes } from "./flowGraphHover";
 import { applyFlowRelationshipFocus } from "./flowRelationshipFocus";
 import { useFlowFocusModeState } from "./useFlowFocusModeState";
+import {
+  useEmbeddedReveal,
+  type EmbeddedViewer,
+} from "../shared/embeddedViewer";
 import { useFlowMiniMapState } from "./useFlowMiniMapState";
 
 type UseFlowViewerControllerParams = {
   theme: Theme;
+  embedding?: EmbeddedViewer;
 };
 
 const emptyFlowUnitById: ReadonlyMap<string, FlowGraphUnitDto> = new Map();
@@ -220,6 +227,7 @@ const useSelectedFlowNodeDetailState = ({
 };
 
 type FlowViewerLifecycleParams = {
+  embedded: boolean;
   flowDocument?: ValidatedFlowGraphDocument;
   currentUnitId?: string;
   handleRevealUnit: (request: NavigationRequestDto) => void;
@@ -235,6 +243,7 @@ type FlowViewerLifecycleParams = {
 };
 
 const useFlowViewerLifecycle = ({
+  embedded,
   flowDocument,
   currentUnitId,
   handleRevealUnit,
@@ -245,25 +254,158 @@ const useFlowViewerLifecycle = ({
   setUnitDefinitionByPath,
 }: FlowViewerLifecycleParams) => {
   useFlowScopeReset({
+    enabled: !embedded,
     documentIdentity: flowDocument,
     currentUnitId,
     resetScope,
   });
   useFlowDocumentSubscription({
+    enabled: !embedded,
     previousUnitIdRef,
     setFlowDocument,
     setCurrentUnitId,
     setUnitDefinitionByPath,
   });
-  useRevealUnitSubscription({ handleRevealUnit });
-  useFlowViewerOverflow();
+  useRevealUnitSubscription({ enabled: !embedded, handleRevealUnit });
+  useFlowViewerOverflow(!embedded);
+};
+
+const useFlowControllerDocument = (embedding?: EmbeddedViewer) => {
+  const [standaloneDocument, setFlowDocument] =
+    useState<ValidatedFlowGraphDocument>();
+  const [standaloneDefinitions, setUnitDefinitionByPath] = useState<
+    ReadonlyMap<string, UnitDefinitionDialogDto>
+  >(new Map());
+  const embeddedDocument = embedding?.document;
+  const embeddedContent = useMemo(
+    () => resolveFlowDocumentChange(embeddedDocument, undefined),
+    [embeddedDocument],
+  );
+  const content = embedding
+    ? embeddedContent
+    : {
+        flowDocument: standaloneDocument,
+        unitDefinitionByPath: standaloneDefinitions,
+      };
+  return { ...content, setFlowDocument, setUnitDefinitionByPath };
+};
+
+const resolveFlowDocumentInteraction = (
+  revision: number | undefined,
+  lastRevision: number | undefined,
+  document: ValidatedFlowGraphDocument | undefined,
+): FlowInteractionAction | undefined => {
+  if (revision === undefined) return { type: "contextChanged" };
+  if (revision === lastRevision) return undefined;
+  return { type: "embeddedDocumentChanged", document };
+};
+
+const useFlowInteractionDocument = (
+  revision: number | undefined,
+  flowDocument: ValidatedFlowGraphDocument | undefined,
+  dispatch: Dispatch<FlowInteractionAction>,
+): void => {
+  const lastRevision = useRef<number | undefined>(undefined);
+  useEffect(() => {
+    const action = resolveFlowDocumentInteraction(
+      revision,
+      lastRevision.current,
+      flowDocument,
+    );
+    lastRevision.current = revision;
+    if (action) dispatch(action);
+  }, [dispatch, flowDocument, revision]);
+};
+
+const useResetHiddenFlowFocus = (
+  active: boolean | undefined,
+  dispatch: Dispatch<FlowInteractionAction>,
+): void => {
+  useEffect(() => {
+    if (active === false) dispatch({ type: "embeddedDeactivated" });
+  }, [active, dispatch]);
+};
+
+type FlowScopeActionContext = {
+  currentUnitId?: string;
+  dispatch: Dispatch<FlowInteractionAction>;
+  embedded: boolean;
+};
+
+const resetChangedEmbeddedScope = (
+  { currentUnitId, dispatch, embedded }: FlowScopeActionContext,
+  targetUnitId?: string,
+): void => {
+  if (embedded && targetUnitId !== currentUnitId)
+    dispatch({ type: "scopeReset" });
+};
+
+const resolveNextScope = (
+  next: SetStateAction<string | undefined>,
+  current?: string,
+): string | undefined => (typeof next === "function" ? next(current) : next);
+
+const useFlowScopeActions = ({
+  currentUnitId,
+  dispatch,
+  embedded,
+}: FlowScopeActionContext) => {
+  const setCurrentUnitId = useCallback(
+    (next: SetStateAction<string | undefined>) => {
+      const scope = resolveNextScope(next, currentUnitId);
+      resetChangedEmbeddedScope({ currentUnitId, dispatch, embedded }, scope);
+      dispatch({ type: "scopeChanged", currentUnitId: scope });
+    },
+    [currentUnitId, dispatch, embedded],
+  );
+  const requestScopeTransition = useCallback(
+    (targetScopeUnitId: string, focusUnitId: string) => {
+      resetChangedEmbeddedScope(
+        { currentUnitId, dispatch, embedded },
+        targetScopeUnitId,
+      );
+      dispatch({
+        type: "scopeTransitionRequested",
+        focusUnitId,
+        targetScopeUnitId,
+      });
+    },
+    [currentUnitId, dispatch, embedded],
+  );
+  return { setCurrentUnitId, requestScopeTransition };
+};
+
+const useFlowLayoutRequestIdentity = ({
+  embedded,
+  currentUnitId,
+  expandedUnitIds,
+  flowDocument,
+  theme,
+}: {
+  embedded: boolean;
+  currentUnitId?: string;
+  expandedUnitIds: string[];
+  flowDocument?: ValidatedFlowGraphDocument;
+  theme: Theme;
+}) => {
+  const layoutDocument = embedded ? undefined : flowDocument;
+  const layoutTheme = embedded ? undefined : theme;
+  return useMemo(
+    () => ({}),
+    [layoutDocument, currentUnitId, expandedUnitIds, layoutTheme],
+  );
 };
 
 export const useFlowViewerController = ({
   theme,
+  embedding,
 }: UseFlowViewerControllerParams) => {
-  const [flowDocument, setFlowDocument] =
-    useState<ValidatedFlowGraphDocument>();
+  const {
+    flowDocument,
+    setFlowDocument,
+    unitDefinitionByPath: documentUnitDefinitionByPath,
+    setUnitDefinitionByPath,
+  } = useFlowControllerDocument(embedding);
   const flowDocumentDto = flowDocument?.document;
   const [interactionState, dispatch] = useReducer(
     reduceFlowInteractionState,
@@ -271,18 +413,14 @@ export const useFlowViewerController = ({
     createInitialFlowInteractionState,
   );
   const { currentUnitId, expandedUnitIds } = interactionState;
-  const setCurrentUnitId = useCallback(
-    (next: SetStateAction<string | undefined>) => {
-      dispatch({
-        type: "scopeChanged",
-        currentUnitId:
-          typeof next === "function"
-            ? next(interactionState.currentUnitId)
-            : next,
-      });
-    },
-    [interactionState.currentUnitId],
-  );
+  const embedded = !!embedding;
+  useFlowInteractionDocument(embedding?.revision, flowDocument, dispatch);
+  useResetHiddenFlowFocus(embedding?.active, dispatch);
+  const { requestScopeTransition, setCurrentUnitId } = useFlowScopeActions({
+    currentUnitId,
+    dispatch,
+    embedded,
+  });
   const setExpandedUnitIds = useCallback(
     (next: SetStateAction<string[]>) => {
       dispatch({
@@ -299,9 +437,6 @@ export const useFlowViewerController = ({
     keyboardExpansionPreserveViewportVersion,
     setKeyboardExpansionPreserveViewportVersion,
   ] = useState(0);
-  const [documentUnitDefinitionByPath, setUnitDefinitionByPath] = useState<
-    ReadonlyMap<string, UnitDefinitionDialogDto>
-  >(new Map());
   const { previousUnitIdRef } = useFlowViewerRefs();
   const { dialogData, dialogDataState, setDialogData } = useFlowViewerUiState();
   const { currentUnit, unitById, unitDefinitionByPath } = useFlowDocumentState(
@@ -341,9 +476,6 @@ export const useFlowViewerController = ({
     () => dispatch({ type: "selectionCleared" }),
     [],
   );
-  useEffect(() => {
-    dispatch({ type: "contextChanged" });
-  }, [dispatch, flowDocument]);
   const toggleExpandedFlowNodeFromKeyboard = useCallback(
     (unitId: string) => {
       selectUnit(unitId);
@@ -389,6 +521,7 @@ export const useFlowViewerController = ({
     searchResultPosition,
   } = useFlowSearchState({
     currentUnit,
+    embedded,
     flowDocument,
     interactionState,
     dispatch,
@@ -406,20 +539,9 @@ export const useFlowViewerController = ({
     },
     [],
   );
-  const requestScopeTransition = useCallback(
-    (targetScopeUnitId: string, focusUnitId: string) => {
-      dispatch({
-        type: "scopeTransitionRequested",
-        focusUnitId,
-        targetScopeUnitId,
-      });
-    },
-    [],
-  );
   const changeScope = useCallback(
-    (targetScopeUnitId: string) =>
-      dispatch({ type: "scopeChanged", currentUnitId: targetScopeUnitId }),
-    [],
+    (targetScopeUnitId: string) => setCurrentUnitId(targetScopeUnitId),
+    [setCurrentUnitId],
   );
   const requestDetailFocus = useCallback(
     (unitId: string) => dispatch({ type: "detailFocusRequested", unitId }),
@@ -488,6 +610,7 @@ export const useFlowViewerController = ({
     unitById,
   });
   useFlowViewerLifecycle({
+    embedded,
     flowDocument,
     currentUnitId,
     handleRevealUnit,
@@ -497,10 +620,14 @@ export const useFlowViewerController = ({
     setCurrentUnitId,
     setUnitDefinitionByPath,
   });
-  const layoutRequestIdentity = useMemo(
-    () => ({}),
-    [flowDocument, currentUnitId, expandedUnitIds, theme],
-  );
+  useEmbeddedReveal(embedding, handleRevealUnit);
+  const layoutRequestIdentity = useFlowLayoutRequestIdentity({
+    embedded,
+    currentUnitId,
+    expandedUnitIds,
+    flowDocument,
+    theme,
+  });
 
   return {
     flowDocumentDto,

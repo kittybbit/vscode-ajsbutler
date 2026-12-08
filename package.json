@@ -73,6 +73,12 @@
         "icon": "$(table)"
       },
       {
+        "enablement": "editorLangId == 'jp1ajs'",
+        "command": "open.ajsbutler.unifiedViewer",
+        "category": "View",
+        "title": "Open JP1/AJS Unified Viewer"
+      },
+      {
         "command": "ajsbutler.importDefinitionViaWebApiBeta",
         "category": "JP1/AJS",
         "title": "Import JP1/AJS Definition via WebAPI (Beta)",

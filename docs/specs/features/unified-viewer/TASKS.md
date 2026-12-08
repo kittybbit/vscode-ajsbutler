@@ -4,7 +4,8 @@
 
 - Purpose: switch between List and Flow in one live panel and keep applicable
   unit selection and display context.
-- Active slice: UV-S1, approved. Start implementation after the plan commit.
+- Active slice: UV-S1. The implementation and required local validation
+  are complete.
 - Read the [specification](SPECS.md), [coverage map](TRACEABILITY.md), and the
   slice's approval boundary before editing runtime or validation inputs.
 - Keep the independent viewers, their transport behavior, and their host
@@ -12,8 +13,13 @@
 
 ## Current state
 
-- Lifecycle state: `PLAN_APPROVED`.
-- Next gate: commit the approved planning package.
+- Lifecycle state: `SLICE_APPROVED`.
+- Next gate: commit the approved UV-S1 patch and publish its PR.
+- Independent implementation review: Ready, with no open findings.
+  Reviewed substantive SHA-256:
+  `ee6ea60f27821b1e459fc0a65a177f5fb282a252ad704fef0a74fa58eb0881bc`.
+  Reviewed annotated SHA-256:
+  `4362a4ebf4dc5786e86edcd735f85218ea7232aeab6a76cd06319f0542c16fac`.
 - Plan review: Ready for approval on
   `80ec19c3d359137111bebec4a5d5f68ef312d12673e1a2a764c9ce49d003ae4d`.
 - Gate evidence: [intake source](SPECS.md#source). The planning manifest records
@@ -32,12 +38,22 @@ The exact proposed paths are listed under
 [Approval boundary](#approval-boundary). Apply the
 [approval-gated commit policy](../../README.md#approval-gated-commit-policy).
 
+## Completion Approval
+
+- Status: Approved
+- Approved at: approved in current conversation
+- Approved scope: UV-S1 as reviewed above, including the recorded 41 changed
+  paths in the implementation evidence and this gate annotation.
+- Review verdict: Ready.
+- Commit status: pending.
+
 ## Native stack references
 
 - Layer 1 / top: UV-S1 on `codex/unified-viewer` targeting `main`, comparison
   base `5444b9e2903034cea148b79295098082562a4d62` (`origin/main` at planning).
-  Predecessor: none. Planning commit, completion head, PR URL and exact-head
-  checks: pending.
+  Predecessor: none. Planning commit
+  `a7929849450830ccfce06d37bc6b167e62b1db28`. Completion head,
+  PR URL and exact-head checks: pending.
 - Final feature head and closure patch: pending. Update the same PR after the
   approved closure commit, verify its required GitHub and applicable Cloud
   gates, and record the merge result in that PR. Follow the
@@ -45,7 +61,7 @@ The exact proposed paths are listed under
 
 ## UV-S1: Inspect one definition in List and Flow
 
-- Lifecycle state: `PLAN_APPROVED`.
+- Lifecycle state: `SLICE_APPROVED`.
 - Value and acceptance: deliver [UV-1 through UV-4](SPECS.md#requirements-and-acceptance)
   through the same panel. One layer lets reviewers verify real round trips,
   state retention, and the unchanged independent viewers before publication.
@@ -234,10 +250,42 @@ or boundary expansion through Main before editing. See
   identities, same tool/configuration/selection, counts, complete output,
   and findings. Finish with exact-path diff, whitespace, and changed-doc
   Markdown lint/links/scope checks.
-- Validation evidence, implementation review, Completion Approval, focused
-  commit, and current-head PR checks: pending. Retain exact patch identities,
-  commands, per-check results, and raw references under the
-  [Evidence Contract](../../evidence.md#evidence-contract).
+- See [Implementation evidence](#implementation-evidence) for the observed
+  outcomes. The focused commit and current-head PR checks are pending.
+
+### Implementation evidence
+
+- **Solution Shape.** The Unified shell owns the active mode, the host
+  handshake and the pending reveal. List and Flow retain their own state and
+  focus behavior through the presentation embedding contract. Flow observes
+  each document revision once so a repeated React effect cannot cancel a
+  valid reveal. A reveal into a different Flow scope retains expansions
+  that apply there and adds any ancestors needed for the target. The host
+  adapter routes tagged CSV/SVG saves by panel type.
+- **Identity and scope.** The substantive working-tree SHA-256 is
+  `ee6ea60f27821b1e459fc0a65a177f5fb282a252ad704fef0a74fa58eb0881bc`.
+  The validation record links the exact input and changed-path manifests,
+  output hashes, tool identities, commands, and results.
+  `/private/tmp/unified-viewer-uv-s1.JNoNHeM0/scope-expansion-correction/validation-record.md`
+- **Full host suite passed.** The macOS run built production and test
+  bundles and passed all 1,086 Desktop stable tests, the named
+  architecture dependency suite, Desktop 1.75.0 and Chromium Web.
+  Unified Viewer workbench round trips passed on all three hosts.
+  The standalone Flow clipboard and source guard passed on both
+  Desktop versions. Engine compatibility remains `^1.75.0`.
+- **Clipboard comparison correction.** On macOS, reading the browser
+  clipboard added a display color profile to unchanged PNG samples.
+  The Desktop comparison now decodes the PNG without profile
+  conversion and retains the existing geometry, pixel tolerance,
+  clipboard and source-protection assertions.
+- **Quality passed.** Qlty 0.645.0 recorded comparable full-repository
+  SARIF and analyzed paths. The comparison found no new or worsened
+  issues, and the aggregate exited successfully. Changed production
+  modules have zero Node built-in imports.
+- **Readiness risk.** A visited mode remains mounted to preserve context.
+  The workbench test verified bounded List rendering with a larger
+  definition. Webpack reported a 1.09 MiB Unified Viewer entry and its
+  standard size advisory.
 
 ## Feature Exit boundary
 
