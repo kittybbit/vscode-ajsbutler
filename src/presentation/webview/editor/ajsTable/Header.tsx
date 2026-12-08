@@ -18,6 +18,7 @@ import {
   unitInformationMessage,
 } from "../unitInformationLocalization";
 import {
+  createUnifiedViewerSaveRequest,
   createViewerCsvExportRequest,
   createViewerSaveRequest,
 } from "../../viewerRequestMessages";
@@ -34,6 +35,7 @@ import type {
 } from "./tableSearchState";
 
 type HeaderProps = {
+  embedded?: boolean;
   table: Table<TableRowView>;
   columnVisibility: VisibilityState;
   searchedAbsolutePath?: string;
@@ -56,6 +58,7 @@ type HeaderSearchFieldProps = Pick<
 >;
 
 type HeaderCsvActionsProps = {
+  embedded?: boolean;
   table: Table<TableRowView>;
   copyCsvLabel: string;
   saveCsvLabel: string;
@@ -155,7 +158,13 @@ const HeaderColumnSelectorButton: FC<HeaderColumnSelectorButtonProps> = ({
   </Tooltip>
 );
 
+const createTableCsvSaveRequest = (csv: string, embedded?: boolean) =>
+  embedded
+    ? createUnifiedViewerSaveRequest("csv", csv)
+    : createViewerSaveRequest(csv);
+
 const HeaderCsvActions: FC<HeaderCsvActionsProps> = ({
+  embedded,
   table,
   copyCsvLabel,
   saveCsvLabel,
@@ -177,8 +186,10 @@ const HeaderCsvActions: FC<HeaderCsvActionsProps> = ({
   }, [onCopied, table]);
 
   const handleSave = useCallback(() => {
-    window.vscode.postMessage(createViewerSaveRequest(exportCsvView(table)));
-  }, [table]);
+    window.vscode.postMessage(
+      createTableCsvSaveRequest(exportCsvView(table), embedded),
+    );
+  }, [embedded, table]);
 
   return (
     <>
@@ -211,6 +222,7 @@ const HeaderCsvActions: FC<HeaderCsvActionsProps> = ({
 };
 
 const Header: FC<HeaderProps> = ({
+  embedded,
   table,
   columnVisibility,
   searchedAbsolutePath,
@@ -268,6 +280,7 @@ const Header: FC<HeaderProps> = ({
           />
           <Stack flexGrow={1} />
           <HeaderCsvActions
+            embedded={embedded}
             table={table}
             copyCsvLabel={controlLabels.copyCsv}
             saveCsvLabel={controlLabels.saveCsv}

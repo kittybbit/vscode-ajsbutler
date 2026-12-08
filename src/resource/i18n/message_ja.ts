@@ -313,6 +313,11 @@ const jaValues = [
   "スケジュール",
   "イベントジョブ",
   "ファイル転送",
+  "ビューアーモード",
+  "一覧",
+  "フロー",
+  "現在の定義ではこのビューを表示できません。",
+  "選択したユニットはこのビューで表示できません。",
 ] as const;
 const messageKeys = Object.keys(en) as Array<keyof typeof en>;
 

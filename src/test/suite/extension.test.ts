@@ -4,6 +4,7 @@ import { LANGUAGE_ID } from "../../presentation/vscode/constant";
 
 const AJS_TABLE_VIEWER_TYPE = "ajsbutler.tableViewer";
 const AJS_FLOW_VIEWER_TYPE = "ajsbutler.flowViewer";
+const AJS_UNIFIED_VIEWER_TYPE = "ajsbutler.unifiedViewer";
 
 const activateExtension = async () => {
   const extension = vscode.extensions.getExtension(
@@ -49,6 +50,7 @@ suite("Extension Test Suite", () => {
 
     assert.ok(commands.includes("open.ajsbutler.tableViewer"));
     assert.ok(commands.includes("open.ajsbutler.flowViewer"));
+    assert.ok(commands.includes("open.ajsbutler.unifiedViewer"));
     assert.ok(commands.includes("ajsbutler.importDefinitionViaWebApiBeta"));
     assert.ok(commands.includes("ajsbutler.compareSemanticDiff"));
     assert.ok(commands.includes("ajsbutler.copySemanticDiffMarkdown"));
@@ -88,6 +90,35 @@ suite("Extension Test Suite", () => {
 
     assert.ok(editor);
     assert.ok(hovers.length > 0);
+  });
+
+  test("reuses the Unified Viewer tab for the same live definition", async function () {
+    this.timeout(7_000);
+    await activateExtension();
+    const document = await vscode.workspace.openTextDocument({
+      language: LANGUAGE_ID,
+      content: "unit=unified,,jp1admin,;{ty=n;}",
+    });
+    await vscode.window.showTextDocument(document);
+    await vscode.commands.executeCommand("open.ajsbutler.unifiedViewer");
+    await waitForCondition(
+      () => findWebviewTab(AJS_UNIFIED_VIEWER_TYPE) !== undefined,
+    );
+    const opened = findWebviewTab(AJS_UNIFIED_VIEWER_TYPE);
+    await vscode.window.showTextDocument(document);
+    await vscode.commands.executeCommand("open.ajsbutler.unifiedViewer");
+    await waitForCondition(() => opened?.isActive === true);
+    assert.equal(
+      vscode.window.tabGroups.all
+        .flatMap(({ tabs }) => tabs)
+        .filter(
+          (tab) =>
+            tab.input instanceof vscode.TabInputWebview &&
+            tab.input.viewType.endsWith(AJS_UNIFIED_VIEWER_TYPE),
+        ).length,
+      1,
+    );
+    if (opened) await vscode.window.tabGroups.close(opened);
   });
 
   test("opens table and flow viewers as webview tabs", async function () {

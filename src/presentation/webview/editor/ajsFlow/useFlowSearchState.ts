@@ -26,6 +26,7 @@ import type { FlowSearchDirection, FlowSearchState } from "./flowSearchState";
 type UseFlowSearchStateParams = {
   currentUnit?: FlowGraphUnitDto;
   flowDocument?: ValidatedFlowGraphDocument;
+  embedded?: boolean;
   interactionState: FlowInteractionState;
   dispatch: Dispatch<FlowInteractionAction>;
   unitById: ReadonlyMap<string, FlowGraphUnitDto>;
@@ -83,31 +84,52 @@ const useSearchSubmitHandler = ({
     [currentUnit, dispatch, searchState, unitById],
   );
 
-const applyFlowRevealTarget = (
-  revealTarget: FlowNavigationTargetDto,
-  dispatch: Dispatch<FlowInteractionAction>,
-) => {
-  dispatch({ type: "externalReveal", target: revealTarget });
-};
+const applyFlowRevealTarget = ({
+  dispatch,
+  embedded,
+  flowDocument,
+  target,
+}: {
+  dispatch: Dispatch<FlowInteractionAction>;
+  embedded?: boolean;
+  flowDocument: ValidatedFlowGraphDocument;
+  target: FlowNavigationTargetDto;
+}) =>
+  dispatch(
+    embedded
+      ? {
+          type: "embeddedReveal",
+          target,
+          unitById: flowDocument.index.unitById,
+        }
+      : { type: "externalReveal", target },
+  );
 
 const useRevealUnitHandler = ({
   dispatch,
+  embedded,
   flowDocument,
-}: Pick<UseFlowSearchStateParams, "dispatch" | "flowDocument">) =>
+}: Pick<UseFlowSearchStateParams, "dispatch" | "embedded" | "flowDocument">) =>
   useCallback(
     (request: NavigationRequestDto) => {
-      if (!flowDocument) return;
+      if (!flowDocument) return false;
       const result = resolveFlowNavigationTarget(flowDocument, request);
-      if (result.status === "unavailable") {
-        return;
-      }
-      applyFlowRevealTarget(result.target, dispatch);
+      if (result.status === "unavailable") return false;
+
+      applyFlowRevealTarget({
+        dispatch,
+        embedded,
+        flowDocument,
+        target: result.target,
+      });
+      return true;
     },
-    [dispatch, flowDocument],
+    [dispatch, embedded, flowDocument],
   );
 
 export const useFlowSearchState = ({
   currentUnit,
+  embedded,
   flowDocument,
   interactionState,
   dispatch,
@@ -129,7 +151,11 @@ export const useFlowSearchState = ({
     searchState,
     unitById,
   });
-  const handleRevealUnit = useRevealUnitHandler({ dispatch, flowDocument });
+  const handleRevealUnit = useRevealUnitHandler({
+    dispatch,
+    embedded,
+    flowDocument,
+  });
   const handleSearchNavigate = useCallback(
     (query: string, direction: FlowSearchDirection) => {
       if (!isActiveFlowSearchQuery(searchState, query)) {

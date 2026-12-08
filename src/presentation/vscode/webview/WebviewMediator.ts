@@ -1,5 +1,7 @@
 import * as vscode from "vscode";
 import { LANGUAGE_ID } from "../constant";
+import { AJS_UNIFIED_VIEWER_TYPE } from "./constant";
+import { postResourceMessage } from "./messageHandlers";
 import { mountViewerPanel } from "./mountViewerPanel";
 
 type WebviewMediatorStore = {
@@ -167,11 +169,19 @@ export class WebviewMediator implements vscode.Disposable {
     console.log("invoke WebviewMediator.onDidChangeActiveColorTheme.", event);
     this.#store.allPanels.forEach((panel) => {
       try {
-        this.#deps.mountPanel(this.#context, panel, this.#viewType);
+        this.refreshPanelTheme(panel);
       } catch {
         // Continue remounting the remaining viewers after a stale panel fails.
       }
     });
+  }
+
+  private refreshPanelTheme(panel: vscode.WebviewPanel): void {
+    if (this.#viewType === AJS_UNIFIED_VIEWER_TYPE) {
+      postResourceMessage({ scrollType: "table" }, panel);
+      return;
+    }
+    this.#deps.mountPanel(this.#context, panel, this.#viewType);
   }
 
   private removeAndDisposePanel(

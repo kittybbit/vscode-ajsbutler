@@ -16,7 +16,11 @@ import {
   parseNavigationRequest,
   type NavigationRequestDto,
 } from "../../../../application/navigation/resolveNavigationTarget";
-import { CHANGE_DOCUMENT, REVEAL_UNIT } from "../../viewerHostMessages";
+import {
+  CHANGE_DOCUMENT,
+  REVEAL_UNIT,
+  type ViewerHostMessageType,
+} from "../../viewerHostMessages";
 import {
   createViewerDisplayAcknowledgementRequest,
   createViewerReadyRequest,
@@ -26,19 +30,22 @@ type UseFlowScopeResetParams = {
   documentIdentity?: object;
   currentUnitId?: string;
   resetScope: () => void;
+  enabled?: boolean;
 };
 
 export const useFlowScopeReset = ({
   documentIdentity,
   currentUnitId,
   resetScope,
+  enabled = true,
 }: UseFlowScopeResetParams) => {
   useEffect(() => {
-    resetScope();
-  }, [documentIdentity, currentUnitId, resetScope]);
+    if (enabled) resetScope();
+  }, [documentIdentity, currentUnitId, enabled, resetScope]);
 };
 
 type UseFlowDocumentSubscriptionParams = {
+  enabled?: boolean;
   previousUnitIdRef: MutableRefObject<string | undefined>;
   setFlowDocument: Dispatch<
     SetStateAction<ValidatedFlowGraphDocument | undefined>
@@ -49,7 +56,7 @@ type UseFlowDocumentSubscriptionParams = {
   >;
 };
 
-const resolveNextCurrentUnitId = (
+export const resolveNextCurrentUnitId = (
   nextDocument: ValidatedFlowGraphDocument | undefined,
   prevUnitId: string | undefined,
 ): string | undefined => {
@@ -96,30 +103,50 @@ const postFlowDisplayAcknowledgement = (result: "success" | "failed"): void => {
   }
 };
 
+const subscribeFlowMessage = (
+  type: ViewerHostMessageType,
+  callback: (type: string, data: unknown) => void,
+): VoidFunction => {
+  window.EventBridge.addCallback(type, callback);
+  return () => window.EventBridge.removeCallback(type, callback);
+};
+
+const postFirstFlowDisplayResult = (
+  displayResult: "success" | "failed" | undefined,
+  acknowledgedRef: { current: boolean },
+): void => {
+  if (displayResult === undefined || acknowledgedRef.current) return;
+  acknowledgedRef.current = true;
+  postFlowDisplayAcknowledgement(displayResult);
+};
+
 /** Acknowledge the first document result only after the React state commits. */
-export const useFlowDisplayAcknowledgement = (): void => {
+export const useFlowDisplayAcknowledgement = (enabled = true): void => {
   const [displayResult, setDisplayResult] = useState<
     "success" | "failed" | undefined
   >();
   const acknowledgedRef = useRef(false);
 
   useEffect(() => {
-    const changeDocumentFn = (_type: string, data: unknown) =>
-      setDisplayResult(resolveFlowDisplayResult(data));
-    window.EventBridge.addCallback(CHANGE_DOCUMENT, changeDocumentFn);
-    return () => {
-      window.EventBridge.removeCallback(CHANGE_DOCUMENT, changeDocumentFn);
-    };
-  }, []);
+    if (!enabled) return undefined;
+    return subscribeFlowMessage(CHANGE_DOCUMENT, (_type, data) =>
+      setDisplayResult(resolveFlowDisplayResult(data)),
+    );
+  }, [enabled]);
 
   useEffect(() => {
-    if (displayResult === undefined || acknowledgedRef.current) return;
-    acknowledgedRef.current = true;
-    postFlowDisplayAcknowledgement(displayResult);
+    postFirstFlowDisplayResult(displayResult, acknowledgedRef);
   }, [displayResult]);
 };
 
+const postFlowReadyOnce = (readyPosted: { current: boolean }): void => {
+  if (readyPosted.current) return;
+  readyPosted.current = true;
+  window.vscode.postMessage(createViewerReadyRequest());
+};
+
 export const useFlowDocumentSubscription = ({
+  enabled = true,
   previousUnitIdRef,
   setFlowDocument,
   setCurrentUnitId,
@@ -127,6 +154,7 @@ export const useFlowDocumentSubscription = ({
 }: UseFlowDocumentSubscriptionParams) => {
   const readyPosted = useRef(false);
   useEffect(() => {
+    if (!enabled) return undefined;
     const changeDocumentFn = (_type: string, data: unknown) => {
       const nextState = resolveFlowDocumentChange(
         data,
@@ -136,15 +164,11 @@ export const useFlowDocumentSubscription = ({
       setUnitDefinitionByPath(() => nextState.unitDefinitionByPath);
       setCurrentUnitId(() => nextState.currentUnitId);
     };
-    window.EventBridge.addCallback(CHANGE_DOCUMENT, changeDocumentFn);
-    if (!readyPosted.current) {
-      readyPosted.current = true;
-      window.vscode.postMessage(createViewerReadyRequest());
-    }
-    return () => {
-      window.EventBridge.removeCallback(CHANGE_DOCUMENT, changeDocumentFn);
-    };
+    const unsubscribe = subscribeFlowMessage(CHANGE_DOCUMENT, changeDocumentFn);
+    postFlowReadyOnce(readyPosted);
+    return unsubscribe;
   }, [
+    enabled,
     previousUnitIdRef,
     setFlowDocument,
     setCurrentUnitId,
@@ -153,22 +177,30 @@ export const useFlowDocumentSubscription = ({
 };
 
 type UseRevealUnitSubscriptionParams = {
+  enabled?: boolean;
   handleRevealUnit: (request: NavigationRequestDto) => void;
 };
 
+const handleFlowRevealMessage = (
+  handleRevealUnit: UseRevealUnitSubscriptionParams["handleRevealUnit"],
+  _type: string,
+  data: unknown,
+): void => {
+  const result = parseNavigationRequest(data);
+  if (result.status === "available") handleRevealUnit(result.request);
+};
+
 export const useRevealUnitSubscription = ({
+  enabled = true,
   handleRevealUnit,
 }: UseRevealUnitSubscriptionParams) => {
   useEffect(() => {
-    const revealUnitFn = (_type: string, data: unknown) => {
-      const result = parseNavigationRequest(data);
-      if (result.status === "available") handleRevealUnit(result.request);
-    };
-    window.EventBridge.addCallback(REVEAL_UNIT, revealUnitFn);
-    return () => {
-      window.EventBridge.removeCallback(REVEAL_UNIT, revealUnitFn);
-    };
-  }, [handleRevealUnit]);
+    if (!enabled) return undefined;
+    return subscribeFlowMessage(
+      REVEAL_UNIT,
+      handleFlowRevealMessage.bind(undefined, handleRevealUnit),
+    );
+  }, [enabled, handleRevealUnit]);
 };
 
 type FlowViewerOverflowElements = {
@@ -224,10 +256,11 @@ const resetFlowViewerOverflow = ({
   }
 };
 
-export const useFlowViewerOverflow = () => {
+export const useFlowViewerOverflow = (enabled = true) => {
   useEffect(() => {
+    if (!enabled) return undefined;
     const elements = getFlowViewerOverflowElements();
     applyFlowViewerOverflow(elements);
     return () => resetFlowViewerOverflow(elements);
-  }, []);
+  }, [enabled]);
 };

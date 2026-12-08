@@ -205,6 +205,7 @@ const editorConfig = (env, argv) => {
         entry: {
             tableViewer: "./src/presentation/webview/editor/tableViewer.tsx",
             flowViewer: "./src/presentation/webview/editor/flowViewer.tsx",
+            unifiedViewer: "./src/presentation/webview/editor/unifiedViewer.tsx",
             semanticDiffExplorer:
                 "./src/presentation/webview/editor/semanticDiffExplorer.tsx",
         },

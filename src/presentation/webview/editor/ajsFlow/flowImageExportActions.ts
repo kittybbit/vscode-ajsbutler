@@ -1,4 +1,5 @@
 import {
+  createUnifiedViewerSaveRequest,
   createViewerFlowPngSaveRequest,
   createViewerSaveRequest,
   FLOW_PNG_MIME_TYPE,
@@ -24,7 +25,10 @@ export type FlowImageExportContext = FlowImageExportFeedback &
   }>;
 
 export type FlowImageSaveContext = FlowImageExportContext &
-  Readonly<{ mode: ViewerResourceStateDto["flowSaveMode"] }>;
+  Readonly<{
+    mode: ViewerResourceStateDto["flowSaveMode"];
+    embedded?: boolean;
+  }>;
 
 const createSvgForAction = (
   context: FlowImageExportContext,
@@ -71,10 +75,14 @@ const showPngResultError = (
 
 const saveSvgToDesktop = (
   svg: string,
-  feedback: FlowImageExportFeedback,
+  feedback: FlowImageSaveContext,
 ): void => {
   try {
-    window.vscode.postMessage(createViewerSaveRequest(svg));
+    window.vscode.postMessage(
+      feedback.embedded
+        ? createUnifiedViewerSaveRequest("svg", svg)
+        : createViewerSaveRequest(svg),
+    );
   } catch {
     showSvgActionError("flow.svg.export.failed", feedback);
   }

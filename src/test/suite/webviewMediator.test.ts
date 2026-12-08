@@ -2,9 +2,54 @@ import * as assert from "assert";
 import * as vscode from "vscode";
 import { WebviewMediator } from "../../presentation/vscode/webview/WebviewMediator";
 
+import { AJS_UNIFIED_VIEWER_TYPE } from "../../presentation/vscode/webview/constant";
+
 type Listener<T> = (event: T) => void;
 
 suite("WebviewMediator", () => {
+  test("updates Unified Viewer resources without remounting HTML", () => {
+    const messages: unknown[] = [];
+    const panel = {
+      viewType: AJS_UNIFIED_VIEWER_TYPE,
+      webview: { postMessage: (message: unknown) => messages.push(message) },
+    } as unknown as vscode.WebviewPanel;
+    let changeTheme: Listener<vscode.ColorTheme> | undefined;
+    let remounts = 0;
+    const ignoredEvent = () => ({ dispose() {} });
+    const mediator = new WebviewMediator({
+      context: {} as vscode.ExtensionContext,
+      viewType: AJS_UNIFIED_VIEWER_TYPE,
+      store: {
+        allPanels: new Set([panel]),
+        panelByUri: () => undefined,
+        removeByUri() {},
+        dispose() {},
+      },
+      change() {},
+      deps: {
+        onDidChangeTextDocument: ignoredEvent,
+        onDidCloseTextDocument: ignoredEvent,
+        onDidRenameFiles: ignoredEvent,
+        onDidChangeActiveColorTheme(listener) {
+          changeTheme = listener;
+          return { dispose() {} };
+        },
+        mountPanel() {
+          remounts += 1;
+        },
+      },
+    });
+
+    changeTheme?.(vscode.window.activeColorTheme);
+    assert.equal(remounts, 0);
+    assert.equal(messages.length, 1);
+    assert.match(
+      JSON.stringify(messages[0]),
+      /"flowSaveMode":"(?:dialog|download)"/u,
+    );
+    mediator.dispose();
+  });
+
   test("routes close, rename, and theme events through focused handlers", () => {
     const removedByUri: string[] = [];
     const mounted: string[] = [];

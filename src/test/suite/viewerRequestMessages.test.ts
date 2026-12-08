@@ -44,6 +44,23 @@ const createPngBytes = (): ArrayBuffer => {
 };
 
 suite("Viewer request messages", () => {
+  test("validates explicit Unified Viewer text save formats", () => {
+    for (const format of ["csv", "svg"]) {
+      const request = { type: "save", data: { format, content: "export" } };
+      assert.deepStrictEqual(parseViewerRequest(request), request);
+      assert.equal(isInvalidViewerSaveRequest(request), false);
+    }
+    for (const data of [
+      { format: "png", content: "export" },
+      { format: "csv", content: 1 },
+      { format: "svg", content: "export", destination: "/file.svg" },
+    ]) {
+      const request = { type: "save", data };
+      assert.equal(parseViewerRequest(request), undefined);
+      assert.equal(isInvalidViewerSaveRequest(request), true);
+    }
+  });
+
   test("round-trips the exact functional and completion protocol", () => {
     const requests = createEveryViewerRequest();
 

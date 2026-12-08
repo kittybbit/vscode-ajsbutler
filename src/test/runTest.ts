@@ -14,6 +14,7 @@ import {
   waitForEnabled,
   waitForWebviewFrame,
 } from "./support/flowImageWorkbench";
+import { exerciseUnifiedViewerWorkbench } from "./support/unifiedViewerWorkbench";
 
 export interface DesktopTestTarget {
   version: "stable" | "1.75.0";
@@ -124,7 +125,15 @@ const runDesktopClipboardSmoke = async (
       timeout: 30_000,
     });
     await waitForFile(`${signalPath}.ready`, "Flow fixture setup");
-    await exerciseFlowClipboard(page, application);
+    const flowResult = await exerciseFlowClipboard(page, application).then(
+      () => ({ ok: true }) as const,
+      (error: unknown) => ({ ok: false, error }) as const,
+    );
+    await exerciseUnifiedViewerWorkbench(page);
+    console.log(
+      `[desktop-test] VS Code ${target.version} Unified Viewer round trips passed`,
+    );
+    if (flowResult.ok === false) throw flowResult.error;
     await writeSmokeResult(signalPath, { status: "passed" });
     const completion = await readSmokeSignal(
       `${signalPath}.finished`,
@@ -255,9 +264,13 @@ const exerciseFlowClipboard = async (
     en["a11y.flow.controls.saveSvg"],
     en["a11y.flow.controls.saveSvg"],
   );
-  await page
-    .getByText(en["flow.svg.save.sourceConflict"], { exact: true })
-    .waitFor({ state: "visible", timeout: 10_000 });
+  const svgConflict = page.locator(".notification-list-item").filter({
+    has: page.getByText(en["flow.svg.save.sourceConflict"], { exact: true }),
+  });
+  await svgConflict.waitFor({ state: "visible", timeout: 10_000 });
+  await svgConflict.hover();
+  await svgConflict.locator(".codicon-notifications-clear").click();
+  await svgConflict.waitFor({ state: "hidden" });
   await selectFlowMenuItemWithKeyboard(
     frame,
     saveMenuLabel,
@@ -344,7 +357,11 @@ const assertPngMatchesSvg = async (
         loadImage(
           new Blob([svgContent], { type: "image/svg+xml;charset=utf-8" }),
         ),
-        loadImage(new Blob([bytes], { type: "image/png" })),
+        // macOS can attach the display ICC profile when reading the clipboard.
+        // Compare the encoded samples without converting that profile to sRGB.
+        createImageBitmap(new Blob([bytes], { type: "image/png" }), {
+          colorSpaceConversion: "none",
+        }),
       ]);
       const canvas = document.createElement("canvas");
       canvas.width = svgImage.naturalWidth;
@@ -354,7 +371,12 @@ const assertPngMatchesSvg = async (
       context.drawImage(svgImage, 0, 0);
       const expected = context.getImageData(0, 0, canvas.width, canvas.height);
       context.clearRect(0, 0, canvas.width, canvas.height);
-      context.drawImage(pngImage, 0, 0);
+      const pngSize = [pngImage.width, pngImage.height];
+      try {
+        context.drawImage(pngImage, 0, 0);
+      } finally {
+        pngImage.close();
+      }
       const actual = context.getImageData(0, 0, canvas.width, canvas.height);
       let differentPixels = 0;
       for (let offset = 0; offset < expected.data.length; offset += 4) {
@@ -368,7 +390,7 @@ const assertPngMatchesSvg = async (
         }
       }
       return {
-        pngSize: [pngImage.naturalWidth, pngImage.naturalHeight],
+        pngSize,
         svgSize: [svgImage.naturalWidth, svgImage.naturalHeight],
         differentPixels,
       };

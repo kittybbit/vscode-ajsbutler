@@ -4,7 +4,7 @@ import {
   type ViewerResourceStateDto,
 } from "../../webview/viewerHostMessages";
 import type { ViewerResourceRequestData } from "../../webview/viewerRequestMessages";
-import { AJS_FLOW_VIEWER_TYPE } from "./constant";
+import { supportsFlowViewer } from "./constant";
 import { en } from "../../../resource/i18n/message_en";
 import { ja } from "../../../resource/i18n/message_ja";
 
@@ -19,7 +19,7 @@ const getSaveModeForUiKind = (
 const getFlowSaveMode = (
   panel: vscode.WebviewPanel,
 ): ViewerResourceStateDto["flowSaveMode"] =>
-  panel.viewType === AJS_FLOW_VIEWER_TYPE
+  supportsFlowViewer(panel.viewType)
     ? getSaveModeForUiKind(vscode.env.uiKind)
     : undefined;
 

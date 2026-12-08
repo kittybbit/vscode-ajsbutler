@@ -4,6 +4,8 @@ import { join } from "path";
 
 type CommandContribution = {
   command: string;
+  category?: string;
+  enablement?: string;
   icon?: string;
   title?: string;
   shortTitle?: string;
@@ -32,6 +34,16 @@ function readPackageJson(): PackageJson {
 }
 
 suite("Package manifest", () => {
+  test("contributes the Unified Viewer command for JP1/AJS editors", () => {
+    const { contributes } = readPackageJson();
+    const command = contributes.commands.find(
+      (item) => item.command === "open.ajsbutler.unifiedViewer",
+    );
+    assert.equal(command?.title, "Open JP1/AJS Unified Viewer");
+    assert.equal(command?.category, "View");
+    assert.equal(command?.enablement, "editorLangId == 'jp1ajs'");
+  });
+
   test("contributes semantic diff command and activation event", () => {
     const manifest = readPackageJson();
     const byCommand = new Map(

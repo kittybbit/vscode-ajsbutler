@@ -22,6 +22,8 @@ import {
   type ViewerPanelHandlers,
 } from "../../presentation/vscode/webview/viewerMessageRouting";
 
+import { AJS_UNIFIED_VIEWER_TYPE } from "../../presentation/vscode/webview/constant";
+
 const flushMicrotasks = async (): Promise<void> => {
   await new Promise((resolve) => setTimeout(resolve, 0));
 };
@@ -38,6 +40,36 @@ const createPngHeader = (): ArrayBuffer => {
 };
 
 suite("Viewer message routing", () => {
+  test("routes explicit text saves only on the Unified Viewer", async () => {
+    const calls: string[] = [];
+    for (const viewType of ["ajsbutler.tableViewer", AJS_UNIFIED_VIEWER_TYPE]) {
+      const handler = createViewerMessageHandler({
+        document: {} as never,
+        panel: { viewType } as never,
+        telemetry: { report() {}, dispose() {} },
+        isActivePanel: () => true,
+        onReady() {},
+        onResource() {},
+        onNavigate() {},
+        onDisplay() {},
+        onSave: async (content) => {
+          calls.push(`legacy:${content}`);
+          return true;
+        },
+        onUnifiedSave: async ({ format, content }) => {
+          calls.push(`${format}:${content}`);
+          return true;
+        },
+        showErrorMessage: async () => undefined,
+      });
+      handler(createViewerSaveRequest("text"));
+      handler({ type: "save", data: { format: "csv", content: "one" } });
+      handler({ type: "save", data: { format: "svg", content: "two" } });
+    }
+    await flushMicrotasks();
+    assert.deepStrictEqual(calls, ["legacy:text", "csv:one", "svg:two"]);
+  });
+
   test("routes functional requests and reports only search and copy success", async () => {
     const calls: string[] = [];
     const events: unknown[] = [];

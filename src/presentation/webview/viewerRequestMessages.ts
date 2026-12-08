@@ -42,7 +42,15 @@ export type ViewerResourceRequest = {
 };
 
 export type ViewerReadyRequest = { type: typeof READY };
-export type ViewerSaveRequest = { type: typeof SAVE; data: string };
+export type UnifiedViewerSaveData = {
+  format: "csv" | "svg";
+  content: string;
+};
+
+export type ViewerSaveRequest = {
+  type: typeof SAVE;
+  data: string | UnifiedViewerSaveData;
+};
 export type ViewerFlowPngSaveRequest = {
   type: typeof FLOW_PNG_SAVE;
   data: { bytes: ArrayBuffer };
@@ -140,10 +148,22 @@ const parseViewerDisplayRequest = (
     ? createViewerDisplayAcknowledgementRequest(data)
     : undefined;
 
+const unifiedSaveFormats: ReadonlySet<unknown> = new Set(["csv", "svg"]);
+
+const isUnifiedViewerSaveData = (
+  data: unknown,
+): data is UnifiedViewerSaveData =>
+  isPlainRecord(data) &&
+  hasOnlyKeys(data, ["format", "content"]) &&
+  unifiedSaveFormats.has(data.format) &&
+  typeof data.content === "string";
+
 const parseViewerSaveRequest = (
   data: unknown,
 ): ViewerSaveRequest | undefined =>
-  typeof data === "string" ? { type: SAVE, data } : undefined;
+  typeof data === "string" || isUnifiedViewerSaveData(data)
+    ? { type: SAVE, data }
+    : undefined;
 
 const getArrayBufferView = (value: unknown): ArrayBufferView | undefined =>
   ArrayBuffer.isView(value) ? value : undefined;
@@ -288,13 +308,18 @@ export const parseViewerRequest = (
   return isReadyRequest ? { type: READY } : parser?.(value.data);
 };
 
+const isInvalidSaveEnvelope = (
+  value: unknown,
+  type: string,
+  validate: (data: unknown) => unknown,
+): boolean =>
+  isPlainRecord(value) && value.type === type && !validate(value.data);
+
 export const isInvalidViewerSaveRequest = (value: unknown): boolean =>
-  isPlainRecord(value) && value.type === SAVE && typeof value.data !== "string";
+  isInvalidSaveEnvelope(value, SAVE, parseViewerSaveRequest);
 
 export const isInvalidViewerFlowPngSaveRequest = (value: unknown): boolean =>
-  isPlainRecord(value) &&
-  value.type === FLOW_PNG_SAVE &&
-  !hasValidPngSaveRequestData(value.data);
+  isInvalidSaveEnvelope(value, FLOW_PNG_SAVE, hasValidPngSaveRequestData);
 
 export const createViewerResourceRequest = (
   scrollType: ViewerResourceRequestData["scrollType"],
@@ -308,6 +333,11 @@ export const createViewerSaveRequest = (data: string): ViewerSaveRequest => ({
   type: SAVE,
   data,
 });
+
+export const createUnifiedViewerSaveRequest = (
+  format: UnifiedViewerSaveData["format"],
+  content: string,
+): ViewerSaveRequest => ({ type: SAVE, data: { format, content } });
 
 export const createViewerFlowPngSaveRequest = (
   bytes: ArrayBuffer,

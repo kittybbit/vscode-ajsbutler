@@ -278,6 +278,7 @@ export async function run(): Promise<void> {
   for (const command of [
     "open.ajsbutler.tableViewer",
     "open.ajsbutler.flowViewer",
+    "open.ajsbutler.unifiedViewer",
     "ajsbutler.importDefinitionViaWebApiBeta",
     "ajsbutler.compareSemanticDiff",
     "ajsbutler.copySemanticDiffMarkdown",
