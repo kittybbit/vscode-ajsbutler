@@ -7,7 +7,8 @@
   existing Flow visualization. See [SVC-1 through SVC-8](SPECS.md#requirements-and-acceptance).
 - Preserve the existing runtime/test patch and standalone entry points.
   SVC-S2 deliberately aligns search policy across all entry points.
-- SVC-S1 has passed independent review and received Completion Approval.
+- SVC-S1 was published after independent review and Completion Approval.
+  The post-publication correction passed independent review and received approval.
 
 ## Current state
 
@@ -15,7 +16,7 @@
 - Feature kind: transient branch feature
 - Base: `main` at `32dd8a6758afa76901ed863bfec8ed345ab0d6d2`
 - First approved slice: SVC-S1
-- Next gate: completion commit and PR publication for SVC-S1.
+- Next gate: commit the approved correction and update PR #361.
 - SVC-S1 independent review: `Ready`, with no actionable findings, on
   substantive snapshot `cf187a77978ccd29a3dbbfb94adba4510846f2784254771ca4bc4702f807f68c`
   and reviewed metadata snapshot
@@ -379,7 +380,38 @@ SDD record updates during the slice are limited to this feature's
   Qlty Cloud checks follow publication.
 - Completion Approval: Approved in the current conversation for the exact
   independently reviewed SVC-S1 patch and its 31 paths, including the
-  completion commit and PR publication. Commit and publication are pending.
+  completion commit and PR publication. Main published that approval in
+  `d3bd8cc17570c97145b0a0e1da90d2bdb6605910` on
+  [PR #361](https://github.com/kittybbit/vscode-ajsbutler/pull/361).
+
+### Post-publication correction
+
+- Qlty Cloud reported four returns in `resolveNextCurrentUnitId` on the
+  published head. See the
+  [PR finding](https://github.com/kittybbit/vscode-ajsbutler/pull/361#issuecomment-7604057160).
+  The Flow resolver now has one exit for the initial root scan. It still
+  preserves an existing previous scope, returns no scope when that ID is
+  gone, and takes the first eligible root in map order on initial load.
+- Solution Shape. Flow keeps the same presentation resolver, validated
+  document index, and shared root-jobnet predicate. Acceptance, dependency
+  direction, and validation coverage are unchanged.
+- The
+  [correction manifest](/private/tmp/ajsbutler-svc-s1-sol/cloud-correction/manifest.json)
+  records the correction base `d3bd8cc17570c97145b0a0e1da90d2bdb6605910`
+  and the substantive snapshot
+  `1ec58fc04b9c1318d5c580e1e782e7a897269f7cd34c6ae7a08978806f8c5660`.
+  The original approvals, check failure, and review identities are retained.
+- Qlty aggregate and the full SARIF comparison passed against the approved
+  SVC-S1 baseline. The return-count finding disappeared. The production
+  build, test TypeScript, web bundle, macOS Desktop Stable, macOS Desktop
+  1.75.0, headless Chromium Web, and zero-violation architecture test passed.
+- Independent re-review: `Ready`, with no actionable findings, on the
+  substantive snapshot above and reviewed metadata snapshot
+  `19e5e796da5713bd2fa8fa17b31fe649859a4ae119957217f0ba5463e05edf56`.
+- Scoped Completion Approval was explicitly granted in the current
+  conversation for the two reviewed correction paths on the published head,
+  including the correction commit and PR #361 update.
+  Check Verify and Qlty Cloud on the next PR head before starting SVC-S2.
 
 ## Implementation Slice SVC-S2: Search the loaded definition
 
