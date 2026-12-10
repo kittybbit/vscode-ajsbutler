@@ -309,6 +309,24 @@ suite("Flow Contents integration", () => {
       assert.ok(view.getByPlaceholderText(/search/i));
     });
 
+    const standaloneSearch = view.getByPlaceholderText(/search/i);
+    assert.equal(view.container.querySelector("[data-viewer-region]"), null);
+    const exports = within(view.getByRole("banner")).getByRole("group", {
+      name: "Export",
+    });
+    assert.ok(within(exports).getByRole("button", { name: /save/i }));
+    assert.equal(view.getByRole("banner").contains(standaloneSearch), true);
+    assert.equal(view.queryByRole("group", { name: "Viewer mode" }), null);
+    const searchShortcut = new KeyboardEvent("keydown", {
+      key: "f",
+      ctrlKey: true,
+      bubbles: true,
+      cancelable: true,
+    });
+    document.dispatchEvent(searchShortcut);
+    assert.equal(searchShortcut.defaultPrevented, true);
+    assert.equal(document.activeElement, standaloneSearch);
+
     const currentScope = view.getByText("ROOT JOBNET");
     assert.ok(currentScope);
     const tree = view.getByRole("tree");

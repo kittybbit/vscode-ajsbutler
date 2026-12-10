@@ -1,9 +1,10 @@
 import type { FlowGraphUnitDto } from "../../../../application/flow-graph/flowGraphDocument";
-import type { HeaderSearchControlLabels } from "../shared/headerSearchControlModel";
+import {
+  getHeaderSearchNavigationLabels,
+  type HeaderSearchControlLabels,
+} from "../shared/headerSearchControlModel";
+import { isRootJobnetUnit } from "../shared/unitTreeSelection";
 import { unitInformationMessage } from "../unitInformationLocalization";
-
-const isRootJobnet = (unit: FlowGraphUnitDto): boolean =>
-  unit.unitType === "n" && unit.isRootJobnet;
 
 export const getFlowHeaderSearchLabels = (
   language: string,
@@ -13,13 +14,7 @@ export const getFlowHeaderSearchLabels = (
     matched: unitInformationMessage("a11y.flow.search.matched", language),
     idle: unitInformationMessage("a11y.flow.search.idle", language),
   },
-  navigation: {
-    resultAriaLabel: (position) => `${position.current} / ${position.total}`,
-    previousTooltip: unitInformationMessage("a11y.search.previous", language),
-    previousAriaLabel: unitInformationMessage("a11y.search.previous", language),
-    nextTooltip: unitInformationMessage("a11y.search.next", language),
-    nextAriaLabel: unitInformationMessage("a11y.search.next", language),
-  },
+  navigation: getHeaderSearchNavigationLabels(language),
 });
 
 export const getCurrentUnitLabel = (
@@ -29,7 +24,7 @@ export const getCurrentUnitLabel = (
   if (!currentUnit) {
     return undefined;
   }
-  if (isRootJobnet(currentUnit)) {
+  if (isRootJobnetUnit(currentUnit)) {
     return unitInformationMessage("a11y.flow.rootJobnet", language);
   }
   return currentUnit.unitType.toUpperCase();

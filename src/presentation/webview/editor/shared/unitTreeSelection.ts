@@ -26,3 +26,7 @@ export const collectUnitTreeAncestorUnitIds = (
   unitId
     ? collectUnitTreeParentUnitIds(unitById.get(unitId), unitById).reverse()
     : [];
+export const isRootJobnetUnit = (unit: {
+  unitType: string;
+  isRootJobnet: boolean;
+}): boolean => unit.unitType === "n" && unit.isRootJobnet;

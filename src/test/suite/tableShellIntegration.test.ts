@@ -239,6 +239,21 @@ suite("Table shell integration", () => {
     });
 
     const searchInput = view.getByPlaceholderText(/search unit list/i);
+    assert.equal(view.container.querySelector("[data-viewer-region]"), null);
+    assert.equal(view.getByRole("banner").contains(searchInput), true);
+    const exports = within(view.getByRole("banner")).getByRole("group", {
+      name: "Export",
+    });
+    assert.ok(within(exports).getByRole("button", { name: /save.*csv/i }));
+    const shortcut = new KeyboardEvent("keydown", {
+      key: "f",
+      ctrlKey: true,
+      bubbles: true,
+      cancelable: true,
+    });
+    document.dispatchEvent(shortcut);
+    assert.equal(shortcut.defaultPrevented, true);
+    assert.equal(document.activeElement, searchInput);
     fireEvent.change(searchInput, { target: { value: "example" } });
     fireEvent.keyUp(searchInput, { key: "Enter" });
 

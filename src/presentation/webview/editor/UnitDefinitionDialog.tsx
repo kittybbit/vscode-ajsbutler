@@ -31,6 +31,7 @@ import { useMyAppContext } from "./MyContexts";
 type UnitDefinitionDialogProps = {
   dialogData: UnitDefinitionDialogDto | undefined;
   onClose: VoidFunction;
+  disableRestoreFocus?: boolean;
 };
 
 type UnitDefinitionContentProps = {
@@ -91,11 +92,18 @@ const CopyableTextField: FC<CopyableTextFieldProps> = ({
 export const UnitDefinitionDialog: FC<UnitDefinitionDialogProps> = ({
   dialogData,
   onClose,
+  disableRestoreFocus = false,
 }) => {
   if (!dialogData) return null;
 
   return (
-    <Dialog scroll="paper" open={true} onClose={onClose} fullWidth>
+    <Dialog
+      scroll="paper"
+      open
+      disableRestoreFocus={disableRestoreFocus || undefined}
+      onClose={onClose}
+      fullWidth
+    >
       <DialogTitle sx={{ paddingBottom: "0em" }}>
         <Stack direction="row" justifyContent="space-between">
           <Typography variant="subtitle1">Unit definition</Typography>

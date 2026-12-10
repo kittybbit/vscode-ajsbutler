@@ -37,6 +37,7 @@ type HeaderSearchFieldProps = {
   onBlur: () => void;
   onClear: () => void;
   sx?: SxProps<Theme>;
+  active?: boolean;
 };
 
 const getBrowserPlatform = (): string | undefined =>
@@ -45,6 +46,7 @@ const getBrowserPlatform = (): string | undefined =>
 const useHeaderSearchShortcut = (
   inputRef: HeaderSearchInputRef,
   isMac: boolean,
+  active: boolean,
 ): void => {
   const handleShortcut = useCallback(
     (event: globalThis.KeyboardEvent) =>
@@ -53,9 +55,10 @@ const useHeaderSearchShortcut = (
   );
 
   useEffect(() => {
+    if (!active) return undefined;
     document.addEventListener("keydown", handleShortcut);
     return () => document.removeEventListener("keydown", handleShortcut);
-  }, [handleShortcut]);
+  }, [active, handleShortcut]);
 };
 
 export const HeaderSearchField: FC<HeaderSearchFieldProps> = ({
@@ -71,11 +74,12 @@ export const HeaderSearchField: FC<HeaderSearchFieldProps> = ({
   onBlur,
   onClear,
   sx,
+  active = true,
 }) => {
   const isMac = isMacBrowserPlatform(getBrowserPlatform());
   const { lang = "en" } = useMyAppContext();
   const clearLabel = unitInformationMessage("a11y.search.clear", lang);
-  useHeaderSearchShortcut(inputRef, isMac);
+  useHeaderSearchShortcut(inputRef, isMac, active);
 
   const handleChange = useCallback(
     (event: ChangeEvent<HTMLInputElement>) => onValueChange(event.target.value),

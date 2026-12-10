@@ -79,6 +79,8 @@ export const HeaderSearchControl = <
   onSearchNavigate,
   onSearchSubmit,
   onSearchClear,
+  active = true,
+  embedded = false,
 }: HeaderSearchControlProps<TDirection>) => {
   const {
     handleClear,
@@ -109,7 +111,16 @@ export const HeaderSearchControl = <
       onClear={handleClear}
       clearDisabled={value.length === 0 && !matchedTargetId}
       inputRef={inputRef}
-      sx={{ width: "20rem", maxWidth: "32vw", flexShrink: 0 }}
+      sx={
+        embedded
+          ? {
+              width: "min(20rem, 100%)",
+              minWidth: "min(20rem, 100%)",
+              maxWidth: "100%",
+              flex: "0 1 20rem",
+            }
+          : { width: "20rem", maxWidth: "32vw", flexShrink: 0 }
+      }
       endAdornment={
         <HeaderSearchNavigationAdornment
           resultPosition={resultPosition}
@@ -118,6 +129,7 @@ export const HeaderSearchControl = <
           onNavigate={handleNavigate}
         />
       }
+      active={active}
     />
   );
 };

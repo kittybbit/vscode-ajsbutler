@@ -13,11 +13,16 @@ const flowLabel = en["unified.flow"];
 const documentContent = [
   "unit=unified-check,,jp1admin,;{ty=g;",
   "el=main-net,n,+0+0;",
+  "el=rail-branch,n,+480+288;",
   "unit=main-net,,jp1admin,;{ty=n;",
-  "el=primary-job,j,+0+0;",
-  "el=secondary-job,j,+240+144;",
-  "unit=primary-job,,jp1admin,;{ty=j;}",
-  "unit=secondary-job,,jp1admin,;{ty=j;}",
+  "el=narrowtarget-primary-job,j,+0+0;",
+  "el=narrowtarget-secondary-job,j,+240+144;",
+  "unit=narrowtarget-primary-job,,jp1admin,;{ty=j;}",
+  "unit=narrowtarget-secondary-job,,jp1admin,;{ty=j;}",
+  "}",
+  "unit=rail-branch,,jp1admin,;{ty=n;",
+  "el=rail-branch-job,j,+0+0;",
+  "unit=rail-branch-job,,jp1admin,;{ty=j;}",
   "}",
   ...Array.from(
     { length: 180 },
@@ -71,6 +76,131 @@ const visibleBounds = async (element: Locator) => {
 const activeText = (frame: Frame) =>
   frame.evaluate(() => document.activeElement?.textContent?.trim());
 
+const clickWithWorkbenchDiagnostic = async (
+  frame: Frame,
+  button: Locator,
+): Promise<void> => {
+  try {
+    await button.click();
+  } catch (error) {
+    const overlay = await frame.page().evaluate(() => {
+      const blocker = document.querySelector(".monaco-dialog-modal-block");
+      return {
+        body: document.body.innerText.slice(0, 500),
+        modal: blocker?.parentElement?.outerHTML.slice(0, 3_000),
+      };
+    });
+    throw new Error(
+      `Workbench blocked a mode switch: ${JSON.stringify(overlay)}; ${String(error)}`,
+    );
+  }
+};
+
+const openColorThemePicker = async (page: Page): Promise<Locator> => {
+  const modifier = process.platform === "darwin" ? "Meta" : "Control";
+  const showCommands = page.getByRole("button", {
+    name: /show all commands|すべてのコマンドを表示/i,
+  });
+  if (
+    (await showCommands.count()) > 0 &&
+    (await showCommands.first().isVisible())
+  ) {
+    await showCommands.first().click();
+  } else {
+    await page.keyboard.press(`${modifier}+Shift+P`);
+  }
+  const commandInput = await waitForQuickInput(
+    page,
+    "color theme command palette",
+  );
+  await commandInput.fill(">Preferences: Color Theme");
+  const colorThemeCommand = page
+    .locator(".quick-input-widget")
+    .getByText("Preferences: Color Theme", { exact: true })
+    .first();
+  await colorThemeCommand.waitFor({ state: "visible", timeout: 10_000 });
+  const colorThemeCommandId = await colorThemeCommand.evaluate((element) =>
+    element.closest(".monaco-list-row")?.getAttribute("id"),
+  );
+  const commandRows = page.locator(".quick-input-widget .monaco-list-row");
+  const commandRowCount = await commandRows.count();
+  let activeCommandId = await commandInput.getAttribute(
+    "aria-activedescendant",
+  );
+  for (
+    let step = 0;
+    activeCommandId !== colorThemeCommandId && step < commandRowCount;
+    step += 1
+  ) {
+    await commandInput.press("ArrowDown");
+    activeCommandId = await commandInput.getAttribute("aria-activedescendant");
+  }
+  assert.equal(
+    activeCommandId,
+    colorThemeCommandId,
+    "Color Theme picker command must be the exact active command result",
+  );
+  await commandInput.press("Enter");
+  return waitForQuickInput(page, "color theme picker");
+};
+
+const findBuiltInHighContrastTheme = async (
+  page: Page,
+  picker: Locator,
+): Promise<string> => {
+  const placeholder = await picker.getAttribute("placeholder");
+  assert.match(placeholder ?? "", /^Select Color Theme\b/);
+  for (const label of ["Dark High Contrast", "Default High Contrast"]) {
+    const themeLabel = page
+      .locator(".quick-input-widget")
+      .getByText(label, { exact: true })
+      .first();
+    await picker.fill(label);
+    try {
+      await themeLabel.waitFor({ state: "visible", timeout: 4_000 });
+      return label;
+    } catch {
+      // The next candidate is the built-in label used by the other VS Code version.
+    }
+  }
+  const state = await page.evaluate(() => {
+    const widget = document.querySelector(".quick-input-widget");
+    return {
+      bodyClass: document.body.className,
+      quickInput: widget?.outerHTML.slice(0, 3_000),
+      text: widget?.textContent?.trim().slice(0, 1_000),
+    };
+  });
+  throw new Error(
+    `The built-in High Contrast theme option was not found after filtering: ${JSON.stringify(state)}`,
+  );
+};
+
+const selectBuiltInHighContrastTheme = async (
+  page: Page,
+  picker: Locator,
+  label: string,
+): Promise<void> => {
+  await picker.fill(label);
+  const themeLabel = page
+    .locator(".quick-input-widget")
+    .getByText(label, { exact: true })
+    .first();
+  await themeLabel.waitFor({ state: "visible", timeout: 10_000 });
+  const [activeOptionId, themeOptionId] = await Promise.all([
+    picker.getAttribute("aria-activedescendant"),
+    themeLabel.evaluate((element) =>
+      element.closest(".monaco-list-row")?.getAttribute("id"),
+    ),
+  ]);
+  assert.equal(
+    activeOptionId,
+    themeOptionId,
+    `High Contrast selection must target the exact built-in option ${label}: ${JSON.stringify({ activeOptionId, themeOptionId, focus: await page.evaluate(() => document.activeElement?.outerHTML.slice(0, 800)), quickInput: await page.locator(".quick-input-widget").evaluate((element) => element.outerHTML.slice(0, 2_000)), themeLabel: await themeLabel.evaluate((element) => element.outerHTML) })}`,
+  );
+  await picker.press("Enter");
+};
+
 const panGraph = async (page: Page, pane: Locator) => {
   const bounds = await pane.boundingBox();
   assert.ok(bounds);
@@ -94,7 +224,7 @@ const exerciseNoRevealRoundTrip = async (
     exact: true,
   });
   const firstJob = frame.getByRole("gridcell", {
-    name: "primary-job",
+    name: "narrowtarget-primary-job",
     exact: true,
   });
   const listRegion = frame.locator('[data-viewer-mode="table"]');
@@ -117,10 +247,12 @@ const exerciseNoRevealRoundTrip = async (
   });
   const scrolled = await readScroll(scroller);
   await flowSwitch.press("Enter");
-  await frame.getByRole("group", { name: "primary-job", exact: true }).waitFor({
-    state: "visible",
-    timeout: 15_000,
-  });
+  await frame
+    .getByRole("group", { name: "narrowtarget-primary-job", exact: true })
+    .waitFor({
+      state: "visible",
+      timeout: 15_000,
+    });
   assert.equal(await activeText(frame), flowLabel);
   assert.equal(await listRegion.getAttribute("inert"), "");
   assert.equal(await frame.getByRole("grid", { name: "Unit list" }).count(), 0);
@@ -157,7 +289,7 @@ const exerciseNoRevealRoundTrip = async (
   await awaitFrames(frame);
   const zoomed = await readViewport(viewport);
 
-  await listSwitch.click();
+  await clickWithWorkbenchDiagnostic(frame, listSwitch);
   await awaitFrames(frame);
   assert.equal(await activeText(frame), listLabel);
   assert.equal(
@@ -184,26 +316,26 @@ const exerciseValidReveal = async (frame: Frame): Promise<void> => {
     name: flowLabel,
     exact: true,
   });
-  await listSwitch.click();
+  await clickWithWorkbenchDiagnostic(frame, listSwitch);
 
   const scroller = frame.locator("[data-table-grid-scroller]");
   await scroller.evaluate((element) => {
     element.scrollTop = 0;
   });
   const cell = frame.getByRole("gridcell", {
-    name: "primary-job",
+    name: "narrowtarget-primary-job",
     exact: true,
   });
   await cell.press("Enter");
   const row = frame
     .getByRole("row", { selected: true })
-    .filter({ hasText: "primary-job" });
+    .filter({ hasText: "narrowtarget-primary-job" });
   await row.waitFor({ state: "visible" });
   await flowSwitch.press("Enter");
   await frame.waitForFunction(
     () =>
       Boolean(document.activeElement?.closest('[data-viewer-mode="flow"]')) &&
-      document.activeElement?.textContent?.includes("primary-job"),
+      document.activeElement?.textContent?.includes("narrowtarget-primary-job"),
   );
   await listSwitch.press("Enter");
   await row.waitFor({ state: "visible" });
@@ -214,6 +346,659 @@ const exerciseValidReveal = async (frame: Frame): Promise<void> => {
   );
 };
 
+const exerciseNarrowSearch = async (frame: Frame): Promise<void> => {
+  for (const mode of ["table", "flow"] as const) {
+    const switchButton = frame.getByRole("button", {
+      name: mode === "table" ? listLabel : flowLabel,
+      exact: true,
+    });
+    await clickWithWorkbenchDiagnostic(frame, switchButton);
+    const toolbar = frame.locator(
+      `[data-viewer-region="toolbar"] [data-viewer-region-mode="${mode}"]`,
+    );
+    const search = toolbar.locator("input[placeholder]");
+    await search.waitFor({ state: "attached" });
+    assert.equal(await switchButton.getAttribute("aria-pressed"), "true");
+    const flowSwitch = frame.getByRole("button", {
+      name: flowLabel,
+      exact: true,
+    });
+    await switchButton.focus();
+    if (mode === "table") {
+      await switchButton.press("Tab");
+      assert.equal(
+        await flowSwitch.evaluate(
+          (element) => element === document.activeElement,
+        ),
+        true,
+        "List mode tab order reaches Flow before its toolbar",
+      );
+      await flowSwitch.press("Tab");
+    } else {
+      await switchButton.press("Tab");
+    }
+    assert.equal(
+      await search.evaluate((element) => element === document.activeElement),
+      true,
+      `${mode} toolbar follows the viewer mode switches in keyboard order`,
+    );
+    const tree = frame.getByRole("tree");
+    const expandTree = frame.getByRole("button", {
+      name: en["a11y.tree.expand"].replace("{title}", "unit tree"),
+      exact: true,
+    });
+    if ((await tree.count()) === 0) {
+      await expandTree.click();
+      await tree.waitFor({ state: "visible" });
+      await frame
+        .getByRole("button", {
+          name: en["a11y.tree.collapse"].replace("{title}", "unit tree"),
+          exact: true,
+        })
+        .click();
+      await tree.waitFor({ state: "hidden" });
+      await expandTree.click();
+      await tree.waitFor({ state: "visible" });
+    }
+    assert.equal(await tree.count(), 1);
+    const searchLayout = await search.evaluate((element) => {
+      const bounds = element.getBoundingClientRect();
+      const region = element.closest("[data-viewer-region-mode]");
+      return {
+        width: bounds.width,
+        height: bounds.height,
+        regionDisplay: region ? getComputedStyle(region).display : undefined,
+        regionWidth: region?.getBoundingClientRect().width,
+      };
+    });
+    const inputWidth = searchLayout.width;
+    assert.ok(
+      inputWidth >= 96,
+      `${mode} search input has insufficient width: ${JSON.stringify(searchLayout)}`,
+    );
+
+    await search.fill("narrowtarget");
+    await search.press("Enter");
+    const firstResult = frame.locator('[aria-label^="1 / "]');
+    let resultTotal: number;
+    try {
+      await firstResult.waitFor({ state: "visible" });
+      const resultLabel = await firstResult.getAttribute("aria-label");
+      resultTotal = Number(resultLabel?.split("/")[1]?.trim());
+    } catch (error) {
+      const diagnostic = await frame.evaluate(() => ({
+        activeMode: document
+          .querySelector(
+            '[data-viewer-region="toolbar"] [data-viewer-region-mode]:not([aria-hidden="true"])',
+          )
+          ?.getAttribute("data-viewer-region-mode"),
+        inputs: Array.from(document.querySelectorAll("input[placeholder]"))
+          .filter((input) =>
+            /search/i.test(input.getAttribute("placeholder") ?? ""),
+          )
+          .map((input) => ({
+            placeholder: input.getAttribute("placeholder"),
+            value: (input as HTMLInputElement).value,
+            width: input.getBoundingClientRect().width,
+          })),
+        counters: Array.from(document.querySelectorAll("[aria-label]"))
+          .map((element) => element.getAttribute("aria-label"))
+          .filter((label) => Boolean(label && /^\d+ \/ \d+$/.test(label))),
+      }));
+      throw new Error(
+        `Search results were not announced after submit: ${JSON.stringify(diagnostic)}; ${String(error)}`,
+      );
+    }
+    assert.ok(resultTotal >= 2, `${mode} search must return multiple matches`);
+    const secondResult = frame.locator('[aria-label^="2 / "]');
+    await frame
+      .getByRole("button", { name: en["a11y.search.next"], exact: true })
+      .click();
+    await secondResult.waitFor({ state: "visible" });
+    await frame
+      .getByRole("button", { name: en["a11y.search.previous"], exact: true })
+      .click();
+    await firstResult.waitFor({ state: "visible" });
+    await frame
+      .getByRole("button", { name: en["a11y.search.clear"], exact: true })
+      .click();
+    assert.equal(await search.inputValue(), "");
+  }
+};
+
+const modeSearchToolbar = (frame: Frame, mode: "table" | "flow") =>
+  frame.locator(
+    `[data-viewer-region="toolbar"] [data-viewer-region-mode="${mode}"]`,
+  );
+
+const assertModeSearchContext = async (
+  frame: Frame,
+  mode: "table" | "flow",
+  query: string,
+  target: string,
+): Promise<void> => {
+  const toolbar = modeSearchToolbar(frame, mode);
+  const search = toolbar.locator("input[placeholder]");
+  await search.waitFor({ state: "visible" });
+  assert.equal(await search.inputValue(), query);
+  const firstResult = toolbar.locator('[aria-label^="1 / "]');
+  await firstResult.waitFor({ state: "visible" });
+  const resultLabel = await firstResult.getAttribute("aria-label");
+  assert.match(resultLabel ?? "", /^1 \/ [1-9]\d*$/);
+  const match =
+    mode === "table"
+      ? frame.getByRole("gridcell", { name: target, exact: true })
+      : frame.getByRole("group", { name: target, exact: true });
+  await match.waitFor({ state: "visible" });
+};
+
+const submitModeSearch = async (
+  frame: Frame,
+  mode: "table" | "flow",
+  query: string,
+  target: string,
+): Promise<void> => {
+  const search = modeSearchToolbar(frame, mode).locator("input[placeholder]");
+  await search.fill(query);
+  await search.press("Enter");
+  await assertModeSearchContext(frame, mode, query, target);
+};
+
+const ensureTreeExpanded = async (
+  frame: Frame,
+  expanded: boolean,
+): Promise<void> => {
+  const expand = frame.getByRole("button", {
+    name: en["a11y.tree.expand"].replace("{title}", "unit tree"),
+    exact: true,
+  });
+  const collapse = frame.getByRole("button", {
+    name: en["a11y.tree.collapse"].replace("{title}", "unit tree"),
+    exact: true,
+  });
+  const desired = expanded ? collapse : expand;
+  if ((await desired.count()) === 0) {
+    await (expanded ? expand : collapse).click();
+  }
+  await frame.getByRole("tree").waitFor({
+    state: expanded ? "visible" : "hidden",
+  });
+  await desired.waitFor({ state: "visible" });
+};
+
+const assertTreeExpanded = async (
+  frame: Frame,
+  expanded: boolean,
+): Promise<void> => {
+  await frame.getByRole("tree").waitFor({
+    state: expanded ? "visible" : "hidden",
+  });
+  await frame
+    .getByRole("button", {
+      name: en[expanded ? "a11y.tree.collapse" : "a11y.tree.expand"].replace(
+        "{title}",
+        "unit tree",
+      ),
+      exact: true,
+    })
+    .waitFor({ state: "visible" });
+};
+
+const expandTreeBranch = async (
+  frame: Frame,
+  mode: "table" | "flow",
+  branchName: string,
+  childName: string,
+): Promise<void> => {
+  const tree = frame.locator(
+    `[data-viewer-region="tree"] [data-viewer-region-mode="${mode}"]`,
+  );
+  const branch = tree.locator(
+    `[role="treeitem"][data-unit-tree-unit-id$="/${branchName}"]`,
+  );
+  await branch.waitFor({ state: "visible" });
+  assert.equal(await branch.getAttribute("aria-expanded"), "false");
+  await branch
+    .getByRole("button", {
+      name: en["a11y.tree.expand"].replace("{title}", branchName),
+      exact: true,
+    })
+    .click();
+  await assertTreeBranchExpanded(frame, mode, branchName, childName);
+};
+
+const assertTreeBranchExpanded = async (
+  frame: Frame,
+  mode: "table" | "flow",
+  branchName: string,
+  childName: string,
+): Promise<void> => {
+  const tree = frame.locator(
+    `[data-viewer-region="tree"] [data-viewer-region-mode="${mode}"]`,
+  );
+  const branch = tree.locator(
+    `[role="treeitem"][data-unit-tree-unit-id$="/${branchName}"]`,
+  );
+  const child = tree.locator(
+    `[role="treeitem"][data-unit-tree-unit-id$="/${branchName}/${childName}"]`,
+  );
+  await frame.waitForFunction(
+    (branchElement) => branchElement?.getAttribute("aria-expanded") === "true",
+    await branch.elementHandle(),
+  );
+  await child.waitFor({ state: "visible" });
+};
+
+const collapseSelectedDetail = async (
+  frame: Frame,
+  mode: "table" | "flow",
+  target: string,
+): Promise<void> => {
+  const detailName =
+    mode === "table"
+      ? "Selected list unit details"
+      : "Selected flow node details";
+  const collapseLabel =
+    mode === "table"
+      ? en["a11y.table.detail.collapse"]
+      : en["a11y.flow.detail.collapse"];
+  const expandLabel =
+    mode === "table"
+      ? en["a11y.table.detail.expand"]
+      : en["a11y.flow.detail.expand"];
+  const targetElement =
+    mode === "table"
+      ? frame.getByRole("gridcell", { name: target, exact: true })
+      : frame.getByRole("group", { name: target, exact: true });
+  await targetElement.press("d");
+  await frame
+    .getByRole("complementary", { name: detailName })
+    .waitFor({ state: "visible" });
+  await frame.getByRole("button", { name: collapseLabel, exact: true }).click();
+  await frame
+    .getByRole("button", { name: expandLabel, exact: true })
+    .waitFor({ state: "visible" });
+};
+
+const expandSelectedDetail = async (
+  frame: Frame,
+  mode: "table" | "flow",
+): Promise<void> => {
+  const detailName =
+    mode === "table"
+      ? "Selected list unit details"
+      : "Selected flow node details";
+  const expandLabel =
+    mode === "table"
+      ? en["a11y.table.detail.expand"]
+      : en["a11y.flow.detail.expand"];
+  await frame.getByRole("button", { name: expandLabel, exact: true }).click();
+  await frame
+    .getByRole("complementary", { name: detailName, exact: true })
+    .waitFor({ state: "visible" });
+};
+
+const assertDetailCollapsed = async (
+  frame: Frame,
+  mode: "table" | "flow",
+): Promise<void> => {
+  const expandLabel =
+    mode === "table"
+      ? en["a11y.table.detail.expand"]
+      : en["a11y.flow.detail.expand"];
+  await frame
+    .getByRole("button", { name: expandLabel, exact: true })
+    .waitFor({ state: "visible" });
+  await frame
+    .getByRole("complementary", {
+      name:
+        mode === "table"
+          ? en["a11y.table.detail.collapsed"]
+          : en["a11y.flow.detail.collapsed"],
+      exact: true,
+    })
+    .waitFor({ state: "visible" });
+};
+
+const assertDetailExpanded = async (
+  frame: Frame,
+  mode: "table" | "flow",
+): Promise<void> => {
+  const detailName =
+    mode === "table"
+      ? "Selected list unit details"
+      : "Selected flow node details";
+  const collapseLabel =
+    mode === "table"
+      ? en["a11y.table.detail.collapse"]
+      : en["a11y.flow.detail.collapse"];
+  await frame
+    .getByRole("complementary", { name: detailName, exact: true })
+    .waitFor({ state: "visible" });
+  await frame
+    .getByRole("button", { name: collapseLabel, exact: true })
+    .waitFor({ state: "visible" });
+};
+
+const exerciseModeRoundTripState = async (frame: Frame): Promise<void> => {
+  const listSwitch = frame.getByRole("button", {
+    name: listLabel,
+    exact: true,
+  });
+  const flowSwitch = frame.getByRole("button", {
+    name: flowLabel,
+    exact: true,
+  });
+  const listQuery = "narrowtarget-primary-job";
+  const flowQuery = "narrowtarget-secondary-job";
+
+  await clickWithWorkbenchDiagnostic(frame, listSwitch);
+  await submitModeSearch(frame, "table", listQuery, listQuery);
+  await ensureTreeExpanded(frame, true);
+  await expandTreeBranch(frame, "table", "rail-branch", "rail-branch-job");
+  await collapseSelectedDetail(frame, "table", listQuery);
+  await expandSelectedDetail(frame, "table");
+
+  await clickWithWorkbenchDiagnostic(frame, flowSwitch);
+  await submitModeSearch(frame, "flow", flowQuery, flowQuery);
+  await ensureTreeExpanded(frame, false);
+  await collapseSelectedDetail(frame, "flow", flowQuery);
+
+  await clickWithWorkbenchDiagnostic(frame, listSwitch);
+  await assertModeSearchContext(frame, "table", listQuery, listQuery);
+  await assertTreeExpanded(frame, true);
+  await assertTreeBranchExpanded(
+    frame,
+    "table",
+    "rail-branch",
+    "rail-branch-job",
+  );
+  await assertDetailExpanded(frame, "table");
+
+  await clickWithWorkbenchDiagnostic(frame, flowSwitch);
+  await assertModeSearchContext(frame, "flow", flowQuery, flowQuery);
+  await assertTreeExpanded(frame, false);
+  await assertDetailCollapsed(frame, "flow");
+
+  const flowSearch = modeSearchToolbar(frame, "flow").locator(
+    "input[placeholder]",
+  );
+  await flowSearch.fill("");
+  await flowSearch.press("Enter");
+  await clickWithWorkbenchDiagnostic(frame, listSwitch);
+  const listSearch = modeSearchToolbar(frame, "table").locator(
+    "input[placeholder]",
+  );
+  await listSearch.fill("");
+  await listSearch.press("Enter");
+};
+
+const exerciseNarrowTableDetailFocus = async (frame: Frame): Promise<void> => {
+  const row = frame.getByRole("gridcell", {
+    name: "narrowtarget-primary-job",
+    exact: true,
+  });
+  await row.press("d");
+  const detail = frame.getByRole("complementary", {
+    name: "Selected list unit details",
+  });
+  await detail.waitFor({ state: "visible" });
+  await frame.waitForFunction(
+    () =>
+      document.activeElement?.textContent?.trim() ===
+      "narrowtarget-primary-job",
+  );
+
+  await frame.page().keyboard.press("r");
+  await frame.waitForFunction(() =>
+    Boolean(
+      document.activeElement
+        ?.closest('[role="row"][aria-selected="true"]')
+        ?.textContent?.includes("narrowtarget-primary-job"),
+    ),
+  );
+
+  await frame
+    .getByRole("button", {
+      name: en["a11y.table.detail.collapse"],
+      exact: true,
+    })
+    .click();
+  const expand = frame.getByRole("button", {
+    name: en["a11y.table.detail.expand"],
+    exact: true,
+  });
+  await expand.waitFor({ state: "visible" });
+  await expand.click();
+  await detail.waitFor({ state: "visible" });
+};
+
+const exerciseOverlayIsolation = async (frame: Frame): Promise<void> => {
+  const listSwitch = frame.getByRole("button", {
+    name: listLabel,
+    exact: true,
+  });
+  await clickWithWorkbenchDiagnostic(frame, listSwitch);
+  const csvSave = frame.getByRole("button", {
+    name: en["a11y.table.saveCsv"],
+    exact: true,
+  });
+  await csvSave.hover();
+  const tooltip = frame.getByRole("tooltip", {
+    name: en["a11y.table.saveCsv"],
+  });
+  await tooltip.waitFor({ state: "visible" });
+  assert.equal(
+    await tooltip.evaluate((element) =>
+      Boolean(element.closest('[data-viewer-region-mode="table"]')),
+    ),
+    true,
+  );
+  const mainNetCell = frame.getByRole("gridcell", {
+    name: "main-net",
+    exact: true,
+  });
+  await mainNetCell.press("Enter");
+  await frame.waitForFunction(() =>
+    Boolean(
+      document.activeElement
+        ?.closest('[role="row"][aria-selected="true"]')
+        ?.textContent?.includes("main-net"),
+    ),
+  );
+  await frame
+    .getByRole("button", { name: en["table.menu.menuItem1"], exact: true })
+    .click();
+  const hideColumns = frame.getByRole("button", {
+    name: en["table.columnSelectSidebar.invisibleAll"],
+    exact: true,
+  });
+  await hideColumns.waitFor({ state: "visible" });
+  await hideColumns.focus();
+  await frame.page().keyboard.press("Tab");
+  assert.equal(
+    await frame.evaluate(() =>
+      Boolean(document.activeElement?.closest(".MuiPopover-root")),
+    ),
+    true,
+    "the active Table overlay contains keyboard focus",
+  );
+  await frame
+    .locator(`[role="group"][aria-label="${en["unified.modes"]}"] button`)
+    .nth(1)
+    .evaluate((element) => (element as HTMLButtonElement).click());
+  await hideColumns.waitFor({ state: "hidden" });
+  await waitForRevealedFocus(frame, "flow", "/unified-check/main-net");
+
+  const saveMenu = frame.getByRole("button", {
+    name: en["a11y.flow.controls.saveMenu"],
+    exact: true,
+  });
+  await saveMenu.click();
+  const saveSvg = frame.getByRole("menuitem", {
+    name: en["a11y.flow.controls.saveSvg"],
+    exact: true,
+  });
+  await saveSvg.waitFor({ state: "visible" });
+  assert.equal(
+    await frame.evaluate(() =>
+      Boolean(document.activeElement?.closest('[role="menu"]')),
+    ),
+    true,
+    "an open Flow menu receives keyboard focus",
+  );
+  await saveSvg.focus();
+  await frame.page().keyboard.press("Tab");
+  await saveSvg.waitFor({ state: "hidden" });
+  await frame.waitForFunction(
+    (label) =>
+      document.activeElement ===
+      Array.from(document.querySelectorAll("button")).find(
+        (button) => button.getAttribute("aria-label") === label,
+      ),
+    en["a11y.flow.controls.saveMenu"],
+  );
+  await saveMenu.click();
+  await saveSvg.waitFor({ state: "visible" });
+  await frame
+    .locator(`[role="group"][aria-label="${en["unified.modes"]}"] button`)
+    .nth(0)
+    .evaluate((element) => (element as HTMLButtonElement).click());
+  await saveSvg.waitFor({ state: "hidden" });
+  await waitForRevealedFocus(frame, "table", "/unified-check/main-net");
+};
+
+const exerciseDefinitionDialog = async (frame: Frame): Promise<void> => {
+  const action = frame.getByRole("button", {
+    name: en["a11y.detail.openDefinition"],
+    exact: true,
+  });
+  const dialog = frame.getByRole("dialog");
+  const nodeName = "narrowtarget-primary-job";
+  const listCell = frame.getByRole("gridcell", { name: nodeName, exact: true });
+  await listCell.press("d");
+  await action.press("Enter");
+  await dialog
+    .getByText(`/unified-check/main-net/${nodeName}`, { exact: true })
+    .waitFor();
+  assert.equal(await dialog.count(), 1);
+  await frame.page().keyboard.press("Escape");
+  await dialog.waitFor({ state: "hidden" });
+  assert.equal(
+    await action.evaluate((element) => document.activeElement === element),
+    true,
+  );
+
+  await clickWithWorkbenchDiagnostic(
+    frame,
+    frame.getByRole("button", { name: flowLabel, exact: true }),
+  );
+  await frame.getByRole("group", { name: nodeName, exact: true }).press("d");
+  await action.click();
+  await dialog
+    .getByText(`/unified-check/main-net/${nodeName}`, { exact: true })
+    .waitFor();
+  assert.equal(await dialog.count(), 1);
+  await frame
+    .locator(`[role="group"][aria-label="${en["unified.modes"]}"] button`)
+    .first()
+    .evaluate((element) => (element as HTMLButtonElement).click());
+  await dialog.waitFor({ state: "hidden" });
+  await waitForRevealedFocus(
+    frame,
+    "table",
+    `/unified-check/main-net/${nodeName}`,
+  );
+};
+
+const setWebviewWidth = async (
+  page: Page,
+  frame: Frame,
+  targetWidth: number,
+  height: number,
+): Promise<void> => {
+  let viewportWidth = page.viewportSize()?.width ?? targetWidth;
+  for (let attempt = 0; attempt < 5; attempt += 1) {
+    await page.setViewportSize({ width: viewportWidth, height });
+    const webviewWidth = await frame.evaluate(
+      () => document.documentElement.clientWidth,
+    );
+    const difference = targetWidth - webviewWidth;
+    if (Math.abs(difference) <= 1) return;
+    viewportWidth = Math.max(320, viewportWidth + difference);
+  }
+  const iframe = await frame.frameElement();
+  await iframe.evaluate((element, width) => {
+    const frameElement = element as HTMLIFrameElement;
+    frameElement.style.width = `${width}px`;
+    frameElement.style.minWidth = `${width}px`;
+    frameElement.style.maxWidth = `${width}px`;
+    frameElement.style.flex = `0 0 ${width}px`;
+  }, targetWidth);
+  await frame.waitForFunction(
+    (width) => document.documentElement.clientWidth === width,
+    targetWidth,
+    { timeout: 2_000 },
+  );
+  const actualWidth = await frame.evaluate(
+    () => document.documentElement.clientWidth,
+  );
+  if (actualWidth !== targetWidth) {
+    const pageSize = page.viewportSize();
+    const parentSize = await page.evaluate(() => ({
+      innerWidth: window.innerWidth,
+      documentWidth: document.documentElement.clientWidth,
+    }));
+    throw new Error(
+      `Could not set webview width to ${targetWidth}px. Actual width: ${actualWidth}px; page=${JSON.stringify(pageSize)}; outer=${JSON.stringify(parentSize)}.`,
+    );
+  }
+};
+
+const waitForRevealedFocus = async (
+  frame: Frame,
+  mode: "table" | "flow",
+  absolutePath: string,
+): Promise<void> => {
+  try {
+    await frame.waitForFunction(
+      ({ mode, absolutePath }) => {
+        const active = document.activeElement as HTMLElement | null;
+        if (!active?.closest(`[data-viewer-mode="${mode}"]`)) return false;
+        if (mode === "flow") {
+          return (
+            active.closest("[data-id]")?.getAttribute("data-id") ===
+            absolutePath
+          );
+        }
+        return Boolean(
+          active
+            .closest('[role="row"][aria-selected="true"]')
+            ?.textContent?.includes("main-net"),
+        );
+      },
+      { mode, absolutePath },
+      { timeout: 2_000 },
+    );
+  } catch (error) {
+    const diagnostic = await frame.evaluate(() => {
+      const active = document.activeElement as HTMLElement | null;
+      return {
+        activeElement: active?.outerHTML,
+        expectedPath: absolutePath,
+        activeMode: active
+          ?.closest("[data-viewer-mode]")
+          ?.getAttribute("data-viewer-mode"),
+        inPopover: Boolean(active?.closest(".MuiPopover-root")),
+        inMenu: Boolean(active?.closest('[role="menu"]')),
+      };
+    });
+    throw new Error(
+      `Focus did not settle on the ${mode} reveal target: ${JSON.stringify(diagnostic)}; ${String(error)}`,
+    );
+  }
+};
+
 export const exerciseUnifiedViewerWorkbench = async (
   page: Page,
 ): Promise<void> => {
@@ -222,4 +1007,59 @@ export const exerciseUnifiedViewerWorkbench = async (
   const frame = await waitForWebviewFrame(page, [listLabel, flowLabel]);
   await exerciseNoRevealRoundTrip(page, frame);
   await exerciseValidReveal(frame);
+
+  const originalViewport = page.viewportSize() ?? { width: 1280, height: 800 };
+  const iframe = await frame.frameElement();
+  const originalIframeStyle = await iframe.getAttribute("style");
+  try {
+    await setWebviewWidth(page, frame, 420, originalViewport.height);
+    await exerciseNarrowTableDetailFocus(frame);
+    await exerciseDefinitionDialog(frame);
+    await exerciseNarrowSearch(frame);
+    await exerciseOverlayIsolation(frame);
+    await exerciseModeRoundTripState(frame);
+    const themePicker = await openColorThemePicker(page);
+    const selectedThemeLabel = await findBuiltInHighContrastTheme(
+      page,
+      themePicker,
+    );
+    await selectBuiltInHighContrastTheme(page, themePicker, selectedThemeLabel);
+    try {
+      await themePicker.waitFor({ state: "hidden", timeout: 10_000 });
+      await frame.waitForFunction(
+        () =>
+          [
+            "vscode-high-contrast",
+            "vscode-high-contrast-light",
+            "vscode-high-contrast-dark",
+          ].some((className) => document.body.classList.contains(className)),
+        undefined,
+        { timeout: 10_000 },
+      );
+    } catch (error) {
+      const diagnostic = {
+        viewer: await frame.evaluate(() => ({
+          bodyClass: document.body.className,
+          rootClass: document.documentElement.className,
+        })),
+        workbench: await page.evaluate(() => ({
+          bodyClass: document.body.className,
+          workbenchClass:
+            document.querySelector(".monaco-workbench")?.className,
+        })),
+        selectedThemeLabel,
+      };
+      throw new Error(
+        `High Contrast selection was not applied: ${JSON.stringify(diagnostic)}; ${String(error)}`,
+      );
+    }
+    await exerciseNarrowSearch(frame);
+  } finally {
+    await iframe.evaluate((element, style) => {
+      const iframeElement = element as HTMLElement;
+      if (style === null) iframeElement.removeAttribute("style");
+      else iframeElement.setAttribute("style", style);
+    }, originalIframeStyle);
+    await page.setViewportSize(originalViewport);
+  }
 };

@@ -1,8 +1,4 @@
 import React, { FC, memo, useMemo } from "react";
-import DescriptionIcon from "@mui/icons-material/Description";
-import FolderOpenIcon from "@mui/icons-material/FolderOpen";
-import CenterFocusStrongIcon from "@mui/icons-material/CenterFocusStrong";
-import TableChartIcon from "@mui/icons-material/TableChart";
 import {
   unitInformationMessage,
   unitInformationUnitTypeLabel,
@@ -14,12 +10,9 @@ import {
   buildFlowNodeDetailChips,
   buildFlowNodeRelationshipRows,
   buildFlowNodeDetailRows,
-  type FlowNodeDetailAction,
   type FlowNodeDetailActionOptions,
 } from "./flowNodeDetailPresentation";
-import SharedUnitDetailPane, {
-  type SharedUnitDetailPaneAction,
-} from "../shared/SharedUnitDetailPane";
+import SharedUnitDetailPane from "../shared/SharedUnitDetailPane";
 
 type FlowNodeDetailPanelProps = {
   detail: FlowNodeDetail;
@@ -33,26 +26,8 @@ type FlowNodeDetailPanelProps = {
   focusModeEnabled: boolean;
   onToggleFocusMode: VoidFunction;
   language?: string;
+  showUnavailableDefinition?: boolean;
 };
-
-const flowNodeDetailActionIcon: Record<
-  FlowNodeDetailAction["kind"],
-  React.ReactNode
-> = {
-  focusRelationships: <CenterFocusStrongIcon />,
-  openDefinition: <DescriptionIcon />,
-  openUnitList: <TableChartIcon />,
-  openScope: <FolderOpenIcon />,
-};
-
-const toSharedUnitDetailPaneAction = (
-  action: FlowNodeDetailAction,
-): SharedUnitDetailPaneAction => ({
-  label: action.label,
-  icon: flowNodeDetailActionIcon[action.kind],
-  onClick: action.onClick,
-  variant: action.variant,
-});
 
 const buildFlowNodeDetailActionOptions = ({
   detail,
@@ -62,6 +37,7 @@ const buildFlowNodeDetailActionOptions = ({
   onOpenUnitList,
   onToggleFocusMode,
   language,
+  showUnavailableDefinition,
 }: Omit<FlowNodeDetailPanelProps, "onClose">): FlowNodeDetailActionOptions => ({
   canOpenAsScope: detail.canOpenAsScope,
   canOpenDefinition: detail.canOpenDefinition,
@@ -71,6 +47,7 @@ const buildFlowNodeDetailActionOptions = ({
   onOpenUnitList,
   onToggleFocusMode,
   language,
+  showDefinition: showUnavailableDefinition || detail.canOpenDefinition,
 });
 
 const FlowNodeDetailPanel: FC<FlowNodeDetailPanelProps> = ({
@@ -84,6 +61,7 @@ const FlowNodeDetailPanel: FC<FlowNodeDetailPanelProps> = ({
   onFocusRequestHandled,
   focusModeEnabled,
   onToggleFocusMode,
+  showUnavailableDefinition,
 }) => {
   const { lang = "en" } = useMyAppContext();
   const rows = useMemo(
@@ -109,8 +87,9 @@ const FlowNodeDetailPanel: FC<FlowNodeDetailPanelProps> = ({
           focusModeEnabled,
           onToggleFocusMode,
           language: lang,
+          showUnavailableDefinition,
         }),
-      ).map(toSharedUnitDetailPaneAction),
+      ),
     [
       detail.canOpenAsScope,
       detail.canOpenDefinition,
@@ -119,6 +98,7 @@ const FlowNodeDetailPanel: FC<FlowNodeDetailPanelProps> = ({
       onOpenScope,
       onOpenUnitList,
       onToggleFocusMode,
+      showUnavailableDefinition,
       lang,
     ],
   );

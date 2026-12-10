@@ -1,3 +1,5 @@
+import { unitInformationMessage } from "../unitInformationLocalization";
+
 export type HeaderSearchDirection = "previous" | "next";
 
 export type HeaderSearchResultPosition = {
@@ -24,6 +26,20 @@ export type HeaderSearchControlLabels = {
   navigation: HeaderSearchNavigationLabels;
 };
 
+export const getHeaderSearchNavigationLabels = (
+  language: string,
+): HeaderSearchNavigationLabels => {
+  const previous = unitInformationMessage("a11y.search.previous", language);
+  const next = unitInformationMessage("a11y.search.next", language);
+  return {
+    resultAriaLabel: ({ current, total }) => `${current} / ${total}`,
+    previousTooltip: previous,
+    previousAriaLabel: previous,
+    nextTooltip: next,
+    nextAriaLabel: next,
+  };
+};
+
 export type HeaderSearchControlProps<
   TDirection extends HeaderSearchDirection = HeaderSearchDirection,
 > = {
@@ -34,6 +50,8 @@ export type HeaderSearchControlProps<
   onSearchNavigate: (query: string, direction: TDirection) => void;
   onSearchSubmit: (query: string) => void;
   onSearchClear: () => void;
+  active?: boolean;
+  embedded?: boolean;
 };
 
 export type HeaderSearchControlStateParams<

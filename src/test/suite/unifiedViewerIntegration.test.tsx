@@ -5,6 +5,7 @@ import {
   fireEvent,
   render,
   waitFor,
+  within,
 } from "@testing-library/react";
 import { JSDOM } from "jsdom";
 import React from "react";
@@ -244,6 +245,307 @@ suite("Unified Viewer integration", function () {
     );
   });
 
+  test("keeps shared regions stable and clears inactive List details on document replacement", async () => {
+    const { view, deliver, list, flow } = await renderUnifiedViewer();
+    deliver(toViewerDocument(definition));
+    const regions = Array.from(
+      view.container.querySelectorAll<HTMLElement>("[data-viewer-region]"),
+    );
+    const job = view.getByRole("gridcell", { name: /^job$/ });
+    job.focus();
+    fireEvent.keyDown(job, { key: "d" });
+    await view.findByRole("complementary", {
+      name: "Selected list unit details",
+    });
+
+    fireEvent.click(flow);
+    await view.findByRole("group", { name: "job" });
+    deliver(toViewerDocument(secondHierarchy));
+    fireEvent.click(list);
+    await view.findByRole("gridcell", { name: /^inner-job$/ });
+    assert.equal(view.queryByRole("gridcell", { name: /^job$/ }), null);
+    assert.equal(
+      view.queryByRole("complementary", {
+        name: "Selected list unit details",
+      }),
+      null,
+    );
+    assert.equal(view.getAllByRole("tree").length, 1);
+    for (const [index, region] of regions.entries()) {
+      assert.strictEqual(
+        region,
+        view.container.querySelectorAll("[data-viewer-region]")[index],
+      );
+    }
+
+    deliver(toViewerDocument(definition));
+    await view.findByRole("gridcell", { name: /^job$/ });
+    assert.equal(view.queryByRole("gridcell", { name: /^inner-job$/ }), null);
+    fireEvent.click(flow);
+    await view.findByRole("group", { name: "job" });
+    assert.equal(view.getAllByRole("tree").length, 1);
+    for (const [index, region] of regions.entries()) {
+      assert.strictEqual(
+        region,
+        view.container.querySelectorAll("[data-viewer-region]")[index],
+      );
+    }
+  });
+
+  test("uses stable shared regions and routes search shortcuts to the active mode", async () => {
+    const { view, deliver, list, flow } = await renderUnifiedViewer();
+    deliver(toViewerDocument(definition));
+    const frame = view.getByRole("banner");
+    assert.ok(frame.contains(list) && frame.contains(flow));
+    assert.ok(frame.contains(view.getByPlaceholderText(/search unit list/i)));
+    const listExports = view.getByRole("group", { name: "Export" });
+    assert.ok(
+      listExports.contains(view.getByRole("button", { name: /save.*csv/i })),
+    );
+    fireEvent.click(flow);
+    await waitFor(() =>
+      assert.equal(flow.getAttribute("aria-pressed"), "true"),
+    );
+    assert.strictEqual(view.getByRole("banner"), frame);
+    const flowExports = view.getByRole("group", { name: "Export" });
+    assert.notStrictEqual(flowExports, listExports);
+    assert.ok(frame.contains(flowExports));
+    assert.equal(view.queryByRole("button", { name: /save.*csv/i }), null);
+    fireEvent.click(list);
+
+    const regions = Array.from(
+      view.container.querySelectorAll("[data-viewer-region]"),
+    );
+    assert.equal(view.getAllByRole("tree").length, 1);
+    assert.deepEqual(
+      regions.map((region) => region.getAttribute("data-viewer-region")),
+      ["toolbar", "tree", "detail"],
+    );
+    const searches = Array.from(
+      view.container.querySelectorAll<HTMLInputElement>("input[placeholder]"),
+    ).filter((input) => /search/i.test(input.placeholder));
+    assert.equal(searches.length, 2);
+    const [tableSearch, flowSearch] = searches;
+
+    const focusCounts = new Map<HTMLInputElement, number>();
+    for (const search of searches) {
+      focusCounts.set(search, 0);
+      const focus = search.focus.bind(search);
+      search.focus = () => {
+        focusCounts.set(search, (focusCounts.get(search) ?? 0) + 1);
+        focus();
+      };
+    }
+
+    const triggerSearch = () => {
+      const event = new window.KeyboardEvent("keydown", {
+        key: "f",
+        ctrlKey: true,
+        bubbles: true,
+        cancelable: true,
+      });
+      window.document.dispatchEvent(event);
+      assert.equal(event.defaultPrevented, true);
+    };
+
+    triggerSearch();
+    assert.equal(focusCounts.get(tableSearch), 1);
+    assert.equal(focusCounts.get(flowSearch), 0);
+    assert.equal(window.document.activeElement, tableSearch);
+
+    assert.equal(
+      regions[0],
+      view.container.querySelector('[data-viewer-region="toolbar"]'),
+    );
+    assert.equal(
+      regions[1],
+      view.container.querySelector('[data-viewer-region="tree"]'),
+    );
+    assert.equal(
+      regions[2],
+      view.container.querySelector('[data-viewer-region="detail"]'),
+    );
+
+    fireEvent.click(flow);
+    assert.equal(view.getAllByRole("tree").length, 1);
+    focusCounts.set(tableSearch, 0);
+    focusCounts.set(flowSearch, 0);
+    triggerSearch();
+    assert.equal(focusCounts.get(tableSearch), 0);
+    assert.equal(focusCounts.get(flowSearch), 1);
+    assert.equal(window.document.activeElement, flowSearch);
+  });
+
+  test("retains independent search results through List and Flow round trips", async () => {
+    const { view, deliver, list, flow } = await renderUnifiedViewer();
+    deliver(toViewerDocument(definition));
+    const toolbar = (mode: "table" | "flow") =>
+      view.container.querySelector<HTMLElement>(
+        `[data-viewer-region="toolbar"] [data-viewer-region-mode="${mode}"]`,
+      )!;
+    const search = (mode: "table" | "flow") =>
+      toolbar(mode).querySelector<HTMLInputElement>("input[placeholder]")!;
+    const result = (mode: "table" | "flow") =>
+      Array.from(
+        toolbar(mode).querySelectorAll<HTMLElement>("[aria-label]"),
+      ).find((element) =>
+        /^\d+ \/ \d+$/.test(element.getAttribute("aria-label") ?? ""),
+      );
+    const navigate = (input: HTMLInputElement, query: string) => {
+      fireEvent.change(input, { target: { value: query } });
+      fireEvent.keyUp(input, { key: "Enter" });
+    };
+
+    navigate(search("table"), "main");
+    await waitFor(() => assert.ok(result("table")));
+    assert.ok(view.getByRole("button", { name: "Previous search result." }));
+    assert.ok(view.getByRole("button", { name: "Next search result." }));
+    assert.ok(view.getByRole("gridcell", { name: /^main$/ }));
+    const tableResult = result("table")?.getAttribute("aria-label");
+
+    fireEvent.click(flow);
+    await view.findByRole("group", { name: "job" });
+    navigate(search("flow"), "job");
+    await waitFor(() => assert.ok(result("flow")));
+    assert.ok(view.getByRole("button", { name: "Previous search result." }));
+    assert.ok(view.getByRole("button", { name: "Next search result." }));
+    assert.ok(view.getByRole("group", { name: /^job$/ }));
+    const flowResult = result("flow")?.getAttribute("aria-label");
+
+    fireEvent.click(list);
+    await waitFor(() => {
+      assert.equal(search("table").value, "main");
+      assert.ok(result("table"));
+    });
+    assert.equal(result("table")?.getAttribute("aria-label"), tableResult);
+    assert.equal(search("flow").value, "job");
+    assert.ok(view.getByRole("gridcell", { name: /^main$/ }));
+
+    fireEvent.click(flow);
+    await waitFor(() => {
+      assert.equal(search("flow").value, "job");
+      assert.ok(result("flow"));
+    });
+    assert.equal(result("flow")?.getAttribute("aria-label"), flowResult);
+    assert.equal(search("table").value, "main");
+    assert.ok(view.getByRole("group", { name: /^job$/ }));
+  });
+
+  test("routes saves from the active export group with its existing format and content", async () => {
+    const { view, deliver, posted, flow } = await renderUnifiedViewer();
+    deliver(
+      createViewerResourceStateMessage({
+        isDarkMode: false,
+        lang: "en",
+        scrollType: "table",
+        flowSaveMode: "dialog",
+      }),
+    );
+    deliver(toViewerDocument(definition));
+    const exports = () => within(view.getByRole("group", { name: "Export" }));
+    fireEvent.click(exports().getByRole("button", { name: /save.*csv/i }));
+    fireEvent.click(flow);
+    await view.findByRole("group", { name: "job" });
+    fireEvent.click(
+      exports().getByRole("button", { name: "Save flow diagram" }),
+    );
+    fireEvent.click(
+      await view.findByRole("menuitem", { name: "Save flow as SVG" }),
+    );
+
+    const saves = () =>
+      (posted as { type: string; data?: { format: string; content: string } }[])
+        .filter(({ type }) => type === "save")
+        .map(({ data }) => data!);
+    await waitFor(() => assert.equal(saves().length, 2));
+    const [csv, svg] = saves();
+    assert.equal(csv.format, "csv");
+    assert.ok(csv.content.includes("job"));
+    assert.equal(svg.format, "svg");
+    assert.ok(svg.content.startsWith("<svg ") && svg.content.includes("job"));
+  });
+
+  test("closes embedded definition dialogs when the active document is replaced", async () => {
+    const { view, deliver, flow } = await renderUnifiedViewer();
+    const openDefinition = async () => {
+      const action = view.getByRole("button", {
+        name: "Open definition details",
+      });
+      action.focus();
+      fireEvent.click(action);
+      const dialog = await view.findByRole("dialog");
+      assert.equal(view.getAllByRole("dialog").length, 1);
+      assert.ok(dialog.textContent?.includes("/group/main/job"));
+      return { action, dialog };
+    };
+    const replaceAndCheck = async (oldDialog: HTMLElement) => {
+      deliver(toViewerDocument(secondHierarchy));
+      await waitFor(() => {
+        assert.equal(oldDialog.isConnected, false);
+        assert.equal(view.queryByRole("dialog"), null);
+        assert.equal(
+          view.queryByRole("button", { name: "Open definition details" }),
+          null,
+        );
+      });
+    };
+
+    deliver(toViewerDocument(definition));
+    const jobCell = view.getByRole("gridcell", { name: /^job$/ });
+    fireEvent.keyDown(jobCell, { key: "d" });
+    await view.findByRole("complementary", {
+      name: "Selected list unit details",
+    });
+    const listDefinition = await openDefinition();
+    fireEvent.click(view.getByRole("button", { name: "close" }));
+    await waitFor(() =>
+      assert.strictEqual(document.activeElement, listDefinition.action),
+    );
+    await replaceAndCheck((await openDefinition()).dialog);
+
+    deliver(toViewerDocument(definition));
+    fireEvent.click(flow);
+    const jobNode = await view.findByRole("group", { name: /^job$/ });
+    fireEvent.keyDown(jobNode, { key: "d" });
+    await view.findByRole("complementary", {
+      name: "Selected flow node details",
+    });
+    const flowDefinition = await openDefinition();
+    fireEvent.keyDown(flowDefinition.dialog, { key: "Escape" });
+    await waitFor(() =>
+      assert.strictEqual(document.activeElement, flowDefinition.action),
+    );
+    await replaceAndCheck((await openDefinition()).dialog);
+  });
+
+  test("uses the same definition availability for both embedded detail panes", async () => {
+    const { view, deliver, flow } = await renderUnifiedViewer();
+    deliver(
+      createViewerDocumentChangedMessage({
+        ...toUnitListDocumentDto(parseAjsDocumentForTest(definition)),
+        unitDefinitions: [],
+      }),
+    );
+    const jobCell = await view.findByRole("gridcell", { name: /^job$/ });
+    fireEvent.keyDown(jobCell, { key: "d" });
+    const actionName = "Open definition details";
+    assert.ok(
+      (await view.findByRole("button", { name: actionName })).hasAttribute(
+        "disabled",
+      ),
+    );
+
+    fireEvent.click(flow);
+    const jobNode = await view.findByRole("group", { name: /^job$/ });
+    fireEvent.keyDown(jobNode, { key: "d" });
+    assert.ok(
+      (await view.findByRole("button", { name: actionName })).hasAttribute(
+        "disabled",
+      ),
+    );
+    assert.equal(view.queryByRole("dialog"), null);
+  });
+
   test("retains applicable nested expansion when a List reveal changes Flow scope", async () => {
     const { view, deliver, list, flow } = await renderUnifiedViewer();
     deliver(toViewerDocument(expansionHierarchy));
@@ -333,7 +635,11 @@ ${secondHierarchy}`);
     );
     assert.equal((search as HTMLInputElement).value, "start-job");
 
-    selectAndSwitch("inner-job");
+    const cell = view.getByRole("gridcell", { name: "inner-job" });
+    fireEvent.keyDown(cell, { key: "d" });
+    fireEvent.click(
+      await view.findByRole("button", { name: "Open in flow graph" }),
+    );
     await waitFor(() =>
       assert.ok(view.getByRole("group", { name: "inner-job" })),
     );

@@ -9,7 +9,6 @@ import React, {
 import Accordion from "@mui/material/Accordion";
 import AccordionDetails from "@mui/material/AccordionDetails";
 import AccordionSummary from "@mui/material/AccordionSummary";
-import Box from "@mui/material/Box";
 import CssBaseline from "@mui/material/CssBaseline";
 import GlobalStyles from "@mui/material/GlobalStyles";
 import Stack from "@mui/material/Stack";
@@ -18,6 +17,7 @@ import { ThemeProvider, type Theme } from "@mui/material/styles";
 import { type Table as ReactTable } from "@tanstack/react-table";
 import { Row, SortingState, VisibilityState } from "@tanstack/table-core";
 import { UnitDefinitionDialogDto } from "../../../../application/unit-definition/buildUnitDefinition";
+import { isRootJobnetUnit } from "../shared/unitTreeSelection";
 import { useMyAppContext } from "../MyContexts";
 import { ParameterSearchValuesByPath } from "./globalFilter";
 import Header from "./Header";
@@ -71,7 +71,11 @@ import {
   type ViewerAnnouncementHostHandle,
 } from "../shared/viewerAnnouncements";
 import { viewerGlobalStyles } from "../../shared/viewerTheme";
-import { createViewerTheme, viewerSurfaceSx } from "../../shared/viewerTheme";
+import { useViewerToolbarTheme } from "../shared/ViewerToolbar";
+import {
+  ViewerModeBodyLayout,
+  ViewerRegionPortal,
+} from "../UnifiedViewerLayout";
 import {
   formatUnitInformationMessage,
   unitInformationMessage,
@@ -79,6 +83,7 @@ import {
 import {
   useEmbeddedReveal,
   useEmbeddedSelection,
+  isEmbeddedViewerActive,
   type EmbeddedViewer,
 } from "../shared/embeddedViewer";
 import type { TableGridFocus } from "./tableNavigationModel";
@@ -110,7 +115,6 @@ type TableViewerShellProps = {
   rowIndex: number | undefined;
   columnVisibility: VisibilityState;
   parameterSearchValuesByPath: ParameterSearchValuesByPath;
-  detailPaneClosed: boolean;
   closeDetailPane: VoidFunction;
   detailFocusRequestRevision: number;
   dialogData: UnitDefinitionDialogDto | undefined;
@@ -144,11 +148,6 @@ type ParsedTableDocumentState = {
   unitDefinitionByPath: ReadonlyMap<string, UnitDefinitionDialogDto>;
   viewerData: TableViewerData;
 };
-
-const isSelectableTableFlowScopeUnit = (unit: {
-  unitType: string;
-  isRootJobnet: boolean;
-}): boolean => unit.unitType === "n" && unit.isRootJobnet;
 
 export const parseTableDocumentState = (
   data: unknown,
@@ -184,11 +183,44 @@ const useChangeDocument = (): TableDocumentState => {
   return { viewerData, changeDocument, documentRevision, displayResult };
 };
 
-const useTableViewerTheme = (isDarkMode: boolean): Theme =>
-  useMemo(
-    () => createViewerTheme({ mode: isDarkMode ? "dark" : "light" }),
-    [isDarkMode],
+type TableDetailPaneProps = Pick<
+  TableViewerShellProps,
+  | "closeDetailPane"
+  | "detailFocusRequestRevision"
+  | "handleDetailFocusRequest"
+  | "openCounterpart"
+  | "returnToGrid"
+  | "selectedDetail"
+  | "setDialogData"
+  | "embedding"
+>;
+
+const TableDetailPane = ({
+  embedding,
+  closeDetailPane,
+  detailFocusRequestRevision,
+  handleDetailFocusRequest,
+  openCounterpart,
+  returnToGrid,
+  selectedDetail,
+  setDialogData,
+}: TableDetailPaneProps) => {
+  if (!selectedDetail) return null;
+  const openDefinition = embedding
+    ? () => embedding.onOpenDefinition(selectedDetail.row.absolutePath)
+    : () => setDialogData(selectedDetail.definition);
+  return (
+    <UnitListDetailPanel
+      detail={selectedDetail}
+      focusRequestRevision={detailFocusRequestRevision}
+      onClose={closeDetailPane}
+      onFocusRequestHandled={handleDetailFocusRequest}
+      onOpenDefinition={openDefinition}
+      onOpenFlow={() => openCounterpart(selectedDetail.row.absolutePath)}
+      onReturnFocus={returnToGrid}
+    />
   );
+};
 
 const TableViewerShell = ({
   embedding,
@@ -205,7 +237,6 @@ const TableViewerShell = ({
   rowIndex,
   columnVisibility,
   parameterSearchValuesByPath,
-  detailPaneClosed,
   closeDetailPane,
   detailFocusRequestRevision,
   dialogData,
@@ -230,122 +261,119 @@ const TableViewerShell = ({
   onCopied,
   announcementHostRef,
   gridAriaLabel,
-}: TableViewerShellProps) => (
-  <>
-    <ThemeProvider theme={theme}>
-      <ViewerAnnouncementHost
-        key={documentRevision}
-        ref={announcementHostRef}
-      />
-      <CssBaseline />
-      <GlobalStyles styles={viewerGlobalStyles(theme)} />
-      <Stack
-        direction="column"
-        spacing={0}
-        sx={{
-          width: "100%",
-          minWidth: 0,
-          height: embedding ? "100%" : "100vh",
-          overflow: "hidden",
-        }}
-      >
-        <Header
-          embedded={!!embedding}
-          table={table}
-          columnVisibility={columnVisibility}
-          searchedAbsolutePath={searchState.searchedAbsolutePath}
-          searchResultPosition={getTableSearchResultPosition(searchState)}
-          onSearchNavigate={onSearchNavigate}
-          onSearchSubmit={onSearchSubmit}
-          onSearchClear={onSearchClear}
-          onCopied={onCopied}
-          visibleRowCount={rows.length}
-          totalRowCount={totalRowCount}
+}: TableViewerShellProps) => {
+  const regions = embedding?.regions;
+  const { toolbar, tree: treeTarget, detail: detailTarget } = regions ?? {};
+  const header = (
+    <Header
+      embedded={!!embedding}
+      active={isEmbeddedViewerActive(embedding)}
+      table={table}
+      columnVisibility={columnVisibility}
+      searchedAbsolutePath={searchState.searchedAbsolutePath}
+      searchResultPosition={getTableSearchResultPosition(searchState)}
+      onSearchNavigate={onSearchNavigate}
+      onSearchSubmit={onSearchSubmit}
+      onSearchClear={onSearchClear}
+      onCopied={onCopied}
+      visibleRowCount={rows.length}
+      totalRowCount={totalRowCount}
+    />
+  );
+  const tree = (
+    <UnitTreeSelector
+      rootUnits={rootUnits}
+      unitById={unitById}
+      selectedUnitId={selectedUnitId}
+      focusRequest={focusTreeRequest}
+      autoScrollSelectedUnit={false}
+      canOpenScopeUnit={isRootJobnetUnit}
+      onOpenScope={openTreeUnitScope}
+      onSelectUnit={selectTreeUnit}
+    />
+  );
+  const grid = (
+    <VirtualizedTable
+      embedded={!!embedding}
+      headerGroups={table.getHeaderGroups()}
+      rows={rows}
+      rowIndex={rowIndex}
+      columnVisibility={columnVisibility}
+      searchQuery={searchQuery}
+      parameterSearchValuesByPath={parameterSearchValuesByPath}
+      selectedAbsolutePath={selectedAbsolutePath}
+      selectRow={selectRow}
+      commitFocusedRow={commitFocusedRow}
+      focusUnitTree={focusUnitTree}
+      openDetailPane={openDetailPane}
+      restoreFocusRequest={restoreGridFocusRequest}
+      documentRevision={documentRevision}
+      onGridFocusChange={onGridFocusChange}
+      gridAriaLabel={gridAriaLabel}
+    />
+  );
+  const detail = (
+    <TableDetailPane
+      embedding={embedding}
+      selectedDetail={selectedDetail}
+      detailFocusRequestRevision={detailFocusRequestRevision}
+      closeDetailPane={closeDetailPane}
+      handleDetailFocusRequest={handleDetailFocusRequest}
+      openCounterpart={openCounterpart}
+      returnToGrid={returnToGrid}
+      setDialogData={setDialogData}
+    />
+  );
+
+  return (
+    <>
+      <ThemeProvider theme={theme}>
+        <ViewerAnnouncementHost
+          key={documentRevision}
+          ref={announcementHostRef}
         />
-        <Box sx={viewerSurfaceSx}>
-          <Stack
-            direction="row"
-            spacing={1.25}
-            sx={{
-              width: "100%",
-              height: "100%",
-              minWidth: 0,
-              minHeight: 0,
-            }}
-          >
-            <UnitTreeSelector
-              rootUnits={rootUnits}
-              unitById={unitById}
-              selectedUnitId={selectedUnitId}
-              focusRequest={focusTreeRequest}
-              autoScrollSelectedUnit={false}
-              canOpenScopeUnit={isSelectableTableFlowScopeUnit}
-              onOpenScope={openTreeUnitScope}
-              onSelectUnit={selectTreeUnit}
-            />
-            <Box
-              sx={{
-                flex: 1,
-                height: "100%",
-                minWidth: 0,
-                minHeight: 0,
-                overflow: "hidden",
-              }}
-            >
-              <VirtualizedTable
-                embedded={!!embedding}
-                headerGroups={table.getHeaderGroups()}
-                rows={rows}
-                rowIndex={rowIndex}
-                columnVisibility={columnVisibility}
-                searchQuery={searchQuery}
-                parameterSearchValuesByPath={parameterSearchValuesByPath}
-                selectedAbsolutePath={selectedAbsolutePath}
-                selectRow={selectRow}
-                commitFocusedRow={commitFocusedRow}
-                focusUnitTree={focusUnitTree}
-                openDetailPane={openDetailPane}
-                restoreFocusRequest={restoreGridFocusRequest}
-                documentRevision={documentRevision}
-                onGridFocusChange={onGridFocusChange}
-                gridAriaLabel={gridAriaLabel}
-              />
-            </Box>
-            {selectedDetail && !detailPaneClosed && (
-              <UnitListDetailPanel
-                detail={selectedDetail}
-                focusRequestRevision={detailFocusRequestRevision}
-                onClose={closeDetailPane}
-                onFocusRequestHandled={handleDetailFocusRequest}
-                onOpenDefinition={() =>
-                  setDialogData(selectedDetail.definition)
-                }
-                onOpenFlow={() =>
-                  openCounterpart(selectedDetail.row.absolutePath)
-                }
-                onReturnFocus={returnToGrid}
-              />
-            )}
-          </Stack>
-        </Box>
-      </Stack>
-      {dialogData && (embedding?.active ?? true) && (
-        <UnitDefinitionDialog
-          dialogData={dialogData}
-          onClose={() => setDialogData(undefined)}
-        />
+        <CssBaseline />
+        <GlobalStyles styles={viewerGlobalStyles(theme)} />
+        <Stack
+          direction="column"
+          spacing={0}
+          sx={{
+            width: "100%",
+            minWidth: 0,
+            height: embedding ? "100%" : "100vh",
+            overflow: "hidden",
+          }}
+        >
+          <ViewerRegionPortal target={toolbar} fallback={header}>
+            {header}
+          </ViewerRegionPortal>
+          <ViewerModeBodyLayout
+            embedded={Boolean(regions)}
+            tree={tree}
+            content={grid}
+            detail={detail}
+          />
+        </Stack>
+        <ViewerRegionPortal target={treeTarget}>{tree}</ViewerRegionPortal>
+        <ViewerRegionPortal target={detailTarget}>{detail}</ViewerRegionPortal>
+        {!embedding && (
+          <UnitDefinitionDialog
+            dialogData={dialogData}
+            onClose={() => setDialogData(undefined)}
+          />
+        )}
+      </ThemeProvider>
+      {DEVELOPMENT && (
+        <Accordion>
+          <AccordionSummary>[DEV] TABLE STATE</AccordionSummary>
+          <AccordionDetails>
+            <Typography>{JSON.stringify(table.getState(), null, 2)}</Typography>
+          </AccordionDetails>
+        </Accordion>
       )}
-    </ThemeProvider>
-    {DEVELOPMENT && (
-      <Accordion>
-        <AccordionSummary>[DEV] TABLE STATE</AccordionSummary>
-        <AccordionDetails>
-          <Typography>{JSON.stringify(table.getState(), null, 2)}</Typography>
-        </AccordionDetails>
-      </Accordion>
-    )}
-  </>
-);
+    </>
+  );
+};
 
 type TableAnnouncementInput = Readonly<{
   announceTable: (eventKey: string, message: string) => void;
@@ -780,8 +808,11 @@ const TableContents = ({ embedding }: { embedding?: EmbeddedViewer }) => {
     [viewerData.rowViewByPath, viewerData.unitDefinitionByPath],
   );
   const selectedDetail = useMemo(
-    () => resolveSelectedDetail(selectedAbsolutePath),
-    [resolveSelectedDetail, selectedAbsolutePath],
+    () =>
+      resolveSelectedDetail(
+        detailPaneClosed ? undefined : selectedAbsolutePath,
+      ),
+    [detailPaneClosed, resolveSelectedDetail, selectedAbsolutePath],
   );
 
   const getTableUnitName = useCallback(
@@ -823,7 +854,7 @@ const TableContents = ({ embedding }: { embedding?: EmbeddedViewer }) => {
   });
 
   useEmbeddedReveal(embedding, revealUnit);
-  const theme = useTableViewerTheme(isDarkMode);
+  const theme = useViewerToolbarTheme(isDarkMode, embedding?.regions);
 
   return (
     <TableViewerShell
@@ -841,7 +872,6 @@ const TableContents = ({ embedding }: { embedding?: EmbeddedViewer }) => {
       rowIndex={rowIndex}
       columnVisibility={columnVisibility}
       parameterSearchValuesByPath={parameterSearchValuesByPath}
-      detailPaneClosed={detailPaneClosed}
       closeDetailPane={closeDetailPane}
       detailFocusRequestRevision={detailFocusRequestRevision}
       dialogData={dialogData}

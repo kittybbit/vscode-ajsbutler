@@ -1,6 +1,4 @@
 import React, { FC, memo, useMemo } from "react";
-import AccountTreeIcon from "@mui/icons-material/AccountTree";
-import DescriptionIcon from "@mui/icons-material/Description";
 import {
   unitInformationMessage,
   unitInformationUnitTypeLabel,
@@ -11,6 +9,13 @@ import SharedUnitDetailPane, {
   type SharedUnitDetailPaneChip,
   type SharedUnitDetailPaneRow,
 } from "../shared/SharedUnitDetailPane";
+import {
+  buildDefinitionDetailAction,
+  buildDetailModeAction,
+  buildUnitDetailRows,
+  buildUnitRelationshipRows,
+  buildUnitStatusChips,
+} from "../shared/unitDetailPresentation";
 import type { UnitListDetail } from "./unitListDetail";
 
 type UnitListDetailPanelProps = {
@@ -24,62 +29,27 @@ type UnitListDetailPanelProps = {
 };
 
 export const buildUnitListDetailRows = (
-  detail: UnitListDetail,
+  { row }: UnitListDetail,
   language = "en",
-): SharedUnitDetailPaneRow[] => [
-  {
-    label: unitInformationMessage("a11y.detail.comment", language),
-    value: detail.row.group2.comment || "—",
-  },
-  {
-    label: unitInformationMessage("a11y.detail.absolutePath", language),
-    value: detail.row.absolutePath,
-  },
-  {
-    label: unitInformationMessage("a11y.detail.parentUnit", language),
-    value: detail.row.group1.parentAbsolutePath || "/",
-  },
-];
+): SharedUnitDetailPaneRow[] =>
+  buildUnitDetailRows(
+    {
+      comment: row.group2.comment,
+      absolutePath: row.absolutePath,
+      parent: row.group1.parentAbsolutePath || "/",
+    },
+    language,
+  );
 
 export const buildUnitListRelationshipRows = (
   detail: UnitListDetail,
   language = "en",
-): SharedUnitDetailPaneRow[] => [
-  {
-    label: unitInformationMessage("a11y.detail.predecessors", language),
-    value: detail.predecessorCount,
-  },
-  {
-    label: unitInformationMessage("a11y.detail.successors", language),
-    value: detail.successorCount,
-  },
-  {
-    label: unitInformationMessage("a11y.detail.upstream", language),
-    value: detail.upstreamCount,
-  },
-  {
-    label: unitInformationMessage("a11y.detail.downstream", language),
-    value: detail.downstreamCount,
-  },
-];
+): SharedUnitDetailPaneRow[] => buildUnitRelationshipRows(detail, language);
 
 export const buildUnitListDetailChips = (
   detail: UnitListDetail,
   language = "en",
-): SharedUnitDetailPaneChip[] => [
-  {
-    active: detail.hasSchedule,
-    label: unitInformationMessage("a11y.detail.schedule", language),
-  },
-  {
-    active: detail.hasWaitedFor,
-    label: unitInformationMessage("a11y.detail.waitedFor", language),
-  },
-  {
-    active: detail.canExpandNested,
-    label: unitInformationMessage("a11y.detail.nestedExpandable", language),
-  },
-];
+): SharedUnitDetailPaneChip[] => buildUnitStatusChips(detail, language);
 
 export const buildUnitListDetailActions = (
   canOpenDefinition: boolean,
@@ -87,17 +57,8 @@ export const buildUnitListDetailActions = (
   onOpenFlow: VoidFunction,
   language = "en",
 ): SharedUnitDetailPaneAction[] => [
-  {
-    label: unitInformationMessage("a11y.detail.openDefinition", language),
-    icon: <DescriptionIcon />,
-    onClick: onOpenDefinition,
-    disabled: !canOpenDefinition,
-  },
-  {
-    label: unitInformationMessage("a11y.detail.openFlow", language),
-    icon: <AccountTreeIcon />,
-    onClick: onOpenFlow,
-  },
+  buildDefinitionDetailAction(canOpenDefinition, onOpenDefinition, language),
+  buildDetailModeAction("flow", onOpenFlow, language),
 ];
 
 export const getUnitListDetailSubtitle = (

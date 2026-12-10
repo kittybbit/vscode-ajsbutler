@@ -3,8 +3,9 @@
 ## Unreleased
 
 - Added the **View: Open JP1/AJS Unified Viewer** command. Switch between
-  List and Flow in one panel while keeping each view’s display context and
-  revealing the selected unit when available.
+  List and Flow in one panel with a common toolbar, export controls, unit tree,
+  and detail region. Each view keeps its display context and reveals the
+  selected unit when available.
 
 - Added six built-in unit-list display profiles for basic information,
   execution environment, abnormal completion and retry, schedules, event jobs,
