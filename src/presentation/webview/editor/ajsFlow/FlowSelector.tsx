@@ -1,8 +1,9 @@
-import React, { FC, memo, useCallback, useMemo } from "react";
+import React, { FC, memo, useCallback } from "react";
 import type { FlowGraphUnitDto } from "../../../../application/flow-graph/flowGraphDocument";
 import UnitTreeSelector, {
   type UnitTreeFocusRequest,
 } from "../shared/UnitTreeSelector";
+import { isRootJobnetUnit } from "../shared/unitTreeSelection";
 import { isUnitInCurrentFlowScope } from "./flowTreeSelection";
 
 type FlowSelectorProps = {
@@ -23,11 +24,7 @@ type FlowSelectorProps = {
   onSelectUnit: (unitId: string) => void;
 };
 
-const isRootJobnetUnit = (unit: FlowGraphUnitDto): boolean =>
-  unit.unitType === "n" && unit.isRootJobnet;
-
-export const isSelectableFlowScopeUnit = (unit: FlowGraphUnitDto): boolean =>
-  isRootJobnetUnit(unit);
+export { isRootJobnetUnit as isSelectableFlowScopeUnit };
 
 function* walkFlowScopeUnits(
   units: readonly FlowGraphUnitDto[],
@@ -41,7 +38,7 @@ function* walkFlowScopeUnits(
 const findFirstSelectableFlowScopeUnit = (
   units: readonly FlowGraphUnitDto[],
 ): FlowGraphUnitDto | undefined =>
-  Array.from(walkFlowScopeUnits(units)).find(isSelectableFlowScopeUnit);
+  Array.from(walkFlowScopeUnits(units)).find(isRootJobnetUnit);
 
 export const resolveFlowSelectorFocusTarget = (
   currentUnitId: string | undefined,
@@ -77,7 +74,6 @@ const FlowSelector: FC<FlowSelectorProps> = ({
       isUnitInCurrentFlowScope(unit, currentUnit, unitById),
     [currentUnit, unitById],
   );
-  const canOpenScopeUnit = useMemo(() => isSelectableFlowScopeUnit, []);
 
   return (
     <UnitTreeSelector
@@ -90,7 +86,7 @@ const FlowSelector: FC<FlowSelectorProps> = ({
       title={title}
       ariaLabel={ariaLabel}
       collapsedAriaLabel={collapsedAriaLabel}
-      canOpenScopeUnit={canOpenScopeUnit}
+      canOpenScopeUnit={isRootJobnetUnit}
       isUnitEnabled={isUnitEnabled}
       onHoverUnit={onHoverUnit}
       onLeaveUnit={onLeaveUnit}

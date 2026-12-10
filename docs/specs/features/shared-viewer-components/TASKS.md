@@ -7,15 +7,19 @@
   existing Flow visualization. See [SVC-1 through SVC-8](SPECS.md#requirements-and-acceptance).
 - Preserve the existing runtime/test patch and standalone entry points.
   SVC-S2 deliberately aligns search policy across all entry points.
-- Human Approval covers the revised plan. Start SVC-S1 after the replan commit.
+- SVC-S1 has passed independent review and received Completion Approval.
 
 ## Current state
 
-- Lifecycle state: `PLAN_APPROVED`
+- Lifecycle state: `SLICE_APPROVED`
 - Feature kind: transient branch feature
 - Base: `main` at `32dd8a6758afa76901ed863bfec8ed345ab0d6d2`
 - First approved slice: SVC-S1
-- Next gate: commit the approved replan.
+- Next gate: completion commit and PR publication for SVC-S1.
+- SVC-S1 independent review: `Ready`, with no actionable findings, on
+  substantive snapshot `cf187a77978ccd29a3dbbfb94adba4510846f2784254771ca4bc4702f807f68c`
+  and reviewed metadata snapshot
+  `51fe631c6e96f713f8e390f1b504b772bb027a504b9c3cf45c02458253f57eb2`.
 - Revised plan review: `Ready for approval` on
   `463619727650ad2fd8c1810fb1d1bc67782c558da604bba98220e228a78b6314`.
   No actionable findings remain.
@@ -69,6 +73,7 @@ Apply the [Lifecycle State Contract](../../README.md#lifecycle-state-contract).
   Record each externally visible change in `CHANGELOG.md` on its layer.
   Propagation and deletion of the selected feature's three planning files
   are on the top layer and require separate closure review and approval.
+
 - Carry approval, review, validation, and closure identities into the PR.
   Retain referenced artifacts beyond feature-folder removal. Refresh
   required GitHub and applicable Cloud checks on the closure head and obtain
@@ -93,7 +98,7 @@ Apply [Human Approval](../../README.md#human-approval) and the
 
 ## Implementation Slice SVC-S1: Common Unified Viewer regions
 
-- Lifecycle state: `PLAN_APPROVED`
+- Lifecycle state: `SLICE_APPROVED`
 - Scope and value: stable viewer regions, shared presentation and common
   actions for List and Flow. Preserve existing search behavior during this
   slice so it is usable before SVC-S2.
@@ -335,6 +340,46 @@ SDD record updates during the slice are limited to this feature's
   portal, focus and visibility integration specifically. The approved scope
   avoids changes to shared host contracts, extension entry points and
   parser/configuration surfaces.
+
+### Implementation record
+
+- Implemented SVC-1 through SVC-5 and SVC-7 within the approved layer 1
+  paths. See [traceability](TRACEABILITY.md) and the
+  [validation manifest](/private/tmp/ajsbutler-svc-s1-sol/implementation-manifest.json)
+  for the exact changed-path set, including untracked additions.
+- Approved comparison commit `63fdddbe7f68aef480de152caf74e75785c4c24e`.
+  Substantive snapshot
+  `cf187a77978ccd29a3dbbfb94adba4510846f2784254771ca4bc4702f807f68c`.
+  This status record has a separate metadata diff and scope validation.
+- Solution Shape. One `ViewerToolbar` frames the Unified Viewer and each
+  standalone header. The common export group exposes mode-owned commands.
+  React portals place the active mode's controls while retaining its
+  local state. MUI tooltips stay in that mode's toolbar target. Existing
+  profile and graph menus close on deactivation.
+- One common search navigation formatter serves the two current searches.
+  Three detail builders share unit information rows, relationship counts,
+  and status chips. One root-jobnet predicate serves the five planned
+  presentation consumers. A shared definition action and mode-target
+  action retain the standalone placement and host requests. The shell
+  resolves the definition DTO by stable path, owns the dialog lifetime,
+  and restores focus on ordinary dismissal. List and Flow retain their
+  existing search, tree, detail, viewport, and export producers.
+- `rtk pnpm test` passed production build, test TypeScript, web test bundle,
+  macOS Desktop Stable, macOS Desktop 1.75.0, and headless Chromium Web.
+  Architecture dependency rules reported zero violations. The Workbench
+  checks cover 420 CSS px search, High Contrast, state retention, overlay
+  isolation, and focus recovery.
+- Full Qlty aggregate passed. Full-repository SARIF showed no new or
+  worsened findings. The aggregate formatted this approved record path.
+  Three unchanged full-scan findings remain in baseline files.
+- Production readiness confirmed by independent review. The main risk is
+  cross-mode portal visibility, overlay dismissal, and focus ordering.
+  The local evidence includes both standalone entries, repeated switches,
+  unavailable targets, and revision replacement. Current-head Verify and
+  Qlty Cloud checks follow publication.
+- Completion Approval: Approved in the current conversation for the exact
+  independently reviewed SVC-S1 patch and its 31 paths, including the
+  completion commit and PR publication. Commit and publication are pending.
 
 ## Implementation Slice SVC-S2: Search the loaded definition
 
@@ -583,7 +628,7 @@ SDD record updates during the slice are limited to this feature's
   exact diff. Run changed-document validation and qlty before review
   according to the applicable surfaces. Each later layer captures baseline
   against its own exact predecessor; no earlier PASS transfers by default.
-- Revised Human Approval is recorded. The planning commit is pending.
+- Revised Human Approval is recorded and the planning commit is complete.
   Completion and publication proceed by layer after independent review.
 
 Apply the [Evidence Contract](../../evidence.md#evidence-contract) and the

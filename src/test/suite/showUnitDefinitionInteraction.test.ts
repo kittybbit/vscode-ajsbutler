@@ -248,6 +248,26 @@ suite("Show Unit Definition interaction", () => {
       "Open definition details",
       "Open in flow graph",
     ]);
+    assert.ok(
+      buildUnitListDetailActions(
+        false,
+        () => undefined,
+        () => undefined,
+      )[0].disabled,
+    );
+    const noComment = {
+      ...detail,
+      row: {
+        ...detail.row,
+        group1: { ...detail.row.group1, parentAbsolutePath: "" },
+        group2: { ...detail.row.group2, comment: "" },
+      },
+    };
+    assert.deepStrictEqual(buildUnitListDetailRows(noComment, "ja"), [
+      { label: "コメント", value: "—" },
+      { label: "絶対パス", value: "/root/job1" },
+      { label: "親ユニット", value: "/" },
+    ]);
     assert.deepStrictEqual(buildUnitListDetailRows(detail), [
       { label: "Comment", value: "example" },
       { label: "Absolute path", value: "/root/job1" },

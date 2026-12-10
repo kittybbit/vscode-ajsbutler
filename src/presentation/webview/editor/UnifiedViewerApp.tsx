@@ -1,6 +1,7 @@
 import React, {
   useCallback,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useReducer,
   useRef,
@@ -8,11 +9,14 @@ import React, {
 } from "react";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
+import { ThemeProvider } from "@mui/material/styles";
 import type { NavigationRequestDto } from "../../../application/navigation/resolveNavigationTarget";
 import {
   toUnitListTableData,
   type UnitListDocumentDto,
 } from "../../../application/unit-list/unitListDocument";
+import { toUnitDefinitionByPath } from "../../../application/unit-definition/unitDefinitionDocument";
+import type { UnitDefinitionDialogDto } from "../../../application/unit-definition/buildUnitDefinition";
 import { CHANGE_DOCUMENT } from "../viewerHostMessages";
 import {
   createViewerDisplayAcknowledgementRequest,
@@ -22,10 +26,17 @@ import {
 import { MyAppContextProvider, useMyAppContext } from "./MyContexts";
 import TableContents from "./ajsTable/TableContents";
 import FlowContents from "./ajsFlow/FlowContents";
+import UnitDefinitionDialog from "./UnitDefinitionDialog";
+import {
+  UnifiedViewerLayout,
+  type UnifiedViewerRegions,
+} from "./UnifiedViewerLayout";
 import {
   ViewerAnnouncementHost,
   type ViewerAnnouncementHostHandle,
 } from "./shared/viewerAnnouncements";
+import { isRootJobnetUnit } from "./shared/unitTreeSelection";
+import { useViewerToolbarTheme } from "./shared/ViewerToolbar";
 import type { EmbeddedViewer } from "./shared/embeddedViewer";
 import { unitInformationMessage } from "./unitInformationLocalization";
 
@@ -106,9 +117,7 @@ const useDisplayAcknowledgement = (
 };
 
 const canShowFlow = (document: DocumentState["document"]): boolean =>
-  document?.unitList.units.some(
-    (unit) => unit.unitType === "n" && unit.isRootJobnet,
-  ) ?? false;
+  document?.unitList.units.some(isRootJobnetUnit) ?? false;
 
 const canShowTable = (document: DocumentState["document"]): boolean =>
   Boolean(document && toUnitListTableData(document));
@@ -231,7 +240,9 @@ type EmbeddedModeProps = {
   reveal?: NavigationRequestDto;
   selectedPaths: SelectedPaths;
   onSwitch: SwitchMode;
+  onOpenDefinition: EmbeddedViewer["onOpenDefinition"];
   onRevealHandled: EmbeddedViewer["onRevealHandled"];
+  regions: UnifiedViewerRegions;
 };
 
 const otherMode = { table: "flow", flow: "table" } as const;
@@ -244,7 +255,9 @@ const EmbeddedMode = ({
   reveal,
   selectedPaths,
   onSwitch,
+  onOpenDefinition,
   onRevealHandled,
+  regions,
 }: EmbeddedModeProps) => {
   const active = mode === activeMode;
   const Contents = modeContents[mode];
@@ -255,8 +268,10 @@ const EmbeddedMode = ({
         embedding={{
           ...state,
           active,
+          regions: regions[mode],
           reveal: active ? reveal : undefined,
           onSelectionChange: rememberSelection(selectedPaths, mode),
+          onOpenDefinition,
           onOpenCounterpart,
           onRevealHandled,
         }}
@@ -280,8 +295,8 @@ const focusSwitch = (button?: HTMLButtonElement | null): void => {
 type ModeSwitchContext = {
   active: ViewerMode;
   available: Readonly<Record<ViewerMode, boolean>>;
-  buttons: SwitchButtons;
   announce: Announce;
+  dismissDefinition: VoidFunction;
   setMode: (mode: ViewerMode) => void;
   setReveal: (request?: NavigationRequestDto) => void;
 };
@@ -293,8 +308,8 @@ const switchViewerMode = (
   {
     active,
     available,
-    buttons,
     announce,
+    dismissDefinition,
     setMode,
     setReveal,
   }: ModeSwitchContext,
@@ -306,16 +321,19 @@ const switchViewerMode = (
     announce("unified.modeUnavailable");
     return;
   }
-  focusSwitch(buttons[nextMode]);
+  dismissDefinition();
   setReveal(toRevealRequest(path));
   setMode(nextMode);
 };
 
-const useUnifiedModes = () => {
+const useUnifiedModes = (dismissDefinition: VoidFunction) => {
   const [mode, setMode] = useReducer(enterMode, initialMode);
   const [reveal, setReveal] = useState<NavigationRequestDto>();
-  const clearReveal = useCallback(() => setReveal(undefined), []);
-  const state = useUnifiedDocument(clearReveal);
+  const clearDocumentInteractions = useCallback(() => {
+    setReveal(undefined);
+    dismissDefinition();
+  }, [dismissDefinition]);
+  const state = useUnifiedDocument(clearDocumentInteractions);
   const tableAvailable = useMemo(
     () => canShowTable(state.document),
     [state.document],
@@ -336,7 +354,60 @@ const useUnifiedModes = () => {
   };
 };
 
+type DefinitionRequest = {
+  data: UnitDefinitionDialogDto;
+  opener: Element | null;
+};
+
+const restoreDefinitionOpener = (opener: Element | null | undefined): void => {
+  if (
+    opener instanceof HTMLElement &&
+    opener.isConnected &&
+    !opener.closest("[inert]")
+  ) {
+    opener.focus({ preventScroll: true });
+  }
+};
+
+const useUnifiedDefinitionDialog = () => {
+  const [request, setRequest] = useState<DefinitionRequest>();
+  const restoreFocus = useRef<Element | null | undefined>(null);
+  const dismiss = useCallback(() => {
+    restoreFocus.current = null;
+    setRequest(undefined);
+  }, []);
+  const open = (data: UnitDefinitionDialogDto | undefined) => {
+    if (data) setRequest({ data, opener: document.activeElement });
+  };
+  const close = () => {
+    restoreFocus.current = request?.opener;
+    setRequest(undefined);
+  };
+
+  useEffect(() => {
+    restoreDefinitionOpener(restoreFocus.current);
+    restoreFocus.current = null;
+  }, [request]);
+
+  return { data: request?.data, open, close, dismiss };
+};
+
+const useFocusActiveMode = (
+  active: ViewerMode,
+  buttons: SwitchButtons,
+): void => {
+  const previous = useRef(active);
+  useLayoutEffect(() => {
+    if (previous.current === active) return;
+    previous.current = active;
+    focusSwitch(buttons[active]);
+  }, [active, buttons]);
+};
+
 const UnifiedViewer = () => {
+  const { isDarkMode } = useMyAppContext();
+  const theme = useViewerToolbarTheme(isDarkMode);
+  const definition = useUnifiedDefinitionDialog();
   const {
     mode,
     setMode,
@@ -345,17 +416,22 @@ const UnifiedViewer = () => {
     setReveal,
     tableAvailable,
     flowAvailable,
-  } = useUnifiedModes();
+  } = useUnifiedModes(definition.dismiss);
+  const definitions = useMemo(
+    () => toUnitDefinitionByPath(state.document),
+    [state.document],
+  );
   const { announcement, announce } = useUnifiedAnnouncements();
   const selectedPaths = useRef<SelectedPaths>({}).current;
   const buttons = useRef<SwitchButtons>({}).current;
+  useFocusActiveMode(mode.active, buttons);
   const onSwitch = switchViewerMode.bind(undefined, {
     active: mode.active,
     available: { table: tableAvailable, flow: flowAvailable },
     setMode,
     setReveal,
-    buttons,
     announce,
+    dismissDefinition: definition.dismiss,
   });
   const modeProps = {
     state,
@@ -363,31 +439,41 @@ const UnifiedViewer = () => {
     reveal,
     selectedPaths,
     onSwitch,
+    onOpenDefinition: (path: string) => definition.open(definitions.get(path)),
     onRevealHandled: onRevealComplete.bind(undefined, { setReveal, announce }),
   };
 
   return (
-    <Box
-      sx={{
-        display: "flex",
-        flexDirection: "column",
-        height: "100%",
-        width: "100%",
-        overflow: "hidden",
-      }}
-    >
+    <ThemeProvider theme={theme}>
       <ViewerAnnouncementHost ref={announcement} />
-      <ModeSwitches
+      <UnifiedViewerLayout
         activeMode={mode.active}
-        buttons={buttons}
-        onSwitch={onSwitch}
-        selectedPaths={selectedPaths}
+        modeSwitches={
+          <ModeSwitches
+            activeMode={mode.active}
+            buttons={buttons}
+            onSwitch={onSwitch}
+            selectedPaths={selectedPaths}
+          />
+        }
+      >
+        {(regions) => (
+          <Box
+            sx={{ position: "absolute", inset: 0, minWidth: 0, minHeight: 0 }}
+          >
+            <EmbeddedMode mode="table" regions={regions} {...modeProps} />
+            {mode.flowVisited && (
+              <EmbeddedMode mode="flow" regions={regions} {...modeProps} />
+            )}
+          </Box>
+        )}
+      </UnifiedViewerLayout>
+      <UnitDefinitionDialog
+        dialogData={definition.data}
+        disableRestoreFocus
+        onClose={definition.close}
       />
-      <Box sx={{ position: "relative", flex: 1, minHeight: 0, minWidth: 0 }}>
-        <EmbeddedMode mode="table" {...modeProps} />
-        {mode.flowVisited && <EmbeddedMode mode="flow" {...modeProps} />}
-      </Box>
-    </Box>
+    </ThemeProvider>
   );
 };
 

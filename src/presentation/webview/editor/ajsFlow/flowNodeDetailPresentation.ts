@@ -1,23 +1,28 @@
+import { createElement } from "react";
+import CenterFocusStrongIcon from "@mui/icons-material/CenterFocusStrong";
+import FolderOpenIcon from "@mui/icons-material/FolderOpen";
 import { unitInformationMessage } from "../unitInformationLocalization";
 import type { FlowNodeDetail } from "./flowNodeDetail";
 import type {
+  SharedUnitDetailPaneAction,
   SharedUnitDetailPaneChip,
   SharedUnitDetailPaneRow,
 } from "../shared/SharedUnitDetailPane";
 
-const missingValueLabel = "—";
-
-const flowNodeDetailRow = (
-  label: string,
-  value: SharedUnitDetailPaneRow["value"],
-): SharedUnitDetailPaneRow => ({ label, value });
+import {
+  buildDefinitionDetailAction,
+  buildDetailModeAction,
+  buildUnitDetailRows,
+  buildUnitRelationshipRows,
+  buildUnitStatusChips,
+} from "../shared/unitDetailPresentation";
 
 const formatParentUnit = ({
   parentName,
   parentPath,
 }: FlowNodeDetail): string => {
   if (!parentName) {
-    return missingValueLabel;
+    return "—";
   }
   return parentPath ? `${parentName} (${parentPath})` : parentName;
 };
@@ -25,60 +30,27 @@ const formatParentUnit = ({
 export const buildFlowNodeDetailRows = (
   detail: FlowNodeDetail,
   language = "en",
-): SharedUnitDetailPaneRow[] => [
-  flowNodeDetailRow(
-    unitInformationMessage("a11y.detail.comment", language),
-    detail.comment || missingValueLabel,
-  ),
-  flowNodeDetailRow(
-    unitInformationMessage("a11y.detail.absolutePath", language),
-    detail.absolutePath,
-  ),
-  flowNodeDetailRow(
-    unitInformationMessage("a11y.detail.parentUnit", language),
-    formatParentUnit(detail),
-  ),
-];
+): SharedUnitDetailPaneRow[] =>
+  buildUnitDetailRows(
+    {
+      comment: detail.comment,
+      absolutePath: detail.absolutePath,
+      parent: formatParentUnit(detail),
+    },
+    language,
+  );
 
 export const buildFlowNodeRelationshipRows = (
   detail: FlowNodeDetail,
   language = "en",
-): SharedUnitDetailPaneRow[] => [
-  {
-    label: unitInformationMessage("a11y.detail.predecessors", language),
-    value: detail.predecessorCount,
-  },
-  {
-    label: unitInformationMessage("a11y.detail.successors", language),
-    value: detail.successorCount,
-  },
-  {
-    label: unitInformationMessage("a11y.detail.upstream", language),
-    value: detail.upstreamCount,
-  },
-  {
-    label: unitInformationMessage("a11y.detail.downstream", language),
-    value: detail.downstreamCount,
-  },
-];
+): SharedUnitDetailPaneRow[] => buildUnitRelationshipRows(detail, language);
 
 export const buildFlowNodeDetailChips = (
   detail: FlowNodeDetail,
   focusModeEnabled: boolean,
   language = "en",
 ): SharedUnitDetailPaneChip[] => [
-  {
-    active: detail.hasSchedule,
-    label: unitInformationMessage("a11y.detail.schedule", language),
-  },
-  {
-    active: detail.hasWaitedFor,
-    label: unitInformationMessage("a11y.detail.waitedFor", language),
-  },
-  {
-    active: detail.canExpandNested,
-    label: unitInformationMessage("a11y.detail.nestedExpandable", language),
-  },
+  ...buildUnitStatusChips(detail, language),
   {
     active: detail.isSearchMatch,
     label: unitInformationMessage("a11y.detail.searchMatch", language),
@@ -99,11 +71,8 @@ export type FlowNodeDetailActionKind =
   | "openUnitList"
   | "openScope";
 
-export type FlowNodeDetailAction = {
+type FlowNodeDetailAction = SharedUnitDetailPaneAction & {
   kind: FlowNodeDetailActionKind;
-  label: string;
-  onClick: VoidFunction;
-  variant?: "contained" | "outlined" | "text";
 };
 
 export type FlowNodeDetailActionOptions = {
@@ -115,6 +84,7 @@ export type FlowNodeDetailActionOptions = {
   onOpenUnitList: VoidFunction;
   onToggleFocusMode: VoidFunction;
   language?: string;
+  showDefinition?: boolean;
 };
 
 export const buildFlowNodeDetailActions = ({
@@ -126,6 +96,7 @@ export const buildFlowNodeDetailActions = ({
   onOpenUnitList,
   onToggleFocusMode,
   language = "en",
+  showDefinition = canOpenDefinition,
 }: FlowNodeDetailActionOptions): FlowNodeDetailAction[] => [
   {
     kind: "focusRelationships",
@@ -135,28 +106,32 @@ export const buildFlowNodeDetailActions = ({
         : "a11y.detail.focusRelationships",
       language,
     ),
+    icon: createElement(CenterFocusStrongIcon),
     onClick: onToggleFocusMode,
     variant: focusModeEnabled ? "contained" : "outlined",
   },
-  ...(canOpenDefinition
+  ...(showDefinition
     ? [
         {
           kind: "openDefinition" as const,
-          label: unitInformationMessage("a11y.detail.openDefinition", language),
-          onClick: onOpenDefinition,
+          ...buildDefinitionDetailAction(
+            canOpenDefinition,
+            onOpenDefinition,
+            language,
+          ),
         },
       ]
     : []),
   {
     kind: "openUnitList",
-    label: unitInformationMessage("a11y.detail.openUnitList", language),
-    onClick: onOpenUnitList,
+    ...buildDetailModeAction("table", onOpenUnitList, language),
   },
   ...(canOpenAsScope
     ? [
         {
           kind: "openScope" as const,
           label: unitInformationMessage("a11y.detail.openScope", language),
+          icon: createElement(FolderOpenIcon),
           onClick: onOpenScope,
           variant: "contained" as const,
         },

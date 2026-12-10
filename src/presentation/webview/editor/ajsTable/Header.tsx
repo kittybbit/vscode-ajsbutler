@@ -1,11 +1,9 @@
-import React, { FC, memo, useCallback, useState } from "react";
+import React, { FC, memo, useCallback, useEffect, useState } from "react";
 import Alert from "@mui/material/Alert";
-import AppBar from "@mui/material/AppBar";
 import Chip from "@mui/material/Chip";
 import IconButton from "@mui/material/IconButton";
 import Snackbar from "@mui/material/Snackbar";
 import Stack from "@mui/material/Stack";
-import Toolbar from "@mui/material/Toolbar";
 import Tooltip from "@mui/material/Tooltip";
 import ContentCopyIcon from "@mui/icons-material/ContentCopy";
 import SaveIcon from "@mui/icons-material/Save";
@@ -24,8 +22,10 @@ import {
 } from "../../viewerRequestMessages";
 import { exportCsvView } from "./exportCsvView";
 import DisplayColumnSelector from "./DisplayColumnSelector";
+import { ViewerExportControls, ViewerToolbar } from "../shared/ViewerToolbar";
 import { HeaderSearchControl } from "../shared/HeaderSearchControl";
 import {
+  getHeaderSearchNavigationLabels,
   resolveHeaderSearchHelperText,
   type HeaderSearchControlLabels,
 } from "../shared/headerSearchControlModel";
@@ -36,6 +36,7 @@ import type {
 
 type HeaderProps = {
   embedded?: boolean;
+  active?: boolean;
   table: Table<TableRowView>;
   columnVisibility: VisibilityState;
   searchedAbsolutePath?: string;
@@ -50,6 +51,8 @@ type HeaderProps = {
 
 type HeaderSearchFieldProps = Pick<
   HeaderProps,
+  | "embedded"
+  | "active"
   | "searchedAbsolutePath"
   | "searchResultPosition"
   | "onSearchNavigate"
@@ -95,13 +98,7 @@ const getTableHeaderSearchLabels = (
     matched: unitInformationMessage("a11y.table.search.matched", language),
     idle: unitInformationMessage("a11y.table.search.idle", language),
   },
-  navigation: {
-    resultAriaLabel: (position) => `${position.current} / ${position.total}`,
-    previousTooltip: unitInformationMessage("a11y.search.previous", language),
-    previousAriaLabel: unitInformationMessage("a11y.search.previous", language),
-    nextTooltip: unitInformationMessage("a11y.search.next", language),
-    nextAriaLabel: unitInformationMessage("a11y.search.next", language),
-  },
+  navigation: getHeaderSearchNavigationLabels(language),
 });
 
 export const getAjsTableSearchHelperText = (
@@ -115,6 +112,21 @@ export const getAjsTableSearchHelperText = (
     getTableHeaderSearchLabels(language).helperText,
   );
 
+const useColumnSelectorState = (active: boolean) => {
+  const [anchor, setAnchor] = useState<HTMLElement | null>(null);
+  const openColumnSelector = useCallback(
+    (event: React.MouseEvent<HTMLElement>) => setAnchor(event.currentTarget),
+    [],
+  );
+  const closeColumnSelector = useCallback(() => setAnchor(null), []);
+
+  useEffect(() => {
+    if (!active) closeColumnSelector();
+  }, [active, closeColumnSelector]);
+
+  return { anchor, closeColumnSelector, openColumnSelector };
+};
+
 const postCsvExportEventSafely = (): void => {
   try {
     window.vscode.postMessage(createViewerCsvExportRequest());
@@ -124,6 +136,8 @@ const postCsvExportEventSafely = (): void => {
 };
 
 const HeaderSearchField: FC<HeaderSearchFieldProps> = ({
+  embedded,
+  active,
   searchedAbsolutePath,
   searchResultPosition,
   onSearchNavigate,
@@ -140,6 +154,8 @@ const HeaderSearchField: FC<HeaderSearchFieldProps> = ({
         lang,
       )}
       labels={getTableHeaderSearchLabels(lang)}
+      embedded={embedded}
+      active={active}
       onSearchNavigate={onSearchNavigate}
       onSearchSubmit={onSearchSubmit}
       onSearchClear={onSearchClear}
@@ -223,6 +239,7 @@ const HeaderCsvActions: FC<HeaderCsvActionsProps> = ({
 
 const Header: FC<HeaderProps> = ({
   embedded,
+  active = true,
   table,
   columnVisibility,
   searchedAbsolutePath,
@@ -239,68 +256,60 @@ const Header: FC<HeaderProps> = ({
   const { lang } = useMyAppContext();
   const controlLabels = getAjsTableHeaderControlLabels(lang);
 
-  const [columnSelectorAnchor, setColumnSelectorAnchor] =
-    useState<HTMLElement | null>(null);
+  const {
+    anchor: columnSelectorAnchor,
+    closeColumnSelector,
+    openColumnSelector,
+  } = useColumnSelectorState(active);
 
-  const openColumnSelector = useCallback(
-    (event: React.MouseEvent<HTMLElement>) => {
-      setColumnSelectorAnchor(event.currentTarget);
-    },
-    [],
+  const controls = (
+    <>
+      <HeaderSearchField
+        embedded={embedded}
+        active={active}
+        searchedAbsolutePath={searchedAbsolutePath}
+        searchResultPosition={searchResultPosition}
+        onSearchNavigate={onSearchNavigate}
+        onSearchSubmit={onSearchSubmit}
+        onSearchClear={onSearchClear}
+      />
+      <HeaderColumnSelectorButton
+        label={controlLabels.columns}
+        onClick={openColumnSelector}
+      />
+      <Stack flexGrow={1} />
+      <ViewerExportControls language={lang}>
+        <HeaderCsvActions
+          embedded={embedded}
+          table={table}
+          copyCsvLabel={controlLabels.copyCsv}
+          saveCsvLabel={controlLabels.saveCsv}
+          copiedLabel={unitInformationMessage("a11y.table.copied", lang)}
+          onCopied={onCopied}
+        />
+      </ViewerExportControls>
+      <Chip
+        size="small"
+        variant="outlined"
+        label={formatUnitCountLabel(visibleRowCount, totalRowCount, lang)}
+      />
+    </>
   );
-
-  const closeColumnSelector = useCallback(() => {
-    setColumnSelectorAnchor(null);
-  }, []);
-
+  const columnSelector = (
+    <DisplayColumnSelector
+      table={table}
+      columnVisibility={columnVisibility}
+      anchorEl={columnSelectorAnchor}
+      open={Boolean(columnSelectorAnchor) && active}
+      disableRestoreFocus={!active}
+      immediateClose={!!embedded && !active}
+      onClose={closeColumnSelector}
+    />
+  );
   return (
     <>
-      <AppBar
-        position="sticky"
-        color="transparent"
-        elevation={0}
-        sx={{
-          flexShrink: 0,
-          borderBottom: (theme) => `1px solid ${theme.palette.divider}`,
-          backgroundColor: (theme) => `${theme.palette.background.paper}f2`,
-          backdropFilter: "blur(10px)",
-        }}
-      >
-        <Toolbar sx={{ gap: 1.25, minHeight: "3.5rem" }}>
-          <HeaderSearchField
-            searchedAbsolutePath={searchedAbsolutePath}
-            searchResultPosition={searchResultPosition}
-            onSearchNavigate={onSearchNavigate}
-            onSearchSubmit={onSearchSubmit}
-            onSearchClear={onSearchClear}
-          />
-          <HeaderColumnSelectorButton
-            label={controlLabels.columns}
-            onClick={openColumnSelector}
-          />
-          <Stack flexGrow={1} />
-          <HeaderCsvActions
-            embedded={embedded}
-            table={table}
-            copyCsvLabel={controlLabels.copyCsv}
-            saveCsvLabel={controlLabels.saveCsv}
-            copiedLabel={unitInformationMessage("a11y.table.copied", lang)}
-            onCopied={onCopied}
-          />
-          <Chip
-            size="small"
-            variant="outlined"
-            label={formatUnitCountLabel(visibleRowCount, totalRowCount, lang)}
-          />
-        </Toolbar>
-        <DisplayColumnSelector
-          table={table}
-          columnVisibility={columnVisibility}
-          anchorEl={columnSelectorAnchor}
-          open={Boolean(columnSelectorAnchor)}
-          onClose={closeColumnSelector}
-        />
-      </AppBar>
+      {embedded ? controls : <ViewerToolbar>{controls}</ViewerToolbar>}
+      {columnSelector}
     </>
   );
 };

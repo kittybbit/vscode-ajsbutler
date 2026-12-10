@@ -36,6 +36,8 @@ type DisplayColumnSelectorProps = {
   columnVisibility: VisibilityState;
   anchorEl: HTMLElement | null;
   open: boolean;
+  disableRestoreFocus?: boolean;
+  immediateClose?: boolean;
   onClose: VoidFunction;
 };
 
@@ -189,11 +191,21 @@ const ColumnAccordion: FC<{
   </Accordion>
 );
 
+const applyColumnProfile = (
+  table: ReactTable<TableRowView>,
+  profileId: string,
+): void => {
+  const profile = unitListColumnProfiles.find(({ id }) => id === profileId);
+  if (profile) setColumnVisibilityProfile(table, profile.columnIds);
+};
+
 const DisplayColumnSelector: FC<DisplayColumnSelectorProps> = ({
   table,
   columnVisibility,
   anchorEl,
   open,
+  disableRestoreFocus = false,
+  immediateClose = false,
   onClose,
 }) => {
   console.log("render DisplayColumnSelector.");
@@ -213,6 +225,8 @@ const DisplayColumnSelector: FC<DisplayColumnSelectorProps> = ({
     <Popover
       anchorEl={anchorEl}
       open={open}
+      disableRestoreFocus={disableRestoreFocus}
+      transitionDuration={immediateClose ? 0 : undefined}
       onClose={onClose}
       anchorOrigin={{ horizontal: "left", vertical: "bottom" }}
       transformOrigin={{ horizontal: "left", vertical: "top" }}
@@ -287,12 +301,7 @@ const DisplayColumnSelector: FC<DisplayColumnSelectorProps> = ({
         <NativeSelect
           fullWidth
           value=""
-          onChange={(event) => {
-            const profile = unitListColumnProfiles.find(
-              ({ id }) => id === event.target.value,
-            );
-            if (profile) setColumnVisibilityProfile(table, profile.columnIds);
-          }}
+          onChange={(event) => applyColumnProfile(table, event.target.value)}
           inputProps={{
             "aria-label": profilePrompt,
           }}

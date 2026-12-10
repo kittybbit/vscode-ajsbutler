@@ -1,11 +1,9 @@
-import React, { FC, memo, useState } from "react";
-import AppBar from "@mui/material/AppBar";
+import React, { FC, memo, useCallback, useEffect, useState } from "react";
 import Chip from "@mui/material/Chip";
 import IconButton from "@mui/material/IconButton";
 import Menu from "@mui/material/Menu";
 import MenuItem from "@mui/material/MenuItem";
 import Stack from "@mui/material/Stack";
-import Toolbar from "@mui/material/Toolbar";
 import Tooltip from "@mui/material/Tooltip";
 import Typography from "@mui/material/Typography";
 import UnfoldLess from "@mui/icons-material/UnfoldLess";
@@ -14,6 +12,7 @@ import CenterFocusStrongIcon from "@mui/icons-material/CenterFocusStrong";
 import MapOutlinedIcon from "@mui/icons-material/MapOutlined";
 import ContentCopyIcon from "@mui/icons-material/ContentCopy";
 import SaveAltIcon from "@mui/icons-material/SaveAlt";
+import { ViewerExportControls, ViewerToolbar } from "../shared/ViewerToolbar";
 import { HeaderSearchControl } from "../shared/HeaderSearchControl";
 import type { FlowGraphUnitDto } from "../../../../application/flow-graph/flowGraphDocument";
 import type {
@@ -29,6 +28,8 @@ import {
 } from "./flowHeaderPresentation";
 
 type HeaderProps = {
+  embedded?: boolean;
+  active?: boolean;
   currentUnit?: FlowGraphUnitDto;
   language: string;
   canToggleExpandAllNestedUnits: boolean;
@@ -55,6 +56,8 @@ type HeaderProps = {
 };
 
 type HeaderSearchFieldProps = {
+  embedded?: boolean;
+  active?: boolean;
   language: string;
   searchedUnitId?: string;
   searchResultPosition?: FlowSearchResultPosition;
@@ -87,7 +90,210 @@ type MiniMapButtonProps = {
   onToggle: () => void;
 };
 
+type FlowSaveMenuProps = Pick<
+  HeaderProps,
+  | "flowSaveMode"
+  | "hasExportableGraph"
+  | "isPngExporting"
+  | "language"
+  | "onSavePng"
+  | "onSaveSvg"
+> & {
+  anchor: HTMLElement | null;
+  disableRestoreFocus: boolean;
+  onClose: VoidFunction;
+  onOpen: (event: React.MouseEvent<HTMLElement>) => void;
+  open: boolean;
+  transitionDuration?: number;
+};
+
+const FlowSaveMenu: FC<FlowSaveMenuProps> = ({
+  anchor,
+  disableRestoreFocus,
+  flowSaveMode,
+  hasExportableGraph,
+  isPngExporting,
+  language,
+  onClose,
+  onOpen,
+  onSavePng,
+  onSaveSvg,
+  open,
+  transitionDuration,
+}) => {
+  const label = unitInformationMessage("a11y.flow.controls.saveMenu", language);
+  return (
+    <>
+      <Tooltip title={label}>
+        <span>
+          <IconButton
+            size="small"
+            id="flow-save-menu-button"
+            aria-label={label}
+            aria-controls="flow-save-menu"
+            aria-haspopup="menu"
+            aria-expanded={open}
+            onClick={onOpen}
+            disabled={!hasExportableGraph || !flowSaveMode}
+          >
+            <SaveAltIcon fontSize="inherit" />
+          </IconButton>
+        </span>
+      </Tooltip>
+      <Menu
+        id="flow-save-menu"
+        anchorEl={anchor}
+        open={open}
+        disableRestoreFocus={disableRestoreFocus}
+        transitionDuration={transitionDuration}
+        onClose={onClose}
+        MenuListProps={{ "aria-labelledby": "flow-save-menu-button" }}
+      >
+        <MenuItem
+          disabled={!hasExportableGraph || !flowSaveMode}
+          onClick={() => {
+            onClose();
+            onSaveSvg();
+          }}
+        >
+          {unitInformationMessage("a11y.flow.controls.saveSvg", language)}
+        </MenuItem>
+        <MenuItem
+          disabled={!hasExportableGraph || !flowSaveMode || isPngExporting}
+          onClick={() => {
+            onClose();
+            onSavePng();
+          }}
+        >
+          {unitInformationMessage("a11y.flow.controls.savePng", language)}
+        </MenuItem>
+      </Menu>
+    </>
+  );
+};
+
+type FlowCopyMenuProps = Pick<
+  HeaderProps,
+  | "hasExportableGraph"
+  | "isPngExporting"
+  | "language"
+  | "onCopyPng"
+  | "onCopySvg"
+> & {
+  anchor: HTMLElement | null;
+  disableRestoreFocus: boolean;
+  onClose: VoidFunction;
+  onOpen: (event: React.MouseEvent<HTMLElement>) => void;
+  open: boolean;
+  transitionDuration?: number;
+};
+
+const FlowCopyMenu: FC<FlowCopyMenuProps> = ({
+  anchor,
+  disableRestoreFocus,
+  hasExportableGraph,
+  isPngExporting,
+  language,
+  onClose,
+  onCopyPng,
+  onCopySvg,
+  onOpen,
+  open,
+  transitionDuration,
+}) => {
+  const label = unitInformationMessage("a11y.flow.controls.copyMenu", language);
+  return (
+    <>
+      <Tooltip title={label}>
+        <span>
+          <IconButton
+            size="small"
+            id="flow-copy-menu-button"
+            aria-label={label}
+            aria-controls="flow-copy-menu"
+            aria-haspopup="menu"
+            aria-expanded={open}
+            onClick={onOpen}
+            disabled={!hasExportableGraph}
+          >
+            <ContentCopyIcon fontSize="inherit" />
+          </IconButton>
+        </span>
+      </Tooltip>
+      <Menu
+        id="flow-copy-menu"
+        anchorEl={anchor}
+        open={open}
+        disableRestoreFocus={disableRestoreFocus}
+        transitionDuration={transitionDuration}
+        onClose={onClose}
+        MenuListProps={{ "aria-labelledby": "flow-copy-menu-button" }}
+      >
+        <MenuItem
+          disabled={!hasExportableGraph}
+          onClick={() => {
+            onClose();
+            onCopySvg();
+          }}
+        >
+          {unitInformationMessage("a11y.flow.controls.copySvg", language)}
+        </MenuItem>
+        <MenuItem
+          disabled={!hasExportableGraph || isPngExporting}
+          onClick={() => {
+            onClose();
+            onCopyPng();
+          }}
+        >
+          {unitInformationMessage("a11y.flow.controls.copyPng", language)}
+        </MenuItem>
+      </Menu>
+    </>
+  );
+};
+
+const useFlowExportMenuState = (active: boolean) => {
+  const [saveMenuAnchor, setSaveMenuAnchor] = useState<HTMLElement | null>(
+    null,
+  );
+  const [copyMenuAnchor, setCopyMenuAnchor] = useState<HTMLElement | null>(
+    null,
+  );
+  const closeSaveMenu = useCallback(() => setSaveMenuAnchor(null), []);
+  const closeCopyMenu = useCallback(() => setCopyMenuAnchor(null), []);
+  const openSaveMenu = useCallback(
+    (event: React.MouseEvent<HTMLElement>) =>
+      setSaveMenuAnchor(event.currentTarget),
+    [],
+  );
+  const openCopyMenu = useCallback(
+    (event: React.MouseEvent<HTMLElement>) =>
+      setCopyMenuAnchor(event.currentTarget),
+    [],
+  );
+
+  useEffect(() => {
+    if (!active) {
+      closeSaveMenu();
+      closeCopyMenu();
+    }
+  }, [active, closeCopyMenu, closeSaveMenu]);
+
+  return {
+    closeCopyMenu,
+    closeSaveMenu,
+    copyMenuAnchor,
+    copyMenuOpen: active && Boolean(copyMenuAnchor),
+    openCopyMenu,
+    openSaveMenu,
+    saveMenuAnchor,
+    saveMenuOpen: active && Boolean(saveMenuAnchor),
+  };
+};
+
 const HeaderSearchField: FC<HeaderSearchFieldProps> = ({
+  embedded,
+  active,
   language,
   searchedUnitId,
   searchResultPosition,
@@ -103,6 +309,8 @@ const HeaderSearchField: FC<HeaderSearchFieldProps> = ({
       language,
     )}
     labels={getFlowHeaderSearchLabels(language)}
+    embedded={embedded}
+    active={active}
     onSearchNavigate={onSearchNavigate}
     onSearchSubmit={onSearchSubmit}
     onSearchClear={onSearchClear}
@@ -232,6 +440,8 @@ const CurrentUnitBadge: FC<CurrentUnitBadgeProps & { language: string }> = ({
 };
 
 const Header: FC<HeaderProps> = ({
+  embedded,
+  active = true,
   currentUnit,
   language,
   canToggleExpandAllNestedUnits,
@@ -256,160 +466,89 @@ const Header: FC<HeaderProps> = ({
   onSavePng,
   onCopyPng,
 }) => {
-  const [saveMenuAnchor, setSaveMenuAnchor] = useState<HTMLElement | null>(
-    null,
-  );
-  const [copyMenuAnchor, setCopyMenuAnchor] = useState<HTMLElement | null>(
-    null,
-  );
-  const saveMenuOpen = Boolean(saveMenuAnchor);
-  const copyMenuOpen = Boolean(copyMenuAnchor);
-  const saveMenuLabel = unitInformationMessage(
-    "a11y.flow.controls.saveMenu",
-    language,
-  );
-  const copyMenuLabel = unitInformationMessage(
-    "a11y.flow.controls.copyMenu",
-    language,
-  );
+  const {
+    closeCopyMenu,
+    closeSaveMenu,
+    copyMenuAnchor,
+    copyMenuOpen,
+    openCopyMenu,
+    openSaveMenu,
+    saveMenuAnchor,
+    saveMenuOpen,
+  } = useFlowExportMenuState(active);
+  const transitionDuration = active ? undefined : 0;
 
   console.log("render Header.");
 
-  return (
+  const controls = (
     <>
-      <AppBar
-        position="sticky"
-        color="transparent"
-        elevation={0}
-        sx={{
-          flexShrink: 0,
-          borderBottom: (theme) => `1px solid ${theme.palette.divider}`,
-          backgroundColor: (theme) => `${theme.palette.background.paper}f2`,
-          backdropFilter: "blur(10px)",
-        }}
+      <HeaderSearchField
+        embedded={embedded}
+        active={active}
+        language={language}
+        searchedUnitId={searchedUnitId}
+        searchResultPosition={searchResultPosition}
+        onSearchNavigate={onSearchNavigate}
+        onSearchSubmit={onSearchSubmit}
+        onSearchClear={onSearchClear}
+      />
+      <ExpandAllNestedUnitsButton
+        language={language}
+        canToggle={canToggleExpandAllNestedUnits}
+        expanded={hasExpandedAllNestedUnits}
+        onToggle={toggleExpandAllNestedUnits}
+      />
+      <RelationshipFocusButton
+        language={language}
+        canEnable={canEnableFocusMode}
+        enabled={focusModeEnabled}
+        onToggle={toggleFocusMode}
+      />
+      <MiniMapButton
+        language={language}
+        shown={showMiniMap}
+        onToggle={toggleMiniMap}
+      />
+      <ViewerExportControls language={language}>
+        <FlowSaveMenu
+          anchor={saveMenuAnchor}
+          open={saveMenuOpen}
+          onOpen={openSaveMenu}
+          onClose={closeSaveMenu}
+          disableRestoreFocus={!active}
+          transitionDuration={transitionDuration}
+          language={language}
+          hasExportableGraph={hasExportableGraph}
+          flowSaveMode={flowSaveMode}
+          isPngExporting={isPngExporting}
+          onSaveSvg={onSaveSvg}
+          onSavePng={onSavePng}
+        />
+        <FlowCopyMenu
+          anchor={copyMenuAnchor}
+          open={copyMenuOpen}
+          onOpen={openCopyMenu}
+          onClose={closeCopyMenu}
+          disableRestoreFocus={!active}
+          transitionDuration={transitionDuration}
+          language={language}
+          hasExportableGraph={hasExportableGraph}
+          isPngExporting={isPngExporting}
+          onCopySvg={onCopySvg}
+          onCopyPng={onCopyPng}
+        />
+      </ViewerExportControls>
+      <CurrentUnitBadge currentUnit={currentUnit} language={language} />
+      <Typography
+        variant="caption"
+        role="status"
+        aria-live="polite"
+        sx={{ minWidth: 0, maxWidth: "12rem" }}
       >
-        <Toolbar sx={{ gap: 1.25, minHeight: "3.5rem" }}>
-          <HeaderSearchField
-            language={language}
-            searchedUnitId={searchedUnitId}
-            searchResultPosition={searchResultPosition}
-            onSearchNavigate={onSearchNavigate}
-            onSearchSubmit={onSearchSubmit}
-            onSearchClear={onSearchClear}
-          />
-          <ExpandAllNestedUnitsButton
-            language={language}
-            canToggle={canToggleExpandAllNestedUnits}
-            expanded={hasExpandedAllNestedUnits}
-            onToggle={toggleExpandAllNestedUnits}
-          />
-          <RelationshipFocusButton
-            language={language}
-            canEnable={canEnableFocusMode}
-            enabled={focusModeEnabled}
-            onToggle={toggleFocusMode}
-          />
-          <MiniMapButton
-            language={language}
-            shown={showMiniMap}
-            onToggle={toggleMiniMap}
-          />
-          <Tooltip title={saveMenuLabel}>
-            <span>
-              <IconButton
-                size="small"
-                id="flow-save-menu-button"
-                aria-label={saveMenuLabel}
-                aria-controls="flow-save-menu"
-                aria-haspopup="menu"
-                aria-expanded={saveMenuOpen}
-                onClick={(event) => setSaveMenuAnchor(event.currentTarget)}
-                disabled={!hasExportableGraph || !flowSaveMode}
-              >
-                <SaveAltIcon fontSize="inherit" />
-              </IconButton>
-            </span>
-          </Tooltip>
-          <Menu
-            id="flow-save-menu"
-            anchorEl={saveMenuAnchor}
-            open={saveMenuOpen}
-            onClose={() => setSaveMenuAnchor(null)}
-            MenuListProps={{ "aria-labelledby": "flow-save-menu-button" }}
-          >
-            <MenuItem
-              disabled={!hasExportableGraph || !flowSaveMode}
-              onClick={() => {
-                setSaveMenuAnchor(null);
-                onSaveSvg();
-              }}
-            >
-              {unitInformationMessage("a11y.flow.controls.saveSvg", language)}
-            </MenuItem>
-            <MenuItem
-              disabled={!hasExportableGraph || !flowSaveMode || isPngExporting}
-              onClick={() => {
-                setSaveMenuAnchor(null);
-                onSavePng();
-              }}
-            >
-              {unitInformationMessage("a11y.flow.controls.savePng", language)}
-            </MenuItem>
-          </Menu>
-          <Tooltip title={copyMenuLabel}>
-            <span>
-              <IconButton
-                size="small"
-                id="flow-copy-menu-button"
-                aria-label={copyMenuLabel}
-                aria-controls="flow-copy-menu"
-                aria-haspopup="menu"
-                aria-expanded={copyMenuOpen}
-                onClick={(event) => setCopyMenuAnchor(event.currentTarget)}
-                disabled={!hasExportableGraph}
-              >
-                <ContentCopyIcon fontSize="inherit" />
-              </IconButton>
-            </span>
-          </Tooltip>
-          <Menu
-            id="flow-copy-menu"
-            anchorEl={copyMenuAnchor}
-            open={copyMenuOpen}
-            onClose={() => setCopyMenuAnchor(null)}
-            MenuListProps={{ "aria-labelledby": "flow-copy-menu-button" }}
-          >
-            <MenuItem
-              disabled={!hasExportableGraph}
-              onClick={() => {
-                setCopyMenuAnchor(null);
-                onCopySvg();
-              }}
-            >
-              {unitInformationMessage("a11y.flow.controls.copySvg", language)}
-            </MenuItem>
-            <MenuItem
-              disabled={!hasExportableGraph || isPngExporting}
-              onClick={() => {
-                setCopyMenuAnchor(null);
-                onCopyPng();
-              }}
-            >
-              {unitInformationMessage("a11y.flow.controls.copyPng", language)}
-            </MenuItem>
-          </Menu>
-          <CurrentUnitBadge currentUnit={currentUnit} language={language} />
-          <Typography
-            variant="caption"
-            role="status"
-            aria-live="polite"
-            sx={{ minWidth: 0, maxWidth: "12rem" }}
-          >
-            {exportStatus}
-          </Typography>
-        </Toolbar>
-      </AppBar>
+        {exportStatus}
+      </Typography>
     </>
   );
+  return embedded ? controls : <ViewerToolbar>{controls}</ViewerToolbar>;
 };
 export default memo(Header);

@@ -26,6 +26,8 @@ import {
   createViewerReadyRequest,
 } from "../../viewerRequestMessages";
 
+import { isRootJobnetUnit } from "../shared/unitTreeSelection";
+
 type UseFlowScopeResetParams = {
   documentIdentity?: object;
   currentUnitId?: string;
@@ -67,7 +69,7 @@ export const resolveNextCurrentUnitId = (
     return nextDocument.index.unitById.get(prevUnitId)?.id;
   }
   for (const unit of nextDocument.index.unitById.values()) {
-    if (unit.unitType === "n" && unit.isRootJobnet) {
+    if (isRootJobnetUnit(unit)) {
       return unit.id;
     }
   }

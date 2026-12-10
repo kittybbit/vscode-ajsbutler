@@ -6,11 +6,23 @@ export type EmbeddedViewer = Readonly<{
   document: UnitListDocumentDto | null | undefined;
   revision: number;
   active: boolean;
+  regions?: EmbeddedViewerRegions;
   reveal?: NavigationRequestDto;
   onSelectionChange: (absolutePath: string | undefined) => void;
+  onOpenDefinition: (absolutePath: string) => void;
   onOpenCounterpart: (absolutePath: string) => void;
   onRevealHandled: (request: NavigationRequestDto, available: boolean) => void;
 }>;
+
+export type EmbeddedViewerRegions = Readonly<{
+  toolbar: HTMLElement;
+  tree: HTMLElement;
+  detail: HTMLElement;
+}>;
+
+export const isEmbeddedViewerActive = (
+  embedding: EmbeddedViewer | undefined,
+): boolean => embedding?.active ?? true;
 
 export const useEmbeddedSelection = (
   embedding: EmbeddedViewer | undefined,

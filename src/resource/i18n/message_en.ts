@@ -132,6 +132,7 @@ export const en = {
   "a11y.detail.focusRelationships": "Focus relationships",
   "a11y.detail.exitRelationships": "Exit relationship focus",
   "a11y.detail.openDefinition": "Open definition details",
+  "a11y.viewer.export": "Export",
   "a11y.detail.openUnitList": "Open in unit list",
   "a11y.detail.openFlow": "Open in flow graph",
   "a11y.detail.openScope": "Open as graph scope",

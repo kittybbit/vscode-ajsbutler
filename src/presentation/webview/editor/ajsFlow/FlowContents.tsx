@@ -1,5 +1,4 @@
 import React, { FC, memo, useCallback, useMemo, useRef, useState } from "react";
-import Box from "@mui/material/Box";
 import GlobalStyles from "@mui/material/GlobalStyles";
 import Stack from "@mui/material/Stack";
 import { ThemeProvider, type Theme } from "@mui/material/styles";
@@ -25,9 +24,14 @@ import {
 } from "./useFlowViewportAdapter";
 import type { UnitTreeFocusRequest } from "../shared/UnitTreeSelector";
 import { viewerGlobalStyles } from "../../shared/viewerTheme";
-import { createViewerTheme, viewerSurfaceSx } from "../../shared/viewerTheme";
+import { useViewerToolbarTheme } from "../shared/ViewerToolbar";
+import {
+  ViewerModeBodyLayout,
+  ViewerRegionPortal,
+} from "../UnifiedViewerLayout";
 import {
   useEmbeddedSelection,
+  isEmbeddedViewerActive,
   type EmbeddedViewer,
 } from "../shared/embeddedViewer";
 import { navigateToTable } from "./nodes/Utils";
@@ -164,10 +168,12 @@ type FlowViewerBodyProps = Pick<
   openSelectedNodeUnitList: () => void;
   language: string;
   theme: Theme;
+  embedding?: EmbeddedViewer;
 };
 
 const FlowViewerBody: FC<FlowViewerBodyProps> = ({
   flowDocumentDto,
+  embedding,
   clearGraphHoveredUnit,
   clearTreeHoveredUnit,
   dialogData,
@@ -212,96 +218,94 @@ const FlowViewerBody: FC<FlowViewerBodyProps> = ({
   unitById,
   currentUnitIdState,
 }) => {
+  const regions = embedding?.regions;
+  const tree = (
+    <FlowSelector
+      rootUnits={flowDocumentDto?.rootUnits ?? []}
+      unitById={unitById}
+      currentUnitId={currentUnitIdState.currentUnitId}
+      focusRequest={focusSelectorRequest}
+      hoveredUnitId={hoveredUnitId}
+      selectedUnitId={selectedUnitId}
+      onHoverUnit={treeHoveredUnit}
+      onLeaveUnit={clearTreeHoveredUnit}
+      onEscape={onSelectorEscape}
+      onEnterUnit={onEnterFlowTreeUnit}
+      onOpenScope={onOpenFlowScope}
+      onSelectUnit={selectTreeUnit}
+      ariaLabel={unitInformationMessage("a11y.flow.selector", language)}
+      collapsedAriaLabel={unitInformationMessage(
+        "a11y.flow.selector.collapsed",
+        language,
+      )}
+      title={unitInformationMessage("a11y.tree.title", language)}
+    />
+  );
+  const graph = (
+    <FlowGraphPanel
+      clearGraphHoveredUnit={clearGraphHoveredUnit}
+      currentUnitIdState={currentUnitIdState}
+      edges={edges}
+      focusRequest={focusGraphRequest}
+      graphHoveredUnit={graphHoveredUnit}
+      miniMapColors={miniMapColors}
+      nodes={nodes}
+      onFocusDetail={onFocusDetail}
+      onFocusSelector={onFocusSelector}
+      onKeyboardNavigation={onKeyboardNavigation}
+      onRendererReady={onRendererReady}
+      onNestedExpansion={onNestedExpansion}
+      onNodeSelected={onNodeSelected}
+      onSpatialMove={onSpatialMove}
+      language={language}
+      graphAriaLabel={unitInformationMessage("a11y.flow.graph", language)}
+      reactFlowInstanceRef={reactFlowInstanceRef}
+      onScopeChange={onScopeChange}
+      selectFlowNode={selectFlowNode}
+      selectedUnitId={selectedUnitId}
+      showMiniMap={showMiniMap}
+      theme={theme}
+      toggleExpandedFlowNodeFromKeyboard={toggleExpandedFlowNodeFromKeyboard}
+      unitById={unitById}
+    />
+  );
+  const detail = selectedNodeDetail && (
+    <FlowNodeDetailPanel
+      detail={selectedNodeDetail}
+      onClose={() => onCloseDetail(selectedNodeDetail.unitId)}
+      onOpenDefinition={
+        embedding
+          ? () => embedding.onOpenDefinition(selectedNodeDetail.absolutePath)
+          : openSelectedNodeDefinition
+      }
+      showUnavailableDefinition={Boolean(embedding)}
+      onOpenScope={openSelectedNodeScope}
+      onOpenUnitList={openSelectedNodeUnitList}
+      onReturnFocus={() => onReturnFromDetail(selectedNodeDetail.unitId)}
+      focusRequestRevision={detailFocusRequestRevision}
+      onFocusRequestHandled={onDetailFocusRequestHandled}
+      focusModeEnabled={focusModeEnabled}
+      onToggleFocusMode={toggleFocusMode}
+    />
+  );
+
   return (
-    <Box sx={viewerSurfaceSx}>
-      <Stack
-        direction="row"
-        spacing={1.25}
-        sx={{
-          width: "100%",
-          height: "100%",
-          minWidth: 0,
-          minHeight: 0,
-        }}
-      >
-        <FlowSelector
-          rootUnits={flowDocumentDto?.rootUnits ?? []}
-          unitById={unitById}
-          currentUnitId={currentUnitIdState.currentUnitId}
-          focusRequest={focusSelectorRequest}
-          hoveredUnitId={hoveredUnitId}
-          selectedUnitId={selectedUnitId}
-          onHoverUnit={treeHoveredUnit}
-          onLeaveUnit={clearTreeHoveredUnit}
-          onEscape={onSelectorEscape}
-          onEnterUnit={onEnterFlowTreeUnit}
-          onOpenScope={onOpenFlowScope}
-          onSelectUnit={selectTreeUnit}
-          ariaLabel={unitInformationMessage("a11y.flow.selector", language)}
-          collapsedAriaLabel={unitInformationMessage(
-            "a11y.flow.selector.collapsed",
-            language,
-          )}
-          title={unitInformationMessage("a11y.tree.title", language)}
-        />
-        <FlowGraphPanel
-          clearGraphHoveredUnit={clearGraphHoveredUnit}
-          currentUnitIdState={currentUnitIdState}
-          edges={edges}
-          focusRequest={focusGraphRequest}
-          graphHoveredUnit={graphHoveredUnit}
-          miniMapColors={miniMapColors}
-          nodes={nodes}
-          onFocusDetail={onFocusDetail}
-          onFocusSelector={onFocusSelector}
-          onKeyboardNavigation={onKeyboardNavigation}
-          onRendererReady={onRendererReady}
-          onNestedExpansion={onNestedExpansion}
-          onNodeSelected={onNodeSelected}
-          onSpatialMove={onSpatialMove}
-          language={language}
-          graphAriaLabel={unitInformationMessage("a11y.flow.graph", language)}
-          reactFlowInstanceRef={reactFlowInstanceRef}
-          onScopeChange={onScopeChange}
-          selectFlowNode={selectFlowNode}
-          selectedUnitId={selectedUnitId}
-          showMiniMap={showMiniMap}
-          theme={theme}
-          toggleExpandedFlowNodeFromKeyboard={
-            toggleExpandedFlowNodeFromKeyboard
-          }
-          unitById={unitById}
-        />
-        {selectedNodeDetail && (
-          <FlowNodeDetailPanel
-            detail={selectedNodeDetail}
-            onClose={() => onCloseDetail(selectedNodeDetail.unitId)}
-            onOpenDefinition={openSelectedNodeDefinition}
-            onOpenScope={openSelectedNodeScope}
-            onOpenUnitList={openSelectedNodeUnitList}
-            onReturnFocus={() => onReturnFromDetail(selectedNodeDetail.unitId)}
-            focusRequestRevision={detailFocusRequestRevision}
-            onFocusRequestHandled={onDetailFocusRequestHandled}
-            focusModeEnabled={focusModeEnabled}
-            onToggleFocusMode={toggleFocusMode}
-          />
-        )}
-      </Stack>
-      {dialogData && (
+    <>
+      <ViewerModeBodyLayout
+        embedded={Boolean(regions)}
+        tree={tree}
+        content={graph}
+        detail={detail}
+      />
+      <ViewerRegionPortal target={regions?.tree}>{tree}</ViewerRegionPortal>
+      <ViewerRegionPortal target={regions?.detail}>{detail}</ViewerRegionPortal>
+      {!embedding && dialogData && (
         <UnitDefinitionDialog
           dialogData={dialogData}
           onClose={() => setDialogData(undefined)}
         />
       )}
-    </Box>
-  );
-};
-
-const useFlowTheme = (): Theme => {
-  const { isDarkMode } = useMyAppContext();
-  return useMemo(
-    () => createViewerTheme({ mode: isDarkMode ? "dark" : "light" }),
-    [isDarkMode],
+    </>
   );
 };
 
@@ -494,16 +498,12 @@ const useFlowViewerActions = ({
   };
 };
 
-const visibleFlowDialog = (
-  data: FlowViewerController["dialogData"],
-  active?: boolean,
-): FlowViewerController["dialogData"] => (active === false ? undefined : data);
-
 const FlowContents: FC<{ embedding?: EmbeddedViewer }> = ({ embedding }) => {
+  const { regions, active = true } = embedding ?? {};
   console.log("render FlowContents.");
 
-  const theme = useFlowTheme();
-  const { flowSaveMode, lang = "en" } = useMyAppContext();
+  const { flowSaveMode, isDarkMode, lang = "en" } = useMyAppContext();
+  const theme = useViewerToolbarTheme(isDarkMode, regions);
   const [exportStatus, setExportStatus] = useState("");
   const [isPngExporting, setIsPngExporting] = useState(false);
   const pngExportInProgressRef = useRef(false);
@@ -618,7 +618,7 @@ const FlowContents: FC<{ embedding?: EmbeddedViewer }> = ({ embedding }) => {
   );
   useFlowDisplayAcknowledgement(!embedded);
   const { onRendererReady, reactFlowInstanceRef } = useFlowViewportAdapter({
-    active: embedding?.active,
+    active,
     edges,
     focusRequestVersion,
     layoutRequestIdentity,
@@ -701,6 +701,36 @@ const FlowContents: FC<{ embedding?: EmbeddedViewer }> = ({ embedding }) => {
     searchedUnitId,
   });
 
+  const header = (
+    <Header
+      embedded={embedded}
+      active={isEmbeddedViewerActive(embedding)}
+      currentUnit={currentUnit}
+      language={lang}
+      canToggleExpandAllNestedUnits={expandableNestedUnitIds.length > 0}
+      hasExpandedAllNestedUnits={hasExpandedAllNestedUnits}
+      toggleExpandAllNestedUnits={toggleExpandAllNestedUnitsAction}
+      canEnableFocusMode={canEnableFocusMode}
+      focusModeEnabled={focusModeEnabled}
+      toggleFocusMode={toggleFocusModeAction}
+      showMiniMap={showMiniMap}
+      toggleMiniMap={toggleMiniMapAction}
+      searchedUnitId={searchedUnitId}
+      searchResultPosition={searchResultPosition}
+      onSearchNavigate={handleSearchNavigate}
+      onSearchSubmit={handleSearchSubmit}
+      onSearchClear={handleSearchClear}
+      hasExportableGraph={hasExportableGraph}
+      flowSaveMode={flowSaveMode}
+      exportStatus={exportStatus}
+      isPngExporting={isPngExporting}
+      onSaveSvg={handleSaveSvg}
+      onCopySvg={handleCopySvg}
+      onSavePng={handleSavePng}
+      onCopyPng={handleCopyPng}
+    />
+  );
+
   return (
     <ThemeProvider theme={theme}>
       <ViewerAnnouncementHost ref={announcementHostRef} />
@@ -723,38 +753,17 @@ const FlowContents: FC<{ embedding?: EmbeddedViewer }> = ({ embedding }) => {
             overflow: "hidden",
           }}
         >
-          <Header
-            currentUnit={currentUnit}
-            language={lang}
-            canToggleExpandAllNestedUnits={expandableNestedUnitIds.length > 0}
-            hasExpandedAllNestedUnits={hasExpandedAllNestedUnits}
-            toggleExpandAllNestedUnits={toggleExpandAllNestedUnitsAction}
-            canEnableFocusMode={canEnableFocusMode}
-            focusModeEnabled={focusModeEnabled}
-            toggleFocusMode={toggleFocusModeAction}
-            showMiniMap={showMiniMap}
-            toggleMiniMap={toggleMiniMapAction}
-            searchedUnitId={searchedUnitId}
-            searchResultPosition={searchResultPosition}
-            onSearchNavigate={handleSearchNavigate}
-            onSearchSubmit={handleSearchSubmit}
-            onSearchClear={handleSearchClear}
-            hasExportableGraph={hasExportableGraph}
-            flowSaveMode={flowSaveMode}
-            exportStatus={exportStatus}
-            isPngExporting={isPngExporting}
-            onSaveSvg={handleSaveSvg}
-            onCopySvg={handleCopySvg}
-            onSavePng={handleSavePng}
-            onCopyPng={handleCopyPng}
-          />
+          <ViewerRegionPortal target={regions?.toolbar} fallback={header}>
+            {header}
+          </ViewerRegionPortal>
           <FlowViewerBody
             flowDocumentDto={flowDocumentDto}
+            embedding={embedding}
             clearGraphHoveredUnit={clearGraphHoveredUnit}
             clearTreeHoveredUnit={clearTreeHoveredUnit}
             currentUnitIdState={currentUnitIdState}
             detailFocusRequestRevision={detailFocusRequestRevision}
-            dialogData={visibleFlowDialog(dialogData, embedding?.active)}
+            dialogData={dialogData}
             edges={edges}
             focusGraphRequest={focusGraphRequest}
             focusSelectorRequest={focusSelectorRequest}
