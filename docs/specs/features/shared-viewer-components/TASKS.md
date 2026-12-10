@@ -2,43 +2,73 @@
 
 ## Agent Brief
 
-- Slice SVC-S1 gives List and Flow fixed toolbar, unit-tree, and detail
-  regions in one Unified Viewer. See [SVC-1 through SVC-4](SPECS.md#requirements-and-acceptance).
-- Preserve JP1/AJS selection and scope rules, per-mode display and search
-  state, and standalone behavior. Use the slice boundaries and checks below.
-- Human Approval covers SVC-S1. Begin implementation after the plan commit.
+- SVC-S1 consolidates shared presentation and unit actions. SVC-S2 adds a
+  session-wide search. SVC-S3 routes the common relationship action to the
+  existing Flow visualization. See [SVC-1 through SVC-8](SPECS.md#requirements-and-acceptance).
+- Preserve the existing runtime/test patch and standalone entry points.
+  SVC-S2 deliberately aligns search policy across all entry points.
+- Human Approval covers the revised plan. Start SVC-S1 after the replan commit.
 
 ## Current state
 
 - Lifecycle state: `PLAN_APPROVED`
 - Feature kind: transient branch feature
 - Base: `main` at `32dd8a6758afa76901ed863bfec8ed345ab0d6d2`
-- Next gate: commit the approved planning package.
-- Plan review: `Ready for approval` on
-  `26c0d93b797cc9e60be3bc0417532e44eef593a35192ffaa34d62754af746bfc`.
-  No actionable findings remain. Plan commit is pending.
-- Planning evidence: [validation manifest](</private/tmp/ajsbutler-shared-viewer-plan.BFko4y/manifest.json>).
+- First approved slice: SVC-S1
+- Next gate: commit the approved replan.
+- Revised plan review: `Ready for approval` on
+  `463619727650ad2fd8c1810fb1d1bc67782c558da604bba98220e228a78b6314`.
+  No actionable findings remain.
+- Existing approved plan commit: `d5d273a80e92f73aac68f3d8297f660871fdd5ed`
+- Prior approved plan review: `Ready for approval` on
+  `26c0d93b797cc9e60be3bc0417532e44eef593a35192ffaa34d62754af746bfc`;
+  see [original plan evidence](/private/tmp/ajsbutler-shared-viewer-plan.BFko4y/manifest.json).
+- Prior implementation review: `Ready` on
+  `db9dc9b845e3e30c3faea3b0ec69e445e783af7ace2111f4673bfd5fcb124af6`;
+  see [implementation evidence](/private/tmp/ajsbutler-shared-viewer-evidence/correction2-final-manifest.json).
+  Its runtime/test patch is still uncommitted, with completion unapproved.
+- Superseded consolidation-only plan was independently `Ready for approval`
+  on `f53b4c09e26136f40332a0a0364f10feed97396c29307c35436b463ed4abb3e7`.
+  It was neither approved nor committed. See
+  [plan evidence](/private/tmp/ajsbutler-shared-viewer-replan/manifest.json).
+- Replan trigger: the user requires full search unification and integration
+  of operations that can serve both views. Layout and duplicate removal
+  alone do not satisfy the clarified feature.
+- Revised planning evidence: [discovery and validation manifest](/private/tmp/ajsbutler-unified-search-replan/review-correction-manifest.json).
 
 Apply the [Lifecycle State Contract](../../README.md#lifecycle-state-contract).
 
 ## Native Stack References
 
-- Layer 1: SVC-S1 on `codex/shared-viewer-components`, targeting `main`
-  at the comparison base above. No predecessor PR. Plan commit, layer
-  head, PR URL, and current-head check results pending.
-- Final feature identity: layer 1 plus the reviewed closure projection on
-  the same branch and PR. The top-layer head and closure identity are pending.
-- Feature Exit: evaluate cross-mode acceptance and evidence, then propagate
-  the visible workflow to the first three paths below. The visible change
-  also requires a changelog entry in SVC-S1. The closure projection includes
-  these durable paths and exact temporary removals, subject to independent
-  closure-patch review and Closure Approval:
+- Layer 1: SVC-S1 on `codex/shared-viewer-components` targets `main`.
+  Layer 2: SVC-S2 on `codex/shared-viewer-components-search` targets layer 1.
+  Layer 3: SVC-S3 on `codex/shared-viewer-components-relationships` targets
+  layer 2. Each later layer starts from its predecessor's committed and
+  published head after required exact-head CI and Cloud gates are green.
+  Actual commit, PR and check identities are pending.
+- Following new Human Approval, Main stages only the three reviewed planning
+  documents and approved gate annotations for the replan commit on layer 1.
+  The existing product, changelog, and test changes remain unstaged. Verify
+  the stage set and existing runtime/test hashes before and after the commit.
+  Review all accumulated SVC-S1 changes against the replan commit; later
+  layers use the exact preceding head.
+- Feature Exit verifies the top layer contains all three approved changes.
+  Update both README descriptions of current-scope Flow search to the
+  same definition-wide policy. Propagate persistent search and
+  relationship-focus navigation to the cross-view use case. Update Flow's
+  use case for definition-wide result order and presentation-local search
+  ownership; distinguish same-scope centering without zoom changes from a
+  cross-scope reveal using the existing scope transition. Editing a
+  query alone does not open a scope.
+  Exact durable closure paths:
   - `README.md`
   - `README.en.md`
   - `docs/requirements/use-cases/uc-navigate-between-unit-list-and-flow-graph.md`
-  - remove `docs/specs/features/shared-viewer-components/SPECS.md`
-  - remove `docs/specs/features/shared-viewer-components/TASKS.md`
-  - remove `docs/specs/features/shared-viewer-components/TRACEABILITY.md`
+  - `docs/requirements/use-cases/uc-explore-flow-graph.md`
+
+  Record each externally visible change in `CHANGELOG.md` on its layer.
+  Propagation and deletion of the selected feature's three planning files
+  are on the top layer and require separate closure review and approval.
 - Carry approval, review, validation, and closure identities into the PR.
   Retain referenced artifacts beyond feature-folder removal. Refresh
   required GitHub and applicable Cloud checks on the closure head and obtain
@@ -49,10 +79,14 @@ Apply [native stacks](../../README.md#github-standard-stacked-pull-requests).
 
 ## Human Approval
 
-- Status: Approved
-- Approved at: approved in current conversation
-- Approved scope: reviewed SVC-S1 and its exact product, validation-support,
-  and slice-record paths below. Closure paths require separate approval.
+- Status: Approved for the revised implementation boundary.
+- Approved at: approved in current conversation.
+- Prior approval: granted in the current conversation for review identity
+  `26c0d93b797cc9e60be3bc0417532e44eef593a35192ffaa34d62754af746bfc`
+  and recorded in the original plan commit.
+- Approved scope: SVC-S1, SVC-S2, and SVC-S3 with the exact per-slice paths
+  below and the revised plan review identity above.
+  Completion Approval per layer, closure and merge remain separate gates.
 
 Apply [Human Approval](../../README.md#human-approval) and the
 [approval-gated commit policy](../../README.md#approval-gated-commit-policy).
@@ -60,17 +94,15 @@ Apply [Human Approval](../../README.md#human-approval) and the
 ## Implementation Slice SVC-S1: Common Unified Viewer regions
 
 - Lifecycle state: `PLAN_APPROVED`
-- Scope and value: common positions for the mode switch and toolbar
-  controls, unit tree, and unit details, with selection, focus, and
-  mode-local behavior preserved when switching. The three regions share
-  one composition so that the switch changes their active mode together.
-- Acceptance: [SVC-1 through SVC-4](SPECS.md#requirements-and-acceptance);
-  see [traceability](TRACEABILITY.md). In each mode, its keyboard-accessible
-  controls occupy the same shell regions and no inactive menu, dialog, or
-  action can receive focus or intercept input.
-- Stack layer: layer 1 above. Compare implementation with its committed
-  planning head. Publish after the independent review and explicit
-  Completion Approval. Current-head GitHub and Cloud checks are pending.
+- Scope and value: stable viewer regions, shared presentation and common
+  actions for List and Flow. Preserve existing search behavior during this
+  slice so it is usable before SVC-S2.
+- Acceptance: SVC-1 through SVC-5 and SVC-7 in
+  [requirements](SPECS.md#requirements-and-acceptance). Only active controls
+  are operable. Both views use the shared definitions named in Solution Shape.
+- Stack layer: layer 1 above. After approval, verify the complete revised
+  slice against the committed replan. Publish after independent review and
+  explicit Completion Approval; GitHub and Cloud checks follow publication.
 - Dependencies: the existing Unified Viewer handshake and stable-path
   reveal; the existing standalone entries. No new dependencies.
 
@@ -78,10 +110,34 @@ Apply [Human Approval](../../README.md#human-approval) and the
 
 - The Unified Viewer presentation owns placement and active-mode exposure.
   Add `UnifiedViewerLayout.tsx` as the private composition for fixed toolbar,
-  tree, detail, and central content regions. Render the mode-switch group
-  in that toolbar ahead of active search and controls. Use existing MUI
-  primitives, tokens, and existing regional labels. Keep the toolbar usable
-  when it wraps, and keep tree/detail responsive collapse behavior.
+  tree, detail, and central content regions. Share one `ViewerToolbar`
+  component for MUI AppBar/Toolbar styling, semantic frame and layout.
+  Render it once in the Unified Viewer with the mode-switch group before
+  active search and controls. Each standalone header renders that same
+  frame inline. Embedded headers supply controls and existing overlay
+  ownership through the stable mode regions. Use existing MUI primitives,
+  tokens, and regional labels; preserve wrapping and focus order.
+- A shared, localized export control group in the toolbar contains the active
+  view's copy/save controls. List owns CSV from its current rows and visible
+  columns; Flow owns SVG/PNG from rendered nodes, edges, and graph scope.
+  Formats, filenames, clipboard and save paths, host/browser fallbacks and
+  availability remain adapter inputs. The shared group never invokes an
+  inactive producer or constructs a hidden export view.
+- Centralize the definition action label, icon, and availability
+  presentation in the shared detail action construction. In Unified
+  Viewer resolve the selected path against the existing definition DTOs
+  and use one shell-owned definition dialog and lifecycle. Keep active
+  viewer callbacks for selection and focus return; revision change or
+  mode deactivation dismisses the dialog. Standalone retains its current
+  local definition action placement and unavailable state.
+- Route equivalent Open in List/Flow controls through the same
+  mode-target action and stable-path switch at the shell for embedded
+  views. Standalone keeps its host counterpart requests. Reuse the
+  shared tree and detail controls for collapse and focus return.
+  Scope-opening in Flow, table column profiles/counts, and graph viewport,
+  minimap and nested-state controls keep their own renderer inputs.
+  The current viewers have no equivalent source-jump/copy-path controls
+  to consolidate. SVC-S3 addresses selected-unit relationship focus.
 - In the embedded header, replace the search field's `32vw` cap with a
   responsive search row that has room for editable text, the result
   counter, previous and next, and clear. Let adjacent toolbar controls
@@ -92,8 +148,30 @@ Apply [Human Approval](../../README.md#human-approval) and the
   targets for each mode's toolbar, tree, and detail. Use React DOM portals
   from each mode into the fixed layout, preserving its React context and
   component-local search text, tree expansion, and detail collapse.
-  The standalone branches keep rendering their own controls inline.
-  Keep the existing shared search, tree, and detail components in use.
+  Keep existing `HeaderSearchControl`, `UnitTreeSelector`, and
+  `SharedUnitDetailPane` in use. Separate mounted mode controls preserve
+  mode-local state and can use the same component implementation.
+- Share search result-counter formatting and previous/next accessibility
+  labels in `headerSearchControlModel.ts`. List and Flow supply their
+  existing mode-specific placeholder and helper text, matching logic,
+  result order, navigation, and clear actions.
+- Share comment, absolute-path and parent row assembly, relationship count
+  rows, and the schedule/wait/nested status chip builders in
+  `unitDetailPresentation.ts`. Use a small presentation input for common
+  fields and existing pane row/chip types. Each mode supplies its current
+  parent display value; Flow appends its search/focus chips, and existing
+  selectors, labels, and action availability remain with the modes.
+- Share the exact root-jobnet check via `unitTreeSelection.ts` in
+  `TableContents`, `FlowSelector`, Unified Viewer mode availability,
+  initial Flow scope selection, and the Flow toolbar's current-unit label.
+  Tree components keep each mode's existing reveal and scope actions;
+  the predicate only uses current presentation fields.
+- Existing matching semantics, base controls, and display formatting are
+  intentionally preserved where they differ. Do not add an orchestration
+  service, generic layout framework, shared search controller, or cross-mode
+  tree/detail state migration. Sharing another UI primitive would retain
+  the duplicated policy and row construction; consolidating the controllers
+  would widen state ownership and regression scope.
 - Expose only the active mode's content in each common region. Keep
   inactive region content mounted but hidden, inert, and out of layout
   and the accessibility tree. Gate and dismiss body-portaled overlays on
@@ -124,7 +202,8 @@ Apply [Human Approval](../../README.md#human-approval) and the
 ### Impact and production readiness
 
 - Direct: Unified Viewer region placement, active visibility and focus,
-  responsive layout, and header/body composition used by both modes.
+  responsive layout, shared toolbar frame, search navigation presentation,
+  detail presentation, and tree root eligibility used by both modes.
 - Transitive: standalone entry points consume the same contents; List
   column profiles, CSV, visible counts, virtualized scrolling and keyboard
   focus, and Flow scope, renderer fit, nested expansion, relationship focus,
@@ -138,8 +217,9 @@ Apply [Human Approval](../../README.md#human-approval) and the
   hidden measurement and virtualized scrolling.
 - Compatibility: keep desktop, web and `engines.vscode` `^1.75.0`.
   React portals and MUI stay inside browser-safe presentation. No parser,
-  Node, generated output, manifest, localization catalog, bootstrap,
-  domain, use-case implementation, or telemetry schema change.
+  Node, generated output, manifest, bootstrap, domain, or telemetry schema
+  change. Localize the export region and common-action labels in existing
+  English and Japanese message catalogs.
   Preserve existing mode-specific host message and telemetry behavior.
 
 ### Exact proposed paths
@@ -152,18 +232,31 @@ Product and user-facing change record:
 - `src/presentation/webview/editor/shared/HeaderSearchControl.tsx`
 - `src/presentation/webview/editor/shared/HeaderSearchField.tsx`
 - `src/presentation/webview/editor/shared/headerSearchControlModel.ts`
+- `src/presentation/webview/editor/shared/ViewerToolbar.tsx` (new)
+- `src/presentation/webview/editor/shared/unitDetailPresentation.ts` (new)
+- `src/presentation/webview/editor/shared/unitTreeSelection.ts`
 - `src/presentation/webview/editor/ajsTable/TableContents.tsx`
 - `src/presentation/webview/editor/ajsTable/Header.tsx`
 - `src/presentation/webview/editor/ajsTable/DisplayColumnSelector.tsx`
+- `src/presentation/webview/editor/ajsTable/UnitListDetailPanel.tsx`
 - `src/presentation/webview/editor/ajsFlow/FlowContents.tsx`
 - `src/presentation/webview/editor/ajsFlow/Header.tsx`
+- `src/presentation/webview/editor/ajsFlow/FlowSelector.tsx`
+- `src/presentation/webview/editor/ajsFlow/flowHeaderPresentation.ts`
+- `src/presentation/webview/editor/ajsFlow/flowNodeDetailPresentation.ts`
+- `src/presentation/webview/editor/ajsFlow/FlowNodeDetailPanel.tsx`
+- `src/presentation/webview/editor/ajsFlow/useFlowViewerEffects.ts`
+- `src/resource/i18n/message_en.ts`
+- `src/resource/i18n/message_ja.ts`
 - `src/presentation/webview/editor/UnitDefinitionDialog.tsx`
 - `CHANGELOG.md`
 
 Restrict the column selector and definition dialog paths to embedded overlay
-dismissal/focus handling if needed. Restrict the shared search changes to
-embedded sizing and shortcut eligibility. Keep the existing matching,
-result navigation and default standalone behavior.
+dismissal/focus handling and Unified dialog ownership. Restrict SVC-S1
+search changes to embedded sizing, shortcut eligibility, and canonical
+navigation labels/counter formatting. Keep existing matching behavior
+in Unified Viewer and both standalone viewers through SVC-S1. SVC-S2
+migrates all three entry points to the shared policy.
 Restrict the changelog edit to the observable Phase 2 change.
 
 Validation support:
@@ -172,12 +265,36 @@ Validation support:
 - `src/test/suite/tableShellIntegration.test.ts`
 - `src/test/suite/flowContentsIntegration.test.ts`
 - `src/test/support/unifiedViewerWorkbench.ts`
+- `src/test/suite/flowNodeDetail.test.ts`
+- `src/test/suite/showUnitDefinitionInteraction.test.ts`
 
 SDD record updates during the slice are limited to this feature's
 `TASKS.md` and `TRACEABILITY.md`. No other feature is in scope.
 
 ### Required validation
 
+- For SVC-5, independently inspect definitions and direct call sites:
+  one shared toolbar implementation used by Unified Viewer and both
+  standalone headers; one navigation-label/counter builder; one shared
+  builder per detail row/count/chip group; one root-jobnet predicate at the
+  five named presentation consumers. The duplicate definitions in
+  those consumers must be removed. Count feature-specific overlaps disposed
+  and verify the remaining mode-specific UI roles; total line count alone
+  cannot establish this acceptance.
+- Add assertions for a single toolbar frame that retains its identity and
+  contains the mode switch and active controls in Unified Viewer, plus
+  one inline frame for each standalone path. Exercise common accessible
+  navigation labels and result counts alongside mode-specific controls.
+  Check shared detail ordering, localized labels, comment fallback,
+  zero relationship counts and chip activity, preserving parent values and
+  Flow-only affordances. Cover root-jobnet eligibility and use existing
+  tree scope activation, keyboard and round-trip tests for distinct mode
+  behavior. Assert unchanged copy/save payload and availability for CSV,
+  SVG and PNG under the common export group. Exercise identical Unified
+  definition enablement, keyboard and pointer action, focus return,
+  replacement/dismissal, and mode-target navigation without host requests.
+  Keep intermediate independent search state and overlay dismissal coverage
+  until superseded by SVC-S2.
 - Add integration coverage before the structural change. Exercise common
   region identity across both modes, one accessible tree/search/details
   context, independent search and detail/tree state, active-only actions,
@@ -219,13 +336,255 @@ SDD record updates during the slice are limited to this feature's
   avoids changes to shared host contracts, extension entry points and
   parser/configuration surfaces.
 
+## Implementation Slice SVC-S2: Search the loaded definition
+
+- Lifecycle state: `PLAN_APPROVED`
+- Value and acceptance: deliver SVC-6 through one canonical search used by
+  Unified Viewer and standalone List/Flow. Unified mode switches share one
+  session; standalone panels are independent. Retain SVC-1 through SVC-5
+  and SVC-7. Dependency: SVC-S1 committed/published and exact-head gates
+  green; no hidden Flow initialization.
+- Layer: layer 2 and its comparison base in Native Stack References.
+- Keep the three entry points in the same search slice. Introducing the
+  canonical matcher without switching all consumers would leave two
+  observable search policies. The broad boundary is limited to search
+  replacement, navigation wiring, and superseded search fixture contracts.
+
+### SVC-S2 Solution Shape and impact
+
+- Add a pure application search function in `searchDefinitionUnits.ts`.
+  Consume the existing unit DTO tree; return ordered stable paths and names.
+  Match each literal substring against individual fields, preserving
+  internal whitespace and treating punctuation as literal. Visit children in
+  input order using an iterative stack and evaluate each stable path at most
+  once per query. Consume accepted, validated document data and avoid
+  deriving results from TanStack or graph projection state. Bound output
+  by the number of units, memoize by document/revision and normalized query,
+  and avoid recomputation on a view switch or moving the cursor.
+- A single `useViewerSearch.ts` controller owns submitted query and current
+  path. Instantiate it once in the Unified shell and once per standalone
+  panel. Use the same existing `HeaderSearchControl` in every entry point
+  for draft text, shortcut and events; in Unified it stays mounted across
+  mode changes. Standalone List uses its normalized List unit tree; Flow
+  uses the validated Flow document's complete `rootUnits`. Both DTO inputs
+  include the same name/path/comment/parameter fields. Shared query and
+  result DTOs need no mode flags, projected-cell data or parser data.
+  Enter submits a changed normalized query or moves next on the same one;
+  Shift+Enter moves previous for the same query. A changed query selects
+  first even with Shift+Enter. Blur submits changes without moving the
+  cursor for an unchanged query. Clear and whitespace reset; previous/
+  next wrap. Idle, no results, and unavailable targets use distinct
+  localized feedback and the existing announcement infrastructure. Share
+  document-scope placeholder and result notices across all entry points.
+  Standalone headers keep one active field per panel. Embedded List and Flow
+  mount no search fields and render only the shell's result projection.
+- Use a revision-bound, latest-request stable-path reveal through
+  `EmbeddedViewer`. Mode switches with a current result reveal that same
+  path when possible, otherwise preserve result, index and graph context
+  with an announcement. A deliberate unit selection or counterpart action
+  retains existing navigation and does not alter the search cursor. The
+  existing Flow resolver may choose a valid descendant jobnet scope for a
+  group if the original result can still be revealed in the tree; do not
+  substitute the descendant as the search result. Failed reveals never
+  skip results. If a List filter hides the target, retain the filter and
+  same current result with the unavailable notice. A mode switch with no
+  current match keeps existing selection/navigation behavior.
+- On a valid revision, recompute using the submitted query, keeping the
+  current match if still present; use the first remaining match if the
+  current path is removed. Put the result projection and counter on the
+  same revision. Suppress stale callbacks and stale detail on document
+  replacement; do not steal focus on passive refresh. A delivered
+  `CHANGE_DOCUMENT` with `null` clears the accepted document and stale
+  matches, retains typed and submitted text, and shows unavailability
+  until the next accepted definition. Existing `viewerHostMessages.ts`
+  validation and `viewerEventBridge.ts` dispatch reject malformed
+  envelopes before delivery; no revision, selection, query, result, or
+  cursor changes. Keep transport unchanged. An accepted searchable
+  definition remains searchable when its active renderer cannot reveal a
+  particular result.
+- Pass read-only result membership/current path into List and Flow
+  adapters for row selection and node decoration. Table row emphasis is
+  based on membership; any cell emphasis only annotates matching display
+  text in a matched row and never changes membership. Flow shows matching
+  and current nodes only where rendered. Revealing a standalone Flow
+  result may move to another scope through the existing resolver. Keeping
+  old visible-cell and current-scope engines would produce different
+  answers for the same definition, so remove their matching, cursor and
+  announcement paths. Retain Flow reveal scope/focus and Table grid focus
+  independently of search cursor. Delete retired search-only helpers and
+  tests where covered by the shared boundary; keep reducer coverage for
+  standalone and embedded host reveal, keyboard, and viewport behavior.
+  Avoid package/lockfile and DTO-projection changes unrelated to matching.
+- Record a new normalized, nonempty submitted query once via the existing
+  cataloged viewer search event for the submission mode. Do not emit on
+  switch, refresh, clear or cursor navigation; send no query, path or
+  definition content. No host message, lifecycle API, parser, or dependency
+  change. Single shared controller in Unified Viewer is needed for one
+  cursor and avoids dual matchers synchronizing from incompatible inputs.
+
+### SVC-S2 exact proposed paths
+
+- `src/application/viewer-search/searchDefinitionUnits.ts` (new)
+- `src/presentation/webview/editor/shared/useViewerSearch.ts` (new)
+- `src/presentation/webview/editor/UnifiedViewerApp.tsx`
+- `src/presentation/webview/editor/UnifiedViewerLayout.tsx`
+- `src/presentation/webview/editor/shared/embeddedViewer.ts`
+- `src/presentation/webview/editor/shared/HeaderSearchControl.tsx`
+- `src/presentation/webview/editor/shared/headerSearchControlModel.ts`
+- `src/presentation/webview/editor/ajsTable/Header.tsx`
+- `src/presentation/webview/editor/ajsTable/TableContents.tsx`
+- `src/presentation/webview/editor/ajsTable/VirtualizedTable.tsx`
+- `src/presentation/webview/editor/ajsTable/tableSemanticRenderer.tsx`
+- `src/presentation/webview/editor/ajsTable/tableModel.ts`
+- `src/presentation/webview/editor/ajsTable/tableViewerData.ts`
+- `src/presentation/webview/editor/ajsTable/tableSearchController.ts`
+- `src/presentation/webview/editor/ajsTable/tableSearchState.ts`
+- `src/presentation/webview/editor/ajsTable/globalFilter.ts`
+- `src/presentation/webview/editor/ajsFlow/Header.tsx`
+- `src/presentation/webview/editor/ajsFlow/FlowContents.tsx`
+- `src/presentation/webview/editor/ajsFlow/FlowGraphCanvas.tsx`
+- `src/presentation/webview/editor/ajsFlow/flowHeaderPresentation.ts`
+- `src/presentation/webview/editor/ajsFlow/flowInteractionController.ts`
+- `src/presentation/webview/editor/ajsFlow/flowSearch.ts`
+- `src/presentation/webview/editor/ajsFlow/flowSearchState.ts`
+- `src/presentation/webview/editor/ajsFlow/useFlowSearchState.ts`
+- `src/presentation/webview/editor/ajsFlow/useFlowViewerController.ts`
+- `src/presentation/webview/editor/ajsFlow/useFlowViewerEffects.ts`
+- `src/resource/i18n/message_en.ts`
+- `src/resource/i18n/message_ja.ts`
+- `CHANGELOG.md`
+- `src/test/suite/searchDefinitionUnits.test.ts` (new)
+- `src/test/suite/flowInteractionController.test.ts`
+- `src/test/suite/flowSearch.test.ts`
+- `src/test/suite/flowSearchController.test.ts`
+- `src/test/suite/flowSearchState.test.ts`
+- `src/test/suite/tableSearchController.test.ts`
+- `src/test/suite/tableSearchState.test.ts`
+- `src/test/suite/ajsTableGlobalFilter.test.ts`
+- `src/test/suite/ajsTableHeader.test.ts`
+- `src/test/suite/tableViewerData.test.ts`
+- `src/test/suite/flowScopeState.test.ts`
+- `src/test/suite/flowViewerController.test.ts`
+- `src/test/suite/flowViewerEffects.test.ts`
+- `src/test/suite/accessibilityDom.test.tsx`
+- `src/test/fixtures/accessibilityDeepTreeBrowser.tsx`
+- `src/test/suite/unifiedViewerIntegration.test.tsx`
+- `src/test/suite/tableShellIntegration.test.ts`
+- `src/test/suite/flowContentsIntegration.test.ts`
+- `src/test/support/unifiedViewerWorkbench.ts`
+
+### SVC-S2 required validation
+
+- Pure application boundary: case, trimming, literal punctuation, empty
+  query, name/path/comment/parameter matches, field isolation, root and
+  child order, one match per path across overlapping fields, duplicate
+  handling, and large/deep fixture traversal. Index build remains outside
+  mode-switch and navigation work.
+- Unified integration: one input and shortcut after both modes mount; same
+  query/count/order/current result over both switch directions; next/
+  previous wrap and clear; search with columns hidden, filters/sort and
+  graph scope changed; target outside graph scope, unsupported target,
+  no available Flow view, empty results, rapid request/switch, and valid
+  refresh with retained or removed matches. Through the real event bridge,
+  deliver a null document and verify stale matches clear with query
+  retained and recomputed on recovery; deliver a malformed envelope and
+  verify the previous document and search session stay intact. Check existing
+  selection focus, inactive overlays, and current-view telemetry counting
+  without payload data. Update assertions that previously required two
+  mounted search controls; preserve all other still-applicable SVC-S1 contracts.
+- Open the same definition through both standalone commands and Unified.
+  Assert the same literal fields, ordered results and navigation, including
+  across rendered columns and Flow scopes. Verify independent standalone
+  panels do not share sessions. Check Flow host reveal still reaches its
+  exact target and graph viewport; explicit search navigation retains
+  its own cursor. Assert that editing text does not move scope, that a
+  same-scope search reveal preserves zoom, and that a cross-scope match
+  uses the existing scope transition. Assert all three entry points use the
+  common matcher and controller and no superseded matcher remains reachable.
+- Run SVC-S1 host/build/architecture and quality validation on this layer's
+  patch, including Workbench keyboard/420 CSS px and High Contrast.
+  Existing standalone entry points, render behavior and export actions
+  remain covered; old result-order and scope assertions are replaced
+  with canonical-policy assertions.
+
+## Implementation Slice SVC-S3: Open relationship focus from either mode
+
+- Lifecycle state: `PLAN_APPROVED`
+- Value and acceptance: SVC-8 adds the common entry action to selected
+  List units with usable Flow context and preserves Flow's graph action.
+  Keep all earlier acceptance, including any current search result.
+- Dependency: SVC-S2 committed/published and exact-head gates green.
+  Uses the shared definition/path action boundary from SVC-S1 and
+  revision-bound reveal from SVC-S2. Layer 3 owns final integrated head.
+
+### SVC-S3 Solution Shape and impact
+
+- Extend the existing embedded navigation request with one optional intent
+  for relationship focus; shell routes the action by selected stable path
+  to Flow and owns cancellation on a newer request, document revision,
+  or mode deactivation. Reuse the established resolver and reveal
+  selection path. Only after exact target selection and matching graph
+  node are present in the current scope, request enabled relationship focus
+  from the existing Flow state hook. Consume once after scope reset;
+  enable idempotently instead of toggling. Confirm completion for the
+  latest request only. On failed reveal, absent graph node or unavailable
+  Flow, announce once, keep search context, and do not enable focus on any
+  other unit. A graph target cannot succeed by merely selecting a fallback
+  jobnet or group in the tree.
+- The List action uses an exact selected unit and current graph availability
+  when known; an unprovable target follows the same unavailable handling,
+  without building Flow in the background. Existing standalone List and
+  Flow affordances, Flow focus toggles, edge/node filtering and scope
+  reset continue. Use the existing graph computation and current selection,
+  with no new relationship calculations, host commands, or services.
+- The effect starts only in active Flow. Split completion/rejection in
+  existing controller/hooks and reuse the existing mount and document
+  gates. Keep focus restoration and stale overlay handling. Preserve
+  existing user graph scope and input if there is no legal Flow reveal.
+
+### SVC-S3 exact proposed paths
+
+- `src/presentation/webview/editor/UnifiedViewerApp.tsx`
+- `src/presentation/webview/editor/shared/embeddedViewer.ts`
+- `src/presentation/webview/editor/shared/unitDetailPresentation.ts`
+- `src/presentation/webview/editor/ajsTable/TableContents.tsx`
+- `src/presentation/webview/editor/ajsTable/UnitListDetailPanel.tsx`
+- `src/presentation/webview/editor/ajsFlow/useFlowViewerController.ts`
+- `src/presentation/webview/editor/ajsFlow/useFlowFocusModeState.ts`
+- `src/presentation/webview/editor/ajsFlow/FlowContents.tsx`
+- `src/resource/i18n/message_en.ts`
+- `src/resource/i18n/message_ja.ts`
+- `CHANGELOG.md`
+- `src/test/suite/unifiedViewerIntegration.test.tsx`
+- `src/test/suite/tableShellIntegration.test.ts`
+- `src/test/suite/flowContentsIntegration.test.ts`
+- `src/test/support/unifiedViewerWorkbench.ts`
+
+### SVC-S3 required validation
+
+- Reveal and enable once from a List-selected graph node when Flow mounts
+  lazily and when already mounted, including cross-scope selection.
+  Assert visible existing relationship effect and current search retention.
+  Exercise repeated action, unsupported tree-only target, unavailable
+  Flow, document refresh, intervening ordinary reveal, and quick switching.
+  Verify disabled or unavailable feedback and no focus effect on another
+  unit. Keep standalone and Flow's native toggle behavior.
+- Run the same host/build/architecture and quality gate as SVC-S1 against
+  the exact layer base; close only after final top-head checks and review.
+  All later slices may update only their listed paths and the selected
+  feature's `TASKS.md` and `TRACEABILITY.md`.
+
 ### Validation index
 
-- Implementation identity, evidence, and verdict: pending.
-- Review, Completion Approval, and completion commit: pending.
-- Required GitHub and Qlty Cloud results for the published head: pending.
-- Pending results have no Pass evidence. The implementation agent owns
-  artifact production, with raw files and commands linked here.
+- Prior scoped worktree and host results remain linked in Current state.
+  Preserve relevant tests and use prior results only when checked
+  inputs, coverage, comparison base, and tool conditions still match.
+- Record each layer's required validation and independent review on its
+  exact diff. Run changed-document validation and qlty before review
+  according to the applicable surfaces. Each later layer captures baseline
+  against its own exact predecessor; no earlier PASS transfers by default.
+- Revised Human Approval is recorded. The planning commit is pending.
+  Completion and publication proceed by layer after independent review.
 
 Apply the [Evidence Contract](../../evidence.md#evidence-contract) and the
 [Correction Loop](../../validation.md#correction-loop-for-deterministic-failures).
