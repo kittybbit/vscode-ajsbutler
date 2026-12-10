@@ -68,12 +68,14 @@ export const resolveNextCurrentUnitId = (
   if (prevUnitId) {
     return nextDocument.index.unitById.get(prevUnitId)?.id;
   }
+  let rootJobnetId: string | undefined;
   for (const unit of nextDocument.index.unitById.values()) {
     if (isRootJobnetUnit(unit)) {
-      return unit.id;
+      rootJobnetId = unit.id;
+      break;
     }
   }
-  return undefined;
+  return rootJobnetId;
 };
 
 export const resolveFlowDocumentChange = (
