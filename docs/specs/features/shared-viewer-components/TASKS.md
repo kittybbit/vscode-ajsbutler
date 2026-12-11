@@ -18,7 +18,7 @@
 - Base: `main` at `32dd8a6758afa76901ed863bfec8ed345ab0d6d2`
 - First approved slice: SVC-S1
 - Active slice: SVC-S2 on `codex/shared-viewer-components-search`.
-- Next gate: completion commit and layer 2 PR publication for SVC-S2.
+- Next gate: commit the approved correction and update PR #362.
 - Approved replan commit: `63fdddbe7f68aef480de152caf74e75785c4c24e`.
 - SVC-S1 independent review: `Ready`, with no actionable findings, on
   substantive snapshot `cf187a77978ccd29a3dbbfb94adba4510846f2784254771ca4bc4702f807f68c`
@@ -58,7 +58,9 @@ Apply the [Lifecycle State Contract](../../README.md#lifecycle-state-contract).
   at `447211da4238dc69eca566ea1212a079b023dbb7`.
   Verify, CodeQL and Qlty Cloud passed on that exact predecessor head.
   See [current predecessor gates](/private/tmp/ajsbutler-svc-s1-sol/cloud-correction/pr361-447211d-predecessor-gates.json).
-  Layer 2 starts from that commit. Layer 2 and 3 publication is pending.
+  Layer 2 was published on [PR #362](https://github.com/kittybbit/vscode-ajsbutler/pull/362).
+  The Cloud correction and its current-head gates are recorded below.
+  Layer 3 publication is pending.
 - Following new Human Approval, Main stages only the three reviewed planning
   documents and approved gate annotations for the replan commit on layer 1.
   The existing product, changelog, and test changes remain unstaged. Verify
@@ -649,6 +651,39 @@ SDD record updates during the slice are limited to this feature's
   reordering, List sort and hidden-comment order, and a single Flow search
   event without content. Refreshed the full host, documentation and Qlty
   checks for the corrected substantive snapshot above.
+
+### SVC-S2 post-publication correction
+
+- Main published the approved SVC-S2 implementation at
+  `a1e982768361a0c9c3dcf97aeae4dbe36b60ea09` on
+  [PR #362](https://github.com/kittybbit/vscode-ajsbutler/pull/362).
+  Qlty Cloud flagged 15 returns in
+  `reduceFlowInteractionState` on that head.
+  See the [PR finding](https://github.com/kittybbit/vscode-ajsbutler/pull/362#issuecomment-7621997739).
+- Solution Shape. The exhaustive Flow reducer dispatches once through
+  a typed table of its existing 15 handlers. The same controller and
+  action types compute the same transitions.
+- The [Verify run](https://github.com/kittybbit/vscode-ajsbutler/actions/runs/48792140729/job/150007723242)
+  closed the VS Code 1.75.0 window during the Workbench parity test,
+  consistent with the smoke watchdog. The Workbench now
+  reselects one source tab for all three viewer commands, avoiding
+  repeated editor setup while retaining the full result-order assertions.
+- The
+  [correction manifest](/private/tmp/ajsbutler-svc-s2-sol/cloud-correction/implementation-manifest.json)
+  records the focused comparison against the published head and the
+  full layer comparison against `447211da4238dc69eca566ea1212a079b023dbb7`.
+  The corrected substantive snapshot is
+  `dcf834e47542ac0ffbfd74dd7eecf5443653696edec7110768609e27f95ed2ff`.
+- Qlty aggregate and official full SARIF passed. The return-count
+  and complexity findings disappeared. The production build, test TypeScript, macOS
+  Desktop Stable, Desktop 1.75.0, headless Chromium Web and zero-violation
+  architecture checks passed on the corrected content.
+- Independent re-review: `Ready`, with no actionable findings, on
+  substantive snapshot `dcf834e47542ac0ffbfd74dd7eecf5443653696edec7110768609e27f95ed2ff`
+  and reviewed metadata snapshot
+  `e29024b7b83844658c55a6917a65d728543e788f43fdb8295ec5eed3de464357`.
+- Scoped Completion Approval was granted in the current conversation for
+  the three reviewed correction paths, correction commit, and PR #362 update.
 
 ## Implementation Slice SVC-S3: Open relationship focus from either mode
 

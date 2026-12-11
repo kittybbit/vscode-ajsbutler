@@ -94,101 +94,106 @@ const mergeExpandedUnitIds = (
   requiredUnitIds: readonly string[],
 ): string[] => [...new Set([...currentUnitIds, ...requiredUnitIds])];
 
+type FlowInteractionReducers = {
+  readonly [Action in FlowInteractionAction as Action["type"]]: (
+    state: FlowInteractionState,
+    action: Action,
+  ) => FlowInteractionState;
+};
+
+const flowInteractionReducers: FlowInteractionReducers = {
+  scopeChanged: (state, action) => changeFlowScope(state, action.currentUnitId),
+  scopeTransitionRequested: (state, action) =>
+    nextGraphFocusRequest(
+      {
+        ...changeFlowScope(state, action.targetScopeUnitId),
+        selectedUnitId: undefined,
+      },
+      {
+        expectedScopeUnitId: action.targetScopeUnitId,
+        selectTarget: true,
+        targetUnitId: action.focusUnitId,
+      },
+    ),
+  expandedUnitIdsChanged: (state, action) => ({
+    ...state,
+    expandedUnitIds: action.expandedUnitIds,
+  }),
+  selectionChanged: (state, action) => ({
+    ...state,
+    selectedUnitId: action.unitId,
+  }),
+  keyboardNavigationRequested: (state, action) => ({
+    ...state,
+    selectedUnitId: action.unitId,
+    selectionFocusRequest: {
+      targetUnitId: action.unitId,
+      version: state.selectionFocusRequest.version + 1,
+    },
+  }),
+  selectionCleared: (state) => ({ ...state, selectedUnitId: undefined }),
+  contextChanged: (state) => ({
+    ...clearPendingFocus(state),
+    expandedUnitIds: [],
+    selectedUnitId: undefined,
+  }),
+  treeSelectionChanged: (state, action) => ({
+    ...state,
+    expandedUnitIds: mergeExpandedUnitIds(
+      state.expandedUnitIds,
+      action.expandedNestedUnitIds,
+    ),
+    selectedUnitId: action.selectedUnitId,
+    selectionFocusRequest: {
+      targetUnitId: action.selectedUnitId,
+      version: state.selectionFocusRequest.version + 1,
+    },
+  }),
+  graphFocusRequested: (state, action) =>
+    nextGraphFocusRequest(state, {
+      expectedScopeUnitId: action.expectedScopeUnitId,
+      selectTarget: action.selectTarget,
+      targetUnitId: action.targetUnitId,
+    }),
+  detailFocusRequested: (state, action) => ({
+    ...state,
+    detailFocusRequestRevision: state.detailFocusRequestRevision + 1,
+    savedGraphFocusUnitId: action.unitId,
+    selectedUnitId: action.unitId,
+  }),
+  detailFocusHandled: (state, action) => ({
+    ...state,
+    detailFocusRequestRevision:
+      state.detailFocusRequestRevision === action.revision
+        ? 0
+        : state.detailFocusRequestRevision,
+  }),
+  selectorFocusRequested: (state, action) => ({
+    ...state,
+    savedGraphFocusUnitId: action.savedGraphFocusUnitId,
+    selectorFocusRequest: {
+      revision: state.selectorFocusRequest.revision + 1,
+      targetUnitId: action.targetUnitId,
+    },
+  }),
+  selectorEscape: (state) =>
+    nextGraphFocusRequest(state, {
+      targetUnitId: state.savedGraphFocusUnitId,
+    }),
+  externalReveal: (state, action) =>
+    revealExternalFlowTarget(state, action.target),
+  pathReveal: (state, action) => applyFlowPathReveal(state, action),
+};
+
 export const reduceFlowInteractionState = (
   state: FlowInteractionState,
   action: FlowInteractionAction,
 ): FlowInteractionState => {
-  switch (action.type) {
-    case "scopeChanged":
-      return changeFlowScope(state, action.currentUnitId);
-    case "scopeTransitionRequested":
-      return nextGraphFocusRequest(
-        {
-          ...changeFlowScope(state, action.targetScopeUnitId),
-          selectedUnitId: undefined,
-        },
-        {
-          expectedScopeUnitId: action.targetScopeUnitId,
-          selectTarget: true,
-          targetUnitId: action.focusUnitId,
-        },
-      );
-    case "expandedUnitIdsChanged":
-      return {
-        ...state,
-        expandedUnitIds: action.expandedUnitIds,
-      };
-    case "selectionChanged":
-      return { ...state, selectedUnitId: action.unitId };
-    case "keyboardNavigationRequested":
-      return {
-        ...state,
-        selectedUnitId: action.unitId,
-        selectionFocusRequest: {
-          targetUnitId: action.unitId,
-          version: state.selectionFocusRequest.version + 1,
-        },
-      };
-    case "selectionCleared":
-      return { ...state, selectedUnitId: undefined };
-    case "contextChanged":
-      return {
-        ...clearPendingFocus(state),
-        expandedUnitIds: [],
-        selectedUnitId: undefined,
-      };
-    case "treeSelectionChanged":
-      return {
-        ...state,
-        expandedUnitIds: mergeExpandedUnitIds(
-          state.expandedUnitIds,
-          action.expandedNestedUnitIds,
-        ),
-        selectedUnitId: action.selectedUnitId,
-        selectionFocusRequest: {
-          targetUnitId: action.selectedUnitId,
-          version: state.selectionFocusRequest.version + 1,
-        },
-      };
-    case "graphFocusRequested":
-      return nextGraphFocusRequest(state, {
-        expectedScopeUnitId: action.expectedScopeUnitId,
-        selectTarget: action.selectTarget,
-        targetUnitId: action.targetUnitId,
-      });
-    case "detailFocusRequested":
-      return {
-        ...state,
-        detailFocusRequestRevision: state.detailFocusRequestRevision + 1,
-        savedGraphFocusUnitId: action.unitId,
-        selectedUnitId: action.unitId,
-      };
-    case "detailFocusHandled":
-      return {
-        ...state,
-        detailFocusRequestRevision:
-          state.detailFocusRequestRevision === action.revision
-            ? 0
-            : state.detailFocusRequestRevision,
-      };
-    case "selectorFocusRequested":
-      return {
-        ...state,
-        savedGraphFocusUnitId: action.savedGraphFocusUnitId,
-        selectorFocusRequest: {
-          revision: state.selectorFocusRequest.revision + 1,
-          targetUnitId: action.targetUnitId,
-        },
-      };
-    case "selectorEscape":
-      return nextGraphFocusRequest(state, {
-        targetUnitId: state.savedGraphFocusUnitId,
-      });
-    case "externalReveal":
-      return revealExternalFlowTarget(state, action.target);
-    case "pathReveal":
-      return applyFlowPathReveal(state, action);
-  }
+  const reduce = flowInteractionReducers[action.type] as (
+    current: FlowInteractionState,
+    input: FlowInteractionAction,
+  ) => FlowInteractionState;
+  return reduce(state, action);
 };
 
 type EmbeddedFlowAction =
