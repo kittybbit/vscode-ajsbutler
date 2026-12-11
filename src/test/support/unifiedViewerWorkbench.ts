@@ -31,7 +31,7 @@ const documentContent = [
   "}",
 ].join("\n");
 
-const showLargeDefinition = async (page: Page): Promise<void> => {
+const showLargeDefinition = async (page: Page): Promise<Locator> => {
   await runWorkbenchCommand(page, "New Untitled Text File");
   const editor = page.locator(".editor-instance .monaco-editor").last();
   await editor.waitFor({ state: "visible" });
@@ -42,6 +42,11 @@ const showLargeDefinition = async (page: Page): Promise<void> => {
   await picker.fill("JP1/AJS");
   await assertQuickInputHasResults(page, "JP1/AJS language mode");
   await page.keyboard.press("Enter");
+  const activeGroup = page.locator(".editor-group-container.active");
+  const sourceTab = activeGroup.getByRole("tab", { selected: true });
+  const label = await sourceTab.getAttribute("aria-label");
+  assert.ok(label, "the definition editor has an accessible tab label");
+  return page.getByRole("tab", { name: label, exact: true });
 };
 
 const readScroll = (scroller: Locator): Promise<number> =>
@@ -584,12 +589,15 @@ const waitForStandaloneViewer = async (
   );
 };
 
-const exerciseStandaloneSearch = async (page: Page): Promise<void> => {
+const exerciseStandaloneSearch = async (
+  page: Page,
+  sourceTab: Locator,
+): Promise<void> => {
   for (const [mode, command, marker] of [
     ["table", "Open JP1/AJS table viewer", en["a11y.table.saveCsv"]],
     ["flow", "Open JP1/AJS flow viewer", en["a11y.flow.controls.hideMinimap"]],
   ] as const) {
-    await showLargeDefinition(page);
+    await sourceTab.click();
     await runWorkbenchCommand(page, command);
     const frame = await waitForStandaloneViewer(page, marker, mode);
     assert.equal(await frame.locator("[data-viewer-region]").count(), 0);
@@ -1091,7 +1099,7 @@ const waitForRevealedFocus = async (
 export const exerciseUnifiedViewerWorkbench = async (
   page: Page,
 ): Promise<void> => {
-  await showLargeDefinition(page);
+  const sourceTab = await showLargeDefinition(page);
   await runWorkbenchCommand(page, "Open JP1/AJS Unified Viewer");
   const frame = await waitForWebviewFrame(page, [listLabel, flowLabel]);
   await exerciseNoRevealRoundTrip(page, frame);
@@ -1157,5 +1165,5 @@ export const exerciseUnifiedViewerWorkbench = async (
     frame.getByRole("button", { name: listLabel, exact: true }),
   );
   await assertDefinitionResultOrder(frame, "table");
-  await exerciseStandaloneSearch(page);
+  await exerciseStandaloneSearch(page, sourceTab);
 };
