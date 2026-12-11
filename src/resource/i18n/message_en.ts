@@ -82,11 +82,14 @@ export const en = {
   "a11y.table.copied": "Copied",
   "a11y.table.closeColumns": "Close column selector.",
   "a11y.table.columnsTitle": "Columns",
-  "a11y.table.search.placeholder": "Search unit list",
-  "a11y.table.search.noResults": "No units match in the list.",
-  "a11y.table.search.matched": "Matched row is selected in the list.",
-  "a11y.table.search.idle":
-    "Search units by visible values, path, comment, or parameter value.",
+  "a11y.search.placeholder": "Search definition",
+  "a11y.search.idle":
+    "Search unit names, paths, comments, or parameter values.",
+  "a11y.search.noResults": "No matching units in the definition.",
+  "a11y.search.matched": "Use Previous and Next to move between matches.",
+  "a11y.search.documentUnavailable": "Definition is unavailable.",
+  "a11y.search.targetUnavailable":
+    "This result cannot be shown in the current view.",
   "a11y.search.clear": "Clear search.",
   "a11y.search.previous": "Previous search result.",
   "a11y.search.next": "Next search result.",
@@ -100,12 +103,6 @@ export const en = {
   "a11y.tree.openScope": "Open {name} as graph scope",
   "a11y.flow.selector": "Unit tree",
   "a11y.flow.selector.collapsed": "Collapsed unit tree",
-  "a11y.flow.search.placeholder": "Search current scope",
-  "a11y.flow.search.noResults": "No units match in the current scope.",
-  "a11y.flow.search.matched":
-    "Matched unit is highlighted in the current scope.",
-  "a11y.flow.search.idle":
-    "Search current scope by unit name, comment, or path.",
   "a11y.flow.detail": "Selected flow node details",
   "a11y.flow.detail.collapsed": "Collapsed selected flow node details",
   "a11y.flow.detail.close": "Close node details",

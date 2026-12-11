@@ -192,8 +192,6 @@ const TableGridFixture = ({ rowCount }: { rowCount: number }) => {
           (row) => row.absolutePath === selectedAbsolutePath,
         )}
         columnVisibility={{}}
-        searchQuery="job-1"
-        parameterSearchValuesByPath={new Map()}
         selectedAbsolutePath={selectedAbsolutePath}
         selectRow={setSelectedAbsolutePath}
         focusUnitTree={() => undefined}

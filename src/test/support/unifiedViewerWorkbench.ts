@@ -17,12 +17,12 @@ const documentContent = [
   "unit=main-net,,jp1admin,;{ty=n;",
   "el=narrowtarget-primary-job,j,+0+0;",
   "el=narrowtarget-secondary-job,j,+240+144;",
-  "unit=narrowtarget-primary-job,,jp1admin,;{ty=j;}",
-  "unit=narrowtarget-secondary-job,,jp1admin,;{ty=j;}",
+  "unit=narrowtarget-primary-job,,jp1admin,;{ty=j;cm=searchtoken-primary;}",
+  "unit=narrowtarget-secondary-job,,jp1admin,;{ty=j;cm=searchtoken-secondary;}",
   "}",
   "unit=rail-branch,,jp1admin,;{ty=n;",
   "el=rail-branch-job,j,+0+0;",
-  "unit=rail-branch-job,,jp1admin,;{ty=j;}",
+  "unit=rail-branch-job,,jp1admin,;{ty=j;cm=searchtoken-branch;}",
   "}",
   ...Array.from(
     { length: 180 },
@@ -353,10 +353,7 @@ const exerciseNarrowSearch = async (frame: Frame): Promise<void> => {
       exact: true,
     });
     await clickWithWorkbenchDiagnostic(frame, switchButton);
-    const toolbar = frame.locator(
-      `[data-viewer-region="toolbar"] [data-viewer-region-mode="${mode}"]`,
-    );
-    const search = toolbar.locator("input[placeholder]");
+    const search = unifiedSearchToolbar(frame).locator("input[placeholder]");
     await search.waitFor({ state: "attached" });
     assert.equal(await switchButton.getAttribute("aria-pressed"), "true");
     const flowSwitch = frame.getByRole("button", {
@@ -417,7 +414,7 @@ const exerciseNarrowSearch = async (frame: Frame): Promise<void> => {
       `${mode} search input has insufficient width: ${JSON.stringify(searchLayout)}`,
     );
 
-    await search.fill("narrowtarget");
+    await search.fill("searchtoken");
     await search.press("Enter");
     const firstResult = frame.locator('[aria-label^="1 / "]');
     let resultTotal: number;
@@ -466,10 +463,8 @@ const exerciseNarrowSearch = async (frame: Frame): Promise<void> => {
   }
 };
 
-const modeSearchToolbar = (frame: Frame, mode: "table" | "flow") =>
-  frame.locator(
-    `[data-viewer-region="toolbar"] [data-viewer-region-mode="${mode}"]`,
-  );
+const unifiedSearchToolbar = (frame: Frame) =>
+  frame.locator('[data-viewer-region="toolbar"]');
 
 const assertModeSearchContext = async (
   frame: Frame,
@@ -477,7 +472,7 @@ const assertModeSearchContext = async (
   query: string,
   target: string,
 ): Promise<void> => {
-  const toolbar = modeSearchToolbar(frame, mode);
+  const toolbar = unifiedSearchToolbar(frame);
   const search = toolbar.locator("input[placeholder]");
   await search.waitFor({ state: "visible" });
   assert.equal(await search.inputValue(), query);
@@ -498,10 +493,108 @@ const submitModeSearch = async (
   query: string,
   target: string,
 ): Promise<void> => {
-  const search = modeSearchToolbar(frame, mode).locator("input[placeholder]");
+  const search = unifiedSearchToolbar(frame).locator("input[placeholder]");
   await search.fill(query);
   await search.press("Enter");
   await assertModeSearchContext(frame, mode, query, target);
+};
+
+const exerciseCollapsedFlowGroupSearch = async (
+  frame: Frame,
+): Promise<void> => {
+  await clickWithWorkbenchDiagnostic(
+    frame,
+    frame.getByRole("button", { name: flowLabel, exact: true }),
+  );
+  await ensureTreeExpanded(frame, false);
+  const search = unifiedSearchToolbar(frame).getByPlaceholder(
+    en["a11y.search.placeholder"],
+  );
+  await search.fill("/unified-check");
+  await search.press("Enter");
+  const result = frame.locator('[aria-label^="1 / "]');
+  await result.waitFor({ state: "visible" });
+  const position = await result.getAttribute("aria-label");
+  await frame.waitForFunction(
+    () =>
+      document.activeElement
+        ?.closest('[role="treeitem"]')
+        ?.getAttribute("data-unit-tree-unit-id") === "/unified-check",
+  );
+  assert.equal(await result.getAttribute("aria-label"), position);
+  await search.fill("");
+  await search.press("Enter");
+};
+
+const assertDefinitionResultOrder = async (
+  frame: Frame,
+  mode: "table" | "flow",
+): Promise<void> => {
+  const search = frame.getByPlaceholder(en["a11y.search.placeholder"]);
+  assert.equal(await search.inputValue(), "");
+  await search.fill("searchtoken");
+  for (const [index, name] of [
+    "narrowtarget-primary-job",
+    "narrowtarget-secondary-job",
+    "rail-branch-job",
+  ].entries()) {
+    await search.press("Enter");
+    await frame.locator(`[aria-label="${index + 1} / 3"]`).waitFor();
+    const result =
+      mode === "table"
+        ? frame
+            .locator('[data-search-current="true"]')
+            .getByRole("gridcell", { name, exact: true })
+        : frame.getByRole("group", { name, exact: true });
+    await result.waitFor({ state: "visible" });
+  }
+};
+
+const waitForStandaloneViewer = async (
+  page: Page,
+  marker: string,
+  mode: "table" | "flow",
+): Promise<Frame> => {
+  const deadline = Date.now() + 20_000;
+  while (Date.now() < deadline) {
+    for (const frame of page.frames()) {
+      const markerButton = frame.getByRole("button", {
+        name: marker,
+        exact: true,
+      });
+      const firstUnit = frame.getByRole(
+        mode === "table" ? "gridcell" : "group",
+        {
+          name: "narrowtarget-primary-job",
+          exact: true,
+        },
+      );
+      try {
+        if (await frame.locator("[data-viewer-region]").count()) continue;
+        if ((await markerButton.isVisible()) && (await firstUnit.isVisible()))
+          return frame;
+      } catch {
+        // The workbench can detach a webview while opening the standalone panel.
+      }
+    }
+    await new Promise<void>((resolve) => setTimeout(resolve, 100));
+  }
+  throw new Error(
+    `Timed out waiting for the standalone viewer with "${marker}".`,
+  );
+};
+
+const exerciseStandaloneSearch = async (page: Page): Promise<void> => {
+  for (const [mode, command, marker] of [
+    ["table", "Open JP1/AJS table viewer", en["a11y.table.saveCsv"]],
+    ["flow", "Open JP1/AJS flow viewer", en["a11y.flow.controls.hideMinimap"]],
+  ] as const) {
+    await showLargeDefinition(page);
+    await runWorkbenchCommand(page, command);
+    const frame = await waitForStandaloneViewer(page, marker, mode);
+    assert.equal(await frame.locator("[data-viewer-region]").count(), 0);
+    await assertDefinitionResultOrder(frame, mode);
+  }
 };
 
 const ensureTreeExpanded = async (
@@ -689,23 +782,25 @@ const exerciseModeRoundTripState = async (frame: Frame): Promise<void> => {
     name: flowLabel,
     exact: true,
   });
-  const listQuery = "narrowtarget-primary-job";
-  const flowQuery = "narrowtarget-secondary-job";
+  const listQuery = "searchtoken-primary";
+  const flowQuery = "searchtoken-secondary";
+  const listTarget = "narrowtarget-primary-job";
+  const flowTarget = "narrowtarget-secondary-job";
 
   await clickWithWorkbenchDiagnostic(frame, listSwitch);
-  await submitModeSearch(frame, "table", listQuery, listQuery);
+  await submitModeSearch(frame, "table", listQuery, listTarget);
   await ensureTreeExpanded(frame, true);
   await expandTreeBranch(frame, "table", "rail-branch", "rail-branch-job");
-  await collapseSelectedDetail(frame, "table", listQuery);
+  await collapseSelectedDetail(frame, "table", listTarget);
   await expandSelectedDetail(frame, "table");
 
   await clickWithWorkbenchDiagnostic(frame, flowSwitch);
-  await submitModeSearch(frame, "flow", flowQuery, flowQuery);
+  await submitModeSearch(frame, "flow", flowQuery, flowTarget);
   await ensureTreeExpanded(frame, false);
-  await collapseSelectedDetail(frame, "flow", flowQuery);
+  await collapseSelectedDetail(frame, "flow", flowTarget);
 
   await clickWithWorkbenchDiagnostic(frame, listSwitch);
-  await assertModeSearchContext(frame, "table", listQuery, listQuery);
+  await assertModeSearchContext(frame, "table", flowQuery, flowTarget);
   await assertTreeExpanded(frame, true);
   await assertTreeBranchExpanded(
     frame,
@@ -716,21 +811,15 @@ const exerciseModeRoundTripState = async (frame: Frame): Promise<void> => {
   await assertDetailExpanded(frame, "table");
 
   await clickWithWorkbenchDiagnostic(frame, flowSwitch);
-  await assertModeSearchContext(frame, "flow", flowQuery, flowQuery);
+  await assertModeSearchContext(frame, "flow", flowQuery, flowTarget);
   await assertTreeExpanded(frame, false);
   await assertDetailCollapsed(frame, "flow");
 
-  const flowSearch = modeSearchToolbar(frame, "flow").locator(
-    "input[placeholder]",
-  );
-  await flowSearch.fill("");
-  await flowSearch.press("Enter");
+  const search = unifiedSearchToolbar(frame).locator("input[placeholder]");
+  await search.fill("");
+  await search.press("Enter");
   await clickWithWorkbenchDiagnostic(frame, listSwitch);
-  const listSearch = modeSearchToolbar(frame, "table").locator(
-    "input[placeholder]",
-  );
-  await listSearch.fill("");
-  await listSearch.press("Enter");
+  assert.equal(await search.inputValue(), "");
 };
 
 const exerciseNarrowTableDetailFocus = async (frame: Frame): Promise<void> => {
@@ -1054,6 +1143,7 @@ export const exerciseUnifiedViewerWorkbench = async (
       );
     }
     await exerciseNarrowSearch(frame);
+    await exerciseCollapsedFlowGroupSearch(frame);
   } finally {
     await iframe.evaluate((element, style) => {
       const iframeElement = element as HTMLElement;
@@ -1062,4 +1152,10 @@ export const exerciseUnifiedViewerWorkbench = async (
     }, originalIframeStyle);
     await page.setViewportSize(originalViewport);
   }
+  await clickWithWorkbenchDiagnostic(
+    frame,
+    frame.getByRole("button", { name: listLabel, exact: true }),
+  );
+  await assertDefinitionResultOrder(frame, "table");
+  await exerciseStandaloneSearch(page);
 };

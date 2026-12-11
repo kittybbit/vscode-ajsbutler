@@ -4,7 +4,7 @@ import type { VisibilityState } from "@tanstack/table-core";
 import { ListRange, TableVirtuoso } from "react-virtuoso";
 import type { TableRowView } from "./tableViewerData";
 import TableHeader from "./TableHeader";
-import type { ParameterSearchValuesByPath } from "./globalFilter";
+import type { ViewerSearchProjection } from "../shared/useViewerSearch";
 import type {
   TableGridFocus,
   TableGridFocusRequest,
@@ -17,11 +17,7 @@ import {
   type VirtualizedTableContext,
 } from "./tableSemanticRenderer";
 
-export {
-  getSearchHitCellSx,
-  tableGridFocusSx,
-  tableRowStateSx,
-} from "./tableSemanticRenderer";
+export { tableGridFocusSx, tableRowStateSx } from "./tableSemanticRenderer";
 
 type VirtualizedTableProps = {
   embedded?: boolean;
@@ -29,8 +25,7 @@ type VirtualizedTableProps = {
   rows: Row<TableRowView>[];
   rowIndex?: number;
   columnVisibility: VisibilityState;
-  searchQuery: string;
-  parameterSearchValuesByPath: ParameterSearchValuesByPath;
+  search?: ViewerSearchProjection;
   selectedAbsolutePath?: string;
   selectRow: (absolutePath: string) => void;
   commitFocusedRow?: (absolutePath?: string) => string | undefined;
@@ -76,8 +71,7 @@ const VirtualizedTable: FC<VirtualizedTableProps> = ({
   rows,
   rowIndex,
   columnVisibility,
-  searchQuery,
-  parameterSearchValuesByPath,
+  search,
   selectedAbsolutePath,
   selectRow,
   commitFocusedRow: commitFocusedRowProp,
@@ -155,6 +149,7 @@ const VirtualizedTable: FC<VirtualizedTableProps> = ({
       rowIndex,
       selectedAbsolutePath,
       gridAriaLabel,
+      search,
     }),
     [
       columnVisibilityRevision,
@@ -163,6 +158,7 @@ const VirtualizedTable: FC<VirtualizedTableProps> = ({
       rows.length,
       selectedAbsolutePath,
       gridAriaLabel,
+      search,
       visibleColumnIds.length,
     ],
   );
@@ -173,8 +169,6 @@ const VirtualizedTable: FC<VirtualizedTableProps> = ({
         renderVisibleTableCell({
           cell,
           row: data,
-          searchQuery,
-          parameterSearchValuesByPath,
           getCurrentFocus,
           rowIndex: headerGroups.length + index + 1,
           visibleColumnIds,
@@ -191,9 +185,7 @@ const VirtualizedTable: FC<VirtualizedTableProps> = ({
       handleGridKeyDown,
       handleGridPointerDown,
       headerGroups.length,
-      parameterSearchValuesByPath,
       registerFocusElement,
-      searchQuery,
       visibleColumnIds,
     ],
   );

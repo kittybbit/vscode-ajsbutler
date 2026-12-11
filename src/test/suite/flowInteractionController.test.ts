@@ -2,13 +2,8 @@ import * as assert from "assert";
 import {
   createInitialFlowInteractionState,
   reduceFlowInteractionState,
+  reduceFlowViewerInteraction,
 } from "../../presentation/webview/editor/ajsFlow/flowInteractionController";
-
-const searchResult = {
-  matchedUnitId: "leaf",
-  matchedUnitIds: ["child", "leaf"],
-  expandedAncestorUnitIds: ["child"],
-};
 
 const revealTarget = {
   absolutePath: "/root/child/leaf",
@@ -18,85 +13,55 @@ const revealTarget = {
 };
 
 suite("Flow interaction controller", () => {
-  test("applies a matched search as one scope-local transition", () => {
-    const state = reduceFlowInteractionState(
-      createInitialFlowInteractionState(),
-      { type: "searchSubmitted", query: " leaf ", result: searchResult },
-    );
-
-    assert.deepStrictEqual(state, {
-      currentUnitId: undefined,
-      expandedUnitIds: ["child"],
-      preserveSearchOnNextScopeChange: false,
-      graphFocusRequest: { revision: 0 },
-      detailFocusRequestRevision: 0,
-      selectorFocusRequest: { revision: 0 },
-      selectionFocusRequest: { version: 0 },
-      searchState: {
-        query: "leaf",
-        matchedUnitIds: ["child", "leaf"],
-        searchedUnitId: "leaf",
-        focusRequestVersion: 1,
-      },
-    });
-  });
-
-  test("keeps search navigation and clear transitions deterministic", () => {
-    const submitted = reduceFlowInteractionState(
-      createInitialFlowInteractionState(),
-      { type: "searchSubmitted", query: "leaf", result: searchResult },
-    );
-    const navigated = reduceFlowInteractionState(submitted, {
-      type: "searchNavigated",
-      direction: "next",
-    });
-    const cleared = reduceFlowInteractionState(navigated, {
-      type: "searchCleared",
-    });
-
-    assert.strictEqual(navigated.searchState.searchedUnitId, "child");
-    assert.strictEqual(navigated.searchState.focusRequestVersion, 2);
-    assert.deepStrictEqual(cleared.searchState, {
-      matchedUnitIds: [],
-      focusRequestVersion: 2,
-    });
-    assert.deepStrictEqual(cleared.expandedUnitIds, ["child"]);
-  });
-
-  test("applies external reveal and preserves its expanded ancestors once", () => {
+  test("preserves external reveal scope, ancestors and exact viewport target", () => {
     const revealed = reduceFlowInteractionState(
       createInitialFlowInteractionState(),
       { type: "externalReveal", target: revealTarget },
     );
-    const preserved = reduceFlowInteractionState(revealed, {
-      type: "scopeReset",
-    });
-    const reset = reduceFlowInteractionState(preserved, {
-      type: "scopeReset",
-    });
-
     assert.strictEqual(revealed.currentUnitId, "child");
     assert.deepStrictEqual(revealed.expandedUnitIds, ["nested"]);
-    assert.strictEqual(revealed.searchState.searchedUnitId, "leaf");
-    assert.strictEqual(revealed.preserveSearchOnNextScopeChange, true);
-    assert.deepStrictEqual(preserved.expandedUnitIds, ["nested"]);
-    assert.strictEqual(preserved.searchState.searchedUnitId, "leaf");
-    assert.strictEqual(preserved.preserveSearchOnNextScopeChange, false);
-    assert.deepStrictEqual(reset.expandedUnitIds, []);
-    assert.deepStrictEqual(reset.searchState.matchedUnitIds, []);
-  });
-
-  test("does not leave a one-shot preserve intent when revealing in the same scope", () => {
-    const initial = {
-      ...createInitialFlowInteractionState(),
-      currentUnitId: "child",
-    };
-    const revealed = reduceFlowInteractionState(initial, {
-      type: "externalReveal",
-      target: revealTarget,
+    assert.deepStrictEqual(revealed.revealFocusRequest, {
+      targetUnitId: "leaf",
+      version: 1,
     });
 
-    assert.strictEqual(revealed.preserveSearchOnNextScopeChange, false);
+    const changed = reduceFlowInteractionState(revealed, {
+      type: "scopeChanged",
+      currentUnitId: "other",
+    });
+    assert.deepStrictEqual(changed.expandedUnitIds, []);
+    assert.deepStrictEqual(changed.revealFocusRequest, { version: 1 });
+  });
+
+  test("search reveals the exact path while retaining same-scope expansions", () => {
+    const selected = reduceFlowViewerInteraction(
+      {
+        ...createInitialFlowInteractionState(),
+        currentUnitId: "child",
+        expandedUnitIds: ["already-expanded"],
+      },
+      {
+        type: "pathReveal",
+        source: "search",
+        target: revealTarget,
+        unitById: new Map(),
+      },
+    );
+    assert.strictEqual(selected.currentUnitId, "child");
+    assert.strictEqual(selected.selectedUnitId, "leaf");
+    assert.deepStrictEqual(selected.expandedUnitIds, [
+      "already-expanded",
+      "nested",
+    ]);
+    assert.deepStrictEqual(selected.revealFocusRequest, {
+      targetUnitId: "leaf",
+      version: 1,
+    });
+    assert.deepStrictEqual(selected.graphFocusRequest, { revision: 0 });
+    const deactivated = reduceFlowViewerInteraction(selected, {
+      type: "embeddedDeactivated",
+    });
+    assert.deepStrictEqual(deactivated.revealFocusRequest, { version: 1 });
   });
 
   test("keeps selection and cross-region focus intents distinct", () => {

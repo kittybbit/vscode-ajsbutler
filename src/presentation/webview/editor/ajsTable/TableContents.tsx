@@ -19,7 +19,6 @@ import { Row, SortingState, VisibilityState } from "@tanstack/table-core";
 import { UnitDefinitionDialogDto } from "../../../../application/unit-definition/buildUnitDefinition";
 import { isRootJobnetUnit } from "../shared/unitTreeSelection";
 import { useMyAppContext } from "../MyContexts";
-import { ParameterSearchValuesByPath } from "./globalFilter";
 import Header from "./Header";
 import VirtualizedTable from "./VirtualizedTable";
 import UnitDefinitionDialog from "../UnitDefinitionDialog";
@@ -38,11 +37,6 @@ import {
   selectUnitTreeUnitInTable,
 } from "./navigation";
 import type { TableGridFocusRequest } from "./tableNavigationModel";
-import type {
-  TableSearchDirection,
-  TableSearchState,
-} from "./tableSearchState";
-import { getTableSearchResultPosition } from "./tableSearchState";
 import UnitListDetailPanel from "./UnitListDetailPanel";
 import {
   createUnitListDetailResolver,
@@ -54,10 +48,12 @@ import {
   useTableSelectionActions,
 } from "./tableRowReveal";
 import {
-  useTableSearchAnnouncement,
-  useTableSearchController,
-} from "./tableSearchController";
-import { useTableModelSetup } from "./tableModel";
+  useViewerSearch,
+  type ViewerSearch,
+  type ViewerSearchProjection,
+} from "../shared/useViewerSearch";
+import { HeaderSearchControl } from "../shared/HeaderSearchControl";
+import { revealCurrentTablePath, useTableModelSetup } from "./tableModel";
 import {
   createTableViewerData,
   findSelectedUnitId,
@@ -81,17 +77,12 @@ import {
   unitInformationMessage,
 } from "../unitInformationLocalization";
 import {
-  useEmbeddedReveal,
+  useViewerPathReveal,
   useEmbeddedSelection,
   isEmbeddedViewerActive,
   type EmbeddedViewer,
 } from "../shared/embeddedViewer";
 import type { TableGridFocus } from "./tableNavigationModel";
-
-export type AjsTableSearchState = {
-  query: string;
-  parameterSearchValuesByPath: ParameterSearchValuesByPath;
-};
 
 type TableDocumentState = {
   viewerData: TableViewerData;
@@ -107,20 +98,14 @@ type TableViewerShellProps = {
   table: ReactTable<TableRowView>;
   rows: Row<TableRowView>[];
   totalRowCount: number;
-  searchQuery: string;
-  searchState: TableSearchState;
-  onSearchNavigate: (query: string, direction: TableSearchDirection) => void;
-  onSearchSubmit: (query: string) => void;
-  onSearchClear: () => void;
+  searchControl?: React.ReactNode;
+  search: ViewerSearchProjection;
   rowIndex: number | undefined;
   columnVisibility: VisibilityState;
-  parameterSearchValuesByPath: ParameterSearchValuesByPath;
   closeDetailPane: VoidFunction;
   detailFocusRequestRevision: number;
   dialogData: UnitDefinitionDialogDto | undefined;
-  setDialogData: React.Dispatch<
-    React.SetStateAction<UnitDefinitionDialogDto | undefined>
-  >;
+  setDialogData: (data?: UnitDefinitionDialogDto) => void;
   selectedAbsolutePath: string | undefined;
   selectedDetail: ReturnType<typeof resolveUnitListDetail>;
   selectedUnitId: string | undefined;
@@ -229,14 +214,10 @@ const TableViewerShell = ({
   table,
   rows,
   totalRowCount,
-  searchQuery,
-  searchState,
-  onSearchNavigate,
-  onSearchSubmit,
-  onSearchClear,
+  searchControl,
+  search,
   rowIndex,
   columnVisibility,
-  parameterSearchValuesByPath,
   closeDetailPane,
   detailFocusRequestRevision,
   dialogData,
@@ -270,11 +251,7 @@ const TableViewerShell = ({
       active={isEmbeddedViewerActive(embedding)}
       table={table}
       columnVisibility={columnVisibility}
-      searchedAbsolutePath={searchState.searchedAbsolutePath}
-      searchResultPosition={getTableSearchResultPosition(searchState)}
-      onSearchNavigate={onSearchNavigate}
-      onSearchSubmit={onSearchSubmit}
-      onSearchClear={onSearchClear}
+      searchControl={searchControl}
       onCopied={onCopied}
       visibleRowCount={rows.length}
       totalRowCount={totalRowCount}
@@ -299,8 +276,7 @@ const TableViewerShell = ({
       rows={rows}
       rowIndex={rowIndex}
       columnVisibility={columnVisibility}
-      searchQuery={searchQuery}
-      parameterSearchValuesByPath={parameterSearchValuesByPath}
+      search={search}
       selectedAbsolutePath={selectedAbsolutePath}
       selectRow={selectRow}
       commitFocusedRow={commitFocusedRow}
@@ -463,17 +439,16 @@ const tableSortDirectionKey = (
 const useTableAnnouncements = ({
   getTableUnitName,
   lang,
-  searchState,
+  announcementHostRef,
   selectedAbsolutePath,
   sorting,
 }: {
   getTableUnitName: (absolutePath: string) => string;
   lang: string;
-  searchState: TableSearchState;
+  announcementHostRef: React.RefObject<ViewerAnnouncementHostHandle | null>;
   selectedAbsolutePath: string | undefined;
   sorting: SortingState;
 }) => {
-  const announcementHostRef = useRef<ViewerAnnouncementHostHandle>(null);
   const announceTable = useCallback((eventKey: string, message: string) => {
     announcementHostRef.current?.announce({ eventKey, message });
   }, []);
@@ -489,12 +464,6 @@ const useTableAnnouncements = ({
       selectedAbsolutePath,
     });
   }, [announceTable, getTableUnitName, lang, selectedAbsolutePath]);
-  useTableSearchAnnouncement({
-    announceTable,
-    getTableUnitName,
-    lang,
-    searchState,
-  });
   const previousSortingSignatureRef = useRef<string | undefined>(undefined);
   const hasObservedSortingRef = useRef(false);
   useEffect(() => {
@@ -514,7 +483,7 @@ const useTableAnnouncements = ({
       unitInformationMessage("a11y.announce.csvCopied", lang),
     );
   }, [announceTable, lang]);
-  return { announcementHostRef, handleCopied };
+  return { handleCopied };
 };
 
 const useTableTreeActions = ({
@@ -598,22 +567,23 @@ type TableViewerLifecycle = {
   >;
   documentRevision: number;
   displayResult: "success" | "failed";
-  resetSearch: () => void;
   revealUnit: (data: unknown) => boolean;
+  cancelSearchReveal?: VoidFunction;
   tableData: TableViewerData["tableData"];
 };
 
 const subscribeStandaloneTable = ({
   changeDocument,
-  resetSearch,
   revealUnit,
+  cancelSearchReveal,
 }: Pick<
   TableViewerLifecycle,
-  "changeDocument" | "resetSearch" | "revealUnit"
+  "changeDocument" | "revealUnit" | "cancelSearchReveal"
 >): VoidFunction => {
   window.EventBridge.addCallback(CHANGE_DOCUMENT, changeDocument);
   const revealUnitFn = (_type: string, data: unknown): void => {
-    if (revealUnit(data)) resetSearch();
+    cancelSearchReveal?.();
+    revealUnit(data);
   };
   window.EventBridge.addCallback(REVEAL_UNIT, revealUnitFn);
   window.vscode.postMessage(createViewerReadyRequest());
@@ -626,36 +596,34 @@ const subscribeStandaloneTable = ({
 const useStandaloneTableReset = ({
   dispatchRowSelection,
   embedded,
-  resetSearch,
   tableData,
 }: Pick<
   TableViewerLifecycle,
-  "dispatchRowSelection" | "embedded" | "resetSearch" | "tableData"
+  "dispatchRowSelection" | "embedded" | "tableData"
 >): void => {
   useEffect(() => {
     if (embedded) return;
     dispatchRowSelection({ type: "documentChanged" });
-    resetSearch();
-  }, [dispatchRowSelection, embedded, resetSearch, tableData]);
+  }, [dispatchRowSelection, embedded, tableData]);
 };
 
 const useStandaloneTableSubscription = ({
   changeDocument,
   embedded,
-  resetSearch,
   revealUnit,
+  cancelSearchReveal,
 }: Pick<
   TableViewerLifecycle,
-  "changeDocument" | "embedded" | "resetSearch" | "revealUnit"
+  "changeDocument" | "embedded" | "revealUnit" | "cancelSearchReveal"
 >): void => {
   useEffect(() => {
     if (embedded) return undefined;
     return subscribeStandaloneTable({
       changeDocument,
-      resetSearch,
       revealUnit,
+      cancelSearchReveal,
     });
-  }, [changeDocument, embedded, resetSearch, revealUnit]);
+  }, [cancelSearchReveal, changeDocument, embedded, revealUnit]);
 };
 
 const useTableViewerLifecycle = ({
@@ -663,8 +631,8 @@ const useTableViewerLifecycle = ({
   dispatchRowSelection,
   documentRevision,
   displayResult,
-  resetSearch,
   revealUnit,
+  cancelSearchReveal,
   tableData,
   embedded,
 }: TableViewerLifecycle): void => {
@@ -676,22 +644,20 @@ const useTableViewerLifecycle = ({
   useStandaloneTableReset({
     dispatchRowSelection,
     embedded,
-    resetSearch,
     tableData,
   });
 
   useStandaloneTableSubscription({
     changeDocument,
     embedded,
-    resetSearch,
     revealUnit,
+    cancelSearchReveal,
   });
 };
 
 const getEmbeddedTableViewerData = (
   document: EmbeddedViewer["document"],
 ): TableViewerData => {
-  if (!document) return createTableViewerData(undefined, new Map());
   try {
     return parseTableDocumentState(document).viewerData;
   } catch {
@@ -724,12 +690,57 @@ const useTableContentInputs = (embedding?: EmbeddedViewer) => {
   };
 };
 
-const TableContents = ({ embedding }: { embedding?: EmbeddedViewer }) => {
+type TableContentsBodyProps = {
+  embedding?: EmbeddedViewer;
+  inputs: ReturnType<typeof useTableContentInputs>;
+  standaloneSearch?: ViewerSearch;
+  searchControl?: React.ReactNode;
+  search: ViewerSearchProjection;
+  announcementHostRef: React.RefObject<ViewerAnnouncementHostHandle | null>;
+};
+
+const useTableDefinitionDialog = (revision: number) => {
+  const [request, setRequest] = useState<{
+    data?: UnitDefinitionDialogDto;
+    revision: number;
+  }>();
+  return {
+    dialogData: request?.revision === revision ? request.data : undefined,
+    setDialogData: (data?: UnitDefinitionDialogDto) =>
+      setRequest({ data, revision }),
+  };
+};
+
+const useTablePathReveals = ({
+  context,
+  embedding,
+  standaloneSearch,
+  revision,
+}: Pick<TableContentsBodyProps, "embedding" | "standaloneSearch"> & {
+  context: Parameters<typeof revealCurrentTablePath>[0];
+  revision: number;
+}): void => {
+  const pathSource = embedding ?? standaloneSearch;
+  useViewerPathReveal({
+    active: isEmbeddedViewerActive(embedding),
+    revision,
+    reveal: pathSource?.reveal,
+    onRevealHandled:
+      embedding?.onRevealHandled ?? standaloneSearch?.reportReveal,
+    revealUnit: revealCurrentTablePath.bind(undefined, context),
+  });
+};
+
+const TableContentsBody = ({
+  embedding,
+  inputs,
+  standaloneSearch,
+  searchControl,
+  search,
+  announcementHostRef,
+}: TableContentsBodyProps) => {
   console.log("render TableContents.");
   const { isDarkMode, lang } = useMyAppContext();
-  const [dialogData, setDialogData] = useState<
-    UnitDefinitionDialogDto | undefined
-  >();
   const [sorting, setSorting] = useState<SortingState>([]);
   const [columnVisibility, setColumnVisibility] = useState<VisibilityState>({});
   const {
@@ -738,7 +749,9 @@ const TableContents = ({ embedding }: { embedding?: EmbeddedViewer }) => {
     documentRevision,
     openCounterpart,
     rowsByPath,
-  } = useTableContentInputs(embedding);
+  } = inputs;
+  const { dialogData, setDialogData } =
+    useTableDefinitionDialog(documentRevision);
   const {
     closeDetailPane,
     commitFocusedRow,
@@ -767,9 +780,8 @@ const TableContents = ({ embedding }: { embedding?: EmbeddedViewer }) => {
     requestGridFocus,
   );
 
-  const { table, parameterSearchValuesByPath } = useTableModelSetup({
+  const table = useTableModelSetup({
     rowViews,
-    parameterSearchValuesByPath: viewerData.parameterSearchValuesByPath,
     lang,
     handleJump,
     rowViewByPath: viewerData.rowViewByPath,
@@ -821,23 +833,10 @@ const TableContents = ({ embedding }: { embedding?: EmbeddedViewer }) => {
     [viewerData.unitByAbsolutePath],
   );
 
-  const {
-    searchQuery,
-    searchState,
-    navigateSearch,
-    submitSearch,
-    resetSearch,
-  } = useTableSearchController({
-    rows,
-    parameterSearchValuesByPath,
-    revealPath,
-    refreshRevision: embedding?.revision,
-  });
-
-  const { announcementHostRef, handleCopied } = useTableAnnouncements({
+  const { handleCopied } = useTableAnnouncements({
     getTableUnitName,
     lang,
-    searchState,
+    announcementHostRef,
     selectedAbsolutePath,
     sorting,
   });
@@ -848,12 +847,22 @@ const TableContents = ({ embedding }: { embedding?: EmbeddedViewer }) => {
     documentRevision,
     displayResult: standalone.displayResult,
     embedded: !!embedding,
-    resetSearch,
     revealUnit,
+    cancelSearchReveal: standaloneSearch?.cancelReveal,
     tableData,
   });
 
-  useEmbeddedReveal(embedding, revealUnit);
+  useTablePathReveals({
+    context: {
+      currentPath: search.currentPath,
+      rows: rowsRef,
+      selectRow,
+      revealUnit,
+    },
+    embedding,
+    standaloneSearch,
+    revision: documentRevision,
+  });
   const theme = useViewerToolbarTheme(isDarkMode, embedding?.regions);
 
   return (
@@ -864,14 +873,10 @@ const TableContents = ({ embedding }: { embedding?: EmbeddedViewer }) => {
       table={table}
       rows={rows}
       totalRowCount={rowViews?.length ?? 0}
-      searchQuery={searchQuery}
-      searchState={searchState}
-      onSearchNavigate={navigateSearch}
-      onSearchSubmit={submitSearch}
-      onSearchClear={resetSearch}
+      searchControl={searchControl}
+      search={search}
       rowIndex={rowIndex}
       columnVisibility={columnVisibility}
-      parameterSearchValuesByPath={parameterSearchValuesByPath}
       closeDetailPane={closeDetailPane}
       detailFocusRequestRevision={detailFocusRequestRevision}
       dialogData={dialogData}
@@ -896,6 +901,46 @@ const TableContents = ({ embedding }: { embedding?: EmbeddedViewer }) => {
       onCopied={handleCopied}
       announcementHostRef={announcementHostRef}
       gridAriaLabel={unitInformationMessage("a11y.table.grid", lang)}
+    />
+  );
+};
+const StandaloneTableContents = ({
+  inputs,
+  announcementHostRef,
+}: Pick<TableContentsBodyProps, "inputs" | "announcementHostRef">) => {
+  const { lang } = useMyAppContext();
+  const standaloneSearch = useViewerSearch({
+    rootUnits: inputs.viewerData.tableData?.rootUnits,
+    revision: inputs.documentRevision,
+    mode: "table",
+    language: lang,
+    announcement: announcementHostRef,
+  });
+  return (
+    <TableContentsBody
+      inputs={inputs}
+      standaloneSearch={standaloneSearch}
+      search={standaloneSearch.projection}
+      searchControl={<HeaderSearchControl {...standaloneSearch.controls} />}
+      announcementHostRef={announcementHostRef}
+    />
+  );
+};
+
+const TableContents = ({ embedding }: { embedding?: EmbeddedViewer }) => {
+  const inputs = useTableContentInputs(embedding);
+  const announcementHostRef = useRef<ViewerAnnouncementHostHandle>(null);
+  return embedding ? (
+    <TableContentsBody
+      embedding={embedding}
+      inputs={inputs}
+      search={embedding.search}
+      announcementHostRef={announcementHostRef}
+    />
+  ) : (
+    <StandaloneTableContents
+      inputs={inputs}
+      announcementHostRef={announcementHostRef}
     />
   );
 };

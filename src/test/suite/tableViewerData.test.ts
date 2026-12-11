@@ -57,10 +57,6 @@ suite("Table viewer data", () => {
       viewerData.unitById.get("root-id")?.absolutePath,
       "/root",
     );
-    assert.deepStrictEqual(
-      viewerData.parameterSearchValuesByPath.get("/root"),
-      ["n", "root comment"],
-    );
     assert.strictEqual(
       findSelectedUnitId("/root", viewerData.unitByAbsolutePath),
       "root-id",
@@ -125,7 +121,6 @@ suite("Table viewer data", () => {
     assert.deepStrictEqual(viewerData.rootUnits, []);
     assert.strictEqual(viewerData.rowViewByPath.size, 0);
     assert.strictEqual(viewerData.unitById.size, 0);
-    assert.strictEqual(viewerData.parameterSearchValuesByPath.size, 0);
   });
 
   test("fails closed when a serialized row record is malformed", () => {

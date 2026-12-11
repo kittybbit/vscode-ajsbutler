@@ -23,6 +23,7 @@ type RegionName = keyof EmbeddedViewerRegions;
 type UnifiedViewerLayoutProps = {
   activeMode: UnifiedViewerMode;
   modeSwitches: ReactNode;
+  searchControl: ReactNode;
   children: (regions: UnifiedViewerRegions) => ReactNode;
 };
 
@@ -158,6 +159,7 @@ export const ViewerModeBodyLayout = ({
 export const UnifiedViewerLayout = ({
   activeMode,
   modeSwitches,
+  searchControl,
   children,
 }: UnifiedViewerLayoutProps) => {
   const elements = useRef<RegionElements>(emptyRegionElements());
@@ -191,6 +193,7 @@ export const UnifiedViewerLayout = ({
       <Box data-viewer-region="toolbar" sx={{ flexShrink: 0, minWidth: 0 }}>
         <ViewerToolbar wrap>
           {modeSwitches}
+          {searchControl}
           <ModeRegion
             activeMode={activeMode}
             mode="table"

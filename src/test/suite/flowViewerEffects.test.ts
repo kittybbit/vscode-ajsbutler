@@ -1,12 +1,6 @@
 import * as assert from "assert";
 import { JSDOM } from "jsdom";
-import React, {
-  useCallback,
-  useLayoutEffect,
-  useReducer,
-  useRef,
-  useState,
-} from "react";
+import React, { useLayoutEffect, useRef, useState } from "react";
 import { act, cleanup, render, waitFor } from "@testing-library/react";
 import type { Edge, Node, ReactFlowInstance } from "@xyflow/react";
 import {
@@ -28,17 +22,11 @@ import { createSemanticDiffExplorerSessionId } from "../../application/semantic-
 import { createSemanticDiffFlowAction } from "../../presentation/vscode/semantic-diff/flow/semanticDiffExplorerFlow";
 import {
   useFlowDocumentSubscription,
-  useFlowScopeReset,
   useFlowViewerOverflow,
   useRevealUnitSubscription,
 } from "../../presentation/webview/editor/ajsFlow/useFlowViewerEffects";
 import { useFlowViewportAdapter } from "../../presentation/webview/editor/ajsFlow/useFlowViewportAdapter";
 import type { FlowNodeData } from "../../presentation/webview/editor/ajsFlow/flowNodePresentationModel";
-import {
-  reduceFlowInteractionState,
-  createInitialFlowInteractionState,
-} from "../../presentation/webview/editor/ajsFlow/flowInteractionController";
-
 type GlobalDescriptorMap = Map<string, PropertyDescriptor | undefined>;
 
 const installDomGlobals = (): {
@@ -170,12 +158,12 @@ const FitViewFixture = ({
 }) => {
   const { onRendererReady } = useFlowViewportAdapter({
     edges: [],
-    focusRequestVersion: 0,
+    focusRequestVersion: 1,
     layoutRequestIdentity: {},
     nodes: [{ id: "target" } as Node<FlowNodeData>],
     preserveViewportRequestVersion: 0,
-    selectionFocusRequestVersion: 1,
-    selectionFocusTargetUnitId: "target",
+    selectionFocusRequestVersion: 0,
+    searchedUnitId: "target",
   });
   useLayoutEffect(() => {
     onRendererReady(instance);
@@ -230,49 +218,6 @@ const RevealSubscriptionFixture = ({
   return null;
 };
 
-const ScopeResetFixture = () => {
-  const [interactionState, dispatch] = useReducer(reduceFlowInteractionState, {
-    ...createInitialFlowInteractionState(),
-    currentUnitId: "root",
-    expandedUnitIds: ["nested"],
-  });
-  const [resetCount, setResetCount] = useState(0);
-  const documentIdentity = useRef<object>({}).current;
-  const resetScope = useCallback(() => {
-    setResetCount((count) => count + 1);
-    dispatch({ type: "scopeReset" });
-  }, []);
-  useFlowScopeReset({
-    currentUnitId: interactionState.currentUnitId,
-    documentIdentity,
-    resetScope,
-  });
-  return React.createElement(
-    React.Fragment,
-    null,
-    React.createElement(
-      "output",
-      { "data-testid": "scope" },
-      interactionState.currentUnitId,
-    ),
-    React.createElement(
-      "output",
-      { "data-testid": "expanded" },
-      JSON.stringify(interactionState.expandedUnitIds),
-    ),
-    React.createElement("output", { "data-testid": "reset-count" }, resetCount),
-    React.createElement(
-      "button",
-      {
-        "data-testid": "change-scope",
-        onClick: () =>
-          dispatch({ type: "scopeChanged", currentUnitId: "nested" }),
-      },
-      "change",
-    ),
-  );
-};
-
 const OverflowFixture = () => {
   useFlowViewerOverflow();
   return null;
@@ -297,7 +242,7 @@ suite("Flow viewer effects", () => {
     restoreDomGlobals(dom, previousGlobals);
   });
 
-  test("focuses a rendered selection while preserving the current zoom", async () => {
+  test("centers a revealed result while preserving the current zoom", async () => {
     const calls = { fitView: [] as unknown[], setCenter: [] as unknown[] };
     const view = render(
       React.createElement(FitViewFixture, {
@@ -313,23 +258,6 @@ suite("Flow viewer effects", () => {
     ]);
     assert.deepStrictEqual(calls.fitView, []);
     view.unmount();
-  });
-
-  test("resets expanded scope state when the scope changes", () => {
-    const view = render(React.createElement(ScopeResetFixture));
-
-    assert.deepStrictEqual(
-      JSON.parse(view.getByTestId("expanded").textContent ?? "null"),
-      [],
-    );
-    assert.strictEqual(view.getByTestId("reset-count").textContent, "1");
-
-    act(() => view.getByTestId("change-scope").click());
-    assert.deepStrictEqual(
-      JSON.parse(view.getByTestId("expanded").textContent ?? "null"),
-      [],
-    );
-    assert.strictEqual(view.getByTestId("reset-count").textContent, "2");
   });
 
   test("subscribes to document changes and removes the callback on cleanup", () => {

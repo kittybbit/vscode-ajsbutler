@@ -278,7 +278,6 @@ export type TableViewerData = {
   rootUnits: FlowGraphUnitDto[];
   unitById: ReadonlyMap<string, TableUnitMetadata>;
   unitByAbsolutePath: ReadonlyMap<string, TableUnitMetadata>;
-  parameterSearchValuesByPath: ReadonlyMap<string, readonly string[]>;
 };
 
 const toTableRowView = (rowView: UnitListRowView): TableRowView => ({
@@ -324,11 +323,6 @@ const createUnitByAbsolutePath = (
 ): ReadonlyMap<string, TableUnitMetadata> =>
   new Map(units.map((unit) => [unit.absolutePath, unit]));
 
-const createParameterSearchValuesByPath = (
-  units: readonly TableUnitMetadata[],
-): ReadonlyMap<string, readonly string[]> =>
-  new Map(units.map((unit) => [unit.absolutePath, unit.parameterSearchValues]));
-
 export const createTableViewerData = (
   tableData: UnitListTableDataDto | undefined,
   unitDefinitionByPath: ReadonlyMap<string, UnitDefinitionDialogDto>,
@@ -343,7 +337,6 @@ export const createTableViewerData = (
     rootUnits: presentationData?.rootUnits ?? [],
     unitById: createUnitById(units),
     unitByAbsolutePath: createUnitByAbsolutePath(units),
-    parameterSearchValuesByPath: createParameterSearchValuesByPath(units),
   };
 };
 

@@ -10,7 +10,6 @@ import React, {
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
 import { ThemeProvider } from "@mui/material/styles";
-import type { NavigationRequestDto } from "../../../application/navigation/resolveNavigationTarget";
 import {
   toUnitListTableData,
   type UnitListDocumentDto,
@@ -37,7 +36,13 @@ import {
 } from "./shared/viewerAnnouncements";
 import { isRootJobnetUnit } from "./shared/unitTreeSelection";
 import { useViewerToolbarTheme } from "./shared/ViewerToolbar";
-import type { EmbeddedViewer } from "./shared/embeddedViewer";
+import type {
+  EmbeddedViewer,
+  ViewerPathReveal,
+  ViewerRevealCompletion,
+} from "./shared/embeddedViewer";
+import { HeaderSearchControl } from "./shared/HeaderSearchControl";
+import { useViewerSearch, type ViewerSearch } from "./shared/useViewerSearch";
 import { unitInformationMessage } from "./unitInformationLocalization";
 
 type ViewerMode = NavigationTargetView;
@@ -51,6 +56,7 @@ type Announce = (
   key: "unified.modeUnavailable" | "unified.targetUnavailable",
 ) => void;
 type SwitchMode = (mode: ViewerMode, absolutePath?: string) => void;
+type QueueReveal = (request?: ViewerPathReveal) => void;
 
 const initialDocument: DocumentState = { document: undefined, revision: 0 };
 const modes = ["table", "flow"] as const;
@@ -117,7 +123,8 @@ const useDisplayAcknowledgement = (
 };
 
 const canShowFlow = (document: DocumentState["document"]): boolean =>
-  document?.unitList.units.some(isRootJobnetUnit) ?? false;
+  document?.unitList.units.some((unit) => unit && isRootJobnetUnit(unit)) ??
+  false;
 
 const canShowTable = (document: DocumentState["document"]): boolean =>
   Boolean(document && toUnitListTableData(document));
@@ -166,6 +173,7 @@ type ModeSwitchProps = {
   buttons: SwitchButtons;
   onSwitch: SwitchMode;
   selectedPaths: SelectedPaths;
+  searchPath?: string;
 };
 
 const ModeSwitch = ({
@@ -173,13 +181,15 @@ const ModeSwitch = ({
   buttons,
   onSwitch,
   selectedPaths,
+  searchPath,
   target,
 }: ModeSwitchProps & { target: ViewerMode }) => {
   const { lang } = useMyAppContext();
   const rememberButton = (button: HTMLButtonElement | null) => {
     buttons[target] = button;
   };
-  const switchMode = () => onSwitch(target, selectedPaths[activeMode]);
+  const switchMode = () =>
+    onSwitch(target, searchPath ?? selectedPaths[activeMode]);
   return (
     <Button
       ref={rememberButton}
@@ -214,30 +224,12 @@ const rememberSelection =
     paths[mode] = path;
   };
 
-type RevealStateSetter = React.Dispatch<
-  React.SetStateAction<NavigationRequestDto | undefined>
->;
-
-const clearHandledReveal = (
-  request: NavigationRequestDto,
-  pending: NavigationRequestDto | undefined,
-): NavigationRequestDto | undefined =>
-  pending === request ? undefined : pending;
-
-const onRevealComplete = (
-  { setReveal, announce }: { setReveal: RevealStateSetter; announce: Announce },
-  request: NavigationRequestDto,
-  available: boolean,
-): void => {
-  setReveal(clearHandledReveal.bind(undefined, request));
-  if (!available) announce("unified.targetUnavailable");
-};
-
 type EmbeddedModeProps = {
   state: DocumentState;
   mode: ViewerMode;
   activeMode: ViewerMode;
-  reveal?: NavigationRequestDto;
+  reveal?: ViewerPathReveal;
+  search: EmbeddedViewer["search"];
   selectedPaths: SelectedPaths;
   onSwitch: SwitchMode;
   onOpenDefinition: EmbeddedViewer["onOpenDefinition"];
@@ -253,6 +245,7 @@ const EmbeddedMode = ({
   mode,
   activeMode,
   reveal,
+  search,
   selectedPaths,
   onSwitch,
   onOpenDefinition,
@@ -270,6 +263,7 @@ const EmbeddedMode = ({
           active,
           regions: regions[mode],
           reveal: active ? reveal : undefined,
+          search,
           onSelectionChange: rememberSelection(selectedPaths, mode),
           onOpenDefinition,
           onOpenCounterpart,
@@ -298,11 +292,8 @@ type ModeSwitchContext = {
   announce: Announce;
   dismissDefinition: VoidFunction;
   setMode: (mode: ViewerMode) => void;
-  setReveal: (request?: NavigationRequestDto) => void;
+  revealPath: (path?: string) => void;
 };
-
-const toRevealRequest = (path?: string): NavigationRequestDto | undefined =>
-  path ? { absolutePath: path } : undefined;
 
 const switchViewerMode = (
   {
@@ -311,7 +302,7 @@ const switchViewerMode = (
     announce,
     dismissDefinition,
     setMode,
-    setReveal,
+    revealPath,
   }: ModeSwitchContext,
   nextMode: ViewerMode,
   path?: string,
@@ -322,17 +313,22 @@ const switchViewerMode = (
     return;
   }
   dismissDefinition();
-  setReveal(toRevealRequest(path));
+  revealPath(path);
   setMode(nextMode);
 };
 
 const useUnifiedModes = (dismissDefinition: VoidFunction) => {
   const [mode, setMode] = useReducer(enterMode, initialMode);
-  const [reveal, setReveal] = useState<NavigationRequestDto>();
+  const [reveal, setReveal] = useState<ViewerPathReveal>();
+  const latestReveal = useRef<ViewerPathReveal | undefined>(undefined);
+  const queueReveal = useCallback((request?: ViewerPathReveal) => {
+    latestReveal.current = request;
+    setReveal(request);
+  }, []);
   const clearDocumentInteractions = useCallback(() => {
-    setReveal(undefined);
+    queueReveal();
     dismissDefinition();
-  }, [dismissDefinition]);
+  }, [dismissDefinition, queueReveal]);
   const state = useUnifiedDocument(clearDocumentInteractions);
   const tableAvailable = useMemo(
     () => canShowTable(state.document),
@@ -348,7 +344,8 @@ const useUnifiedModes = (dismissDefinition: VoidFunction) => {
     setMode,
     state,
     reveal,
-    setReveal,
+    queueReveal,
+    latestReveal,
     tableAvailable,
     flowAvailable,
   };
@@ -404,19 +401,120 @@ const useFocusActiveMode = (
   }, [active, buttons]);
 };
 
+type UnifiedNavigation = {
+  search: ViewerSearch;
+  switchToMode: Record<ViewerPathReveal["source"], SwitchMode>;
+  onRevealHandled: ViewerRevealCompletion;
+};
+
+type UnifiedNavigationInput = {
+  announce: Announce;
+  announcement: React.RefObject<ViewerAnnouncementHostHandle | null>;
+  dismissDefinition: VoidFunction;
+  language: string;
+  modes: ReturnType<typeof useUnifiedModes>;
+};
+
+const requestViewerPathReveal = (
+  {
+    queue,
+    revision,
+    source,
+  }: {
+    queue: QueueReveal;
+    revision: number;
+    source: ViewerPathReveal["source"];
+  },
+  absolutePath?: string,
+): void => queue(absolutePath ? { absolutePath, revision, source } : undefined);
+
+const useUnifiedSearch = ({
+  announcement,
+  language,
+  modes,
+}: Pick<
+  UnifiedNavigationInput,
+  "announcement" | "language" | "modes"
+>): ViewerSearch => {
+  const { state, mode, queueReveal, latestReveal } = modes;
+  const request = requestViewerPathReveal.bind(undefined, {
+    queue: queueReveal,
+    revision: state.revision,
+    source: "search",
+  });
+  return useViewerSearch({
+    rootUnits: state.document?.rootUnits,
+    revision: state.revision,
+    mode: mode.active,
+    language,
+    announcement,
+    onReveal: (path) => {
+      if (path || latestReveal.current?.source === "search") request(path);
+    },
+  });
+};
+
+const reportUnifiedReveal = (
+  {
+    search,
+    announce,
+  }: Pick<UnifiedNavigation, "search"> & { announce: Announce },
+  request: ViewerPathReveal,
+  available: boolean,
+): void => {
+  if (request.source === "search") {
+    search.reportReveal(request, available);
+  } else if (!available) {
+    announce("unified.targetUnavailable");
+  }
+};
+
+const createModeSwitch = (
+  { modes, announce, dismissDefinition }: UnifiedNavigationInput,
+  source: ViewerPathReveal["source"],
+): SwitchMode => {
+  const { mode, state, tableAvailable, flowAvailable, setMode, queueReveal } =
+    modes;
+  return switchViewerMode.bind(undefined, {
+    active: mode.active,
+    available: { table: tableAvailable, flow: flowAvailable },
+    setMode,
+    revealPath: requestViewerPathReveal.bind(undefined, {
+      queue: queueReveal,
+      revision: state.revision,
+      source,
+    }),
+    announce,
+    dismissDefinition,
+  });
+};
+
+const useUnifiedNavigation = (
+  input: UnifiedNavigationInput,
+): UnifiedNavigation => {
+  const { modes, announce } = input;
+  const { latestReveal, queueReveal } = modes;
+  const search = useUnifiedSearch(input);
+  return {
+    search,
+    switchToMode: {
+      search: createModeSwitch(input, "search"),
+      navigation: createModeSwitch(input, "navigation"),
+    },
+    onRevealHandled: (request, available) => {
+      if (latestReveal.current !== request) return;
+      queueReveal();
+      reportUnifiedReveal({ search, announce }, request, available);
+    },
+  };
+};
+
 const UnifiedViewer = () => {
-  const { isDarkMode } = useMyAppContext();
+  const { isDarkMode, lang } = useMyAppContext();
   const theme = useViewerToolbarTheme(isDarkMode);
   const definition = useUnifiedDefinitionDialog();
-  const {
-    mode,
-    setMode,
-    state,
-    reveal,
-    setReveal,
-    tableAvailable,
-    flowAvailable,
-  } = useUnifiedModes(definition.dismiss);
+  const modeState = useUnifiedModes(definition.dismiss);
+  const { mode, state, reveal } = modeState;
   const definitions = useMemo(
     () => toUnitDefinitionByPath(state.document),
     [state.document],
@@ -425,22 +523,25 @@ const UnifiedViewer = () => {
   const selectedPaths = useRef<SelectedPaths>({}).current;
   const buttons = useRef<SwitchButtons>({}).current;
   useFocusActiveMode(mode.active, buttons);
-  const onSwitch = switchViewerMode.bind(undefined, {
-    active: mode.active,
-    available: { table: tableAvailable, flow: flowAvailable },
-    setMode,
-    setReveal,
+  const navigation = useUnifiedNavigation({
     announce,
+    announcement,
     dismissDefinition: definition.dismiss,
+    language: lang,
+    modes: modeState,
   });
+  const { search, switchToMode, onRevealHandled } = navigation;
+  const currentMatch = search.projection.currentPath;
+
   const modeProps = {
     state,
     activeMode: mode.active,
     reveal,
+    search: search.projection,
     selectedPaths,
-    onSwitch,
+    onSwitch: switchToMode.navigation,
     onOpenDefinition: (path: string) => definition.open(definitions.get(path)),
-    onRevealHandled: onRevealComplete.bind(undefined, { setReveal, announce }),
+    onRevealHandled,
   };
 
   return (
@@ -448,12 +549,16 @@ const UnifiedViewer = () => {
       <ViewerAnnouncementHost ref={announcement} />
       <UnifiedViewerLayout
         activeMode={mode.active}
+        searchControl={<HeaderSearchControl {...search.controls} embedded />}
         modeSwitches={
           <ModeSwitches
             activeMode={mode.active}
             buttons={buttons}
-            onSwitch={onSwitch}
+            onSwitch={
+              currentMatch ? switchToMode.search : switchToMode.navigation
+            }
             selectedPaths={selectedPaths}
+            searchPath={currentMatch}
           />
         }
       >

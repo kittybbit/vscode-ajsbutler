@@ -40,13 +40,35 @@ export const getHeaderSearchNavigationLabels = (
   };
 };
 
+export type ViewerSearchControls = Pick<
+  HeaderSearchControlProps,
+  | "matchedTargetId"
+  | "resultPosition"
+  | "unavailable"
+  | "onSearchNavigate"
+  | "onSearchSubmit"
+  | "onSearchClear"
+>;
+
+export const getViewerSearchLabels = (
+  language: string,
+): HeaderSearchControlLabels => ({
+  helperText: {
+    noResults: unitInformationMessage("a11y.search.noResults", language),
+    matched: unitInformationMessage("a11y.search.matched", language),
+    idle: unitInformationMessage("a11y.search.idle", language),
+  },
+  navigation: getHeaderSearchNavigationLabels(language),
+});
+
 export type HeaderSearchControlProps<
   TDirection extends HeaderSearchDirection = HeaderSearchDirection,
 > = {
   matchedTargetId?: string;
   resultPosition?: HeaderSearchResultPosition;
-  placeholderLabel: string;
-  labels: HeaderSearchControlLabels;
+  placeholderLabel?: string;
+  labels?: HeaderSearchControlLabels;
+  unavailable?: "documentUnavailable" | "targetUnavailable";
   onSearchNavigate: (query: string, direction: TDirection) => void;
   onSearchSubmit: (query: string) => void;
   onSearchClear: () => void;
@@ -105,4 +127,37 @@ export const resolveHeaderSearchHelperText = (
     return labels.noResults;
   }
   return matchedTargetId ? labels.matched : labels.idle;
+};
+
+export const resolveViewerSearchCopy = (
+  {
+    placeholderLabel,
+    labels,
+    unavailable,
+    matchedTargetId,
+    resultPosition,
+  }: Pick<
+    HeaderSearchControlProps,
+    | "placeholderLabel"
+    | "labels"
+    | "unavailable"
+    | "matchedTargetId"
+    | "resultPosition"
+  >,
+  language: string,
+) => {
+  const localized = labels ?? getViewerSearchLabels(language);
+  return {
+    placeholder:
+      placeholderLabel ??
+      unitInformationMessage("a11y.search.placeholder", language),
+    helperText: unavailable
+      ? unitInformationMessage(`a11y.search.${unavailable}`, language)
+      : resolveHeaderSearchHelperText(
+          matchedTargetId,
+          resultPosition,
+          localized.helperText,
+        ),
+    navigation: localized.navigation,
+  };
 };

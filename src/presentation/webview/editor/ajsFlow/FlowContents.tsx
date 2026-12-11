@@ -16,7 +16,13 @@ import {
   useFlowAnnouncementEffects,
   type SemanticDiffRelationDuplicateGroup,
 } from "./FlowGraphCanvas";
-import { useFlowViewerController } from "./useFlowViewerController";
+import {
+  useFlowControllerDocument,
+  useFlowViewerController,
+  type FlowControllerDocument,
+} from "./useFlowViewerController";
+import { useViewerSearch, type ViewerSearch } from "../shared/useViewerSearch";
+import { HeaderSearchControl } from "../shared/HeaderSearchControl";
 import {
   useFlowViewportAdapter,
   type FlowRendererReady,
@@ -498,7 +504,21 @@ const useFlowViewerActions = ({
   };
 };
 
-const FlowContents: FC<{ embedding?: EmbeddedViewer }> = ({ embedding }) => {
+type FlowContentsBodyProps = {
+  embedding?: EmbeddedViewer;
+  source: FlowControllerDocument;
+  standaloneSearch?: ViewerSearch;
+  searchControl?: React.ReactNode;
+  announcementHostRef: React.RefObject<ViewerAnnouncementHostHandle | null>;
+};
+
+const FlowContentsBody = ({
+  embedding,
+  source,
+  standaloneSearch,
+  searchControl,
+  announcementHostRef,
+}: FlowContentsBodyProps) => {
   const { regions, active = true } = embedding ?? {};
   console.log("render FlowContents.");
 
@@ -515,7 +535,6 @@ const FlowContents: FC<{ embedding?: EmbeddedViewer }> = ({ embedding }) => {
     pngExportInProgressRef.current = false;
     setIsPngExporting(false);
   }, []);
-  const announcementHostRef = useRef<ViewerAnnouncementHostHandle>(null);
 
   const {
     flowDocumentDto,
@@ -533,10 +552,7 @@ const FlowContents: FC<{ embedding?: EmbeddedViewer }> = ({ embedding }) => {
     focusGraphRequest,
     focusSelectorRequest,
     focusModeEnabled,
-    focusRequestVersion,
-    handleSearchClear,
-    handleSearchNavigate,
-    handleSearchSubmit,
+    revealFocusRequest,
     hasExpandedAllNestedUnits,
     hoveredUnitId,
     graphHoveredUnit,
@@ -552,8 +568,6 @@ const FlowContents: FC<{ embedding?: EmbeddedViewer }> = ({ embedding }) => {
     requestSelectorFocus,
     layoutRequestIdentity,
     preserveViewportRequestVersion,
-    searchedUnitId,
-    searchResultPosition,
     selectedUnitId,
     selectedNodeDetail,
     showMiniMap,
@@ -568,7 +582,7 @@ const FlowContents: FC<{ embedding?: EmbeddedViewer }> = ({ embedding }) => {
     unitById,
     returnFromDetail,
     selectionFocusRequest,
-  } = useFlowViewerController({ theme, embedding });
+  } = useFlowViewerController({ theme, embedding, source, standaloneSearch });
   useReportFlowSelection(embedding, selectedUnitId, unitById);
   const embedded = !!embedding;
   const hasExportableGraph = nodes.some(isExportableFlowNode);
@@ -620,11 +634,11 @@ const FlowContents: FC<{ embedding?: EmbeddedViewer }> = ({ embedding }) => {
   const { onRendererReady, reactFlowInstanceRef } = useFlowViewportAdapter({
     active,
     edges,
-    focusRequestVersion,
+    focusRequestVersion: revealFocusRequest.version,
     layoutRequestIdentity,
     nodes,
     preserveViewportRequestVersion,
-    searchedUnitId,
+    searchedUnitId: revealFocusRequest.targetUnitId,
     selectionFocusRequestVersion: selectionFocusRequest.version,
     selectionFocusTargetUnitId:
       selectionFocusRequest.targetUnitId === selectedUnitId
@@ -697,8 +711,6 @@ const FlowContents: FC<{ embedding?: EmbeddedViewer }> = ({ embedding }) => {
     focusModeEnabled,
     getFlowUnitName,
     language: lang,
-    searchResultPosition,
-    searchedUnitId,
   });
 
   const header = (
@@ -715,11 +727,7 @@ const FlowContents: FC<{ embedding?: EmbeddedViewer }> = ({ embedding }) => {
       toggleFocusMode={toggleFocusModeAction}
       showMiniMap={showMiniMap}
       toggleMiniMap={toggleMiniMapAction}
-      searchedUnitId={searchedUnitId}
-      searchResultPosition={searchResultPosition}
-      onSearchNavigate={handleSearchNavigate}
-      onSearchSubmit={handleSearchSubmit}
-      onSearchClear={handleSearchClear}
+      searchControl={searchControl}
       hasExportableGraph={hasExportableGraph}
       flowSaveMode={flowSaveMode}
       exportStatus={exportStatus}
@@ -810,4 +818,43 @@ const FlowContents: FC<{ embedding?: EmbeddedViewer }> = ({ embedding }) => {
     </ThemeProvider>
   );
 };
+const StandaloneFlowContents = ({
+  source,
+  announcementHostRef,
+}: Pick<FlowContentsBodyProps, "source" | "announcementHostRef">) => {
+  const { lang = "en" } = useMyAppContext();
+  const standaloneSearch = useViewerSearch({
+    rootUnits: source.flowDocument?.document.rootUnits,
+    revision: source.revision,
+    mode: "flow",
+    language: lang,
+    announcement: announcementHostRef,
+  });
+  return (
+    <FlowContentsBody
+      source={source}
+      standaloneSearch={standaloneSearch}
+      searchControl={<HeaderSearchControl {...standaloneSearch.controls} />}
+      announcementHostRef={announcementHostRef}
+    />
+  );
+};
+
+const FlowContents: FC<{ embedding?: EmbeddedViewer }> = ({ embedding }) => {
+  const source = useFlowControllerDocument(embedding);
+  const announcementHostRef = useRef<ViewerAnnouncementHostHandle>(null);
+  return embedding ? (
+    <FlowContentsBody
+      embedding={embedding}
+      source={source}
+      announcementHostRef={announcementHostRef}
+    />
+  ) : (
+    <StandaloneFlowContents
+      source={source}
+      announcementHostRef={announcementHostRef}
+    />
+  );
+};
+
 export default memo(FlowContents);

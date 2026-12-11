@@ -13,18 +13,12 @@ import MapOutlinedIcon from "@mui/icons-material/MapOutlined";
 import ContentCopyIcon from "@mui/icons-material/ContentCopy";
 import SaveAltIcon from "@mui/icons-material/SaveAlt";
 import { ViewerExportControls, ViewerToolbar } from "../shared/ViewerToolbar";
-import { HeaderSearchControl } from "../shared/HeaderSearchControl";
 import type { FlowGraphUnitDto } from "../../../../application/flow-graph/flowGraphDocument";
-import type {
-  FlowSearchDirection,
-  FlowSearchResultPosition,
-} from "./flowSearchState";
 import { unitInformationMessage } from "../unitInformationLocalization";
 import type { ViewerResourceStateDto } from "../../viewerHostMessages";
 import {
   getCurrentUnitLabel,
   getExpandAllLabel,
-  getFlowHeaderSearchLabels,
 } from "./flowHeaderPresentation";
 
 type HeaderProps = {
@@ -40,11 +34,7 @@ type HeaderProps = {
   toggleFocusMode: () => void;
   showMiniMap: boolean;
   toggleMiniMap: () => void;
-  searchedUnitId?: string;
-  searchResultPosition?: FlowSearchResultPosition;
-  onSearchNavigate: (query: string, direction: FlowSearchDirection) => void;
-  onSearchSubmit: (query: string) => void;
-  onSearchClear: () => void;
+  searchControl?: React.ReactNode;
   hasExportableGraph: boolean;
   flowSaveMode?: ViewerResourceStateDto["flowSaveMode"];
   exportStatus: string;
@@ -53,17 +43,6 @@ type HeaderProps = {
   onCopySvg: () => void;
   onSavePng: () => void;
   onCopyPng: () => void;
-};
-
-type HeaderSearchFieldProps = {
-  embedded?: boolean;
-  active?: boolean;
-  language: string;
-  searchedUnitId?: string;
-  searchResultPosition?: FlowSearchResultPosition;
-  onSearchNavigate: (query: string, direction: FlowSearchDirection) => void;
-  onSearchSubmit: (query: string) => void;
-  onSearchClear: () => void;
 };
 
 type CurrentUnitBadgeProps = {
@@ -291,32 +270,6 @@ const useFlowExportMenuState = (active: boolean) => {
   };
 };
 
-const HeaderSearchField: FC<HeaderSearchFieldProps> = ({
-  embedded,
-  active,
-  language,
-  searchedUnitId,
-  searchResultPosition,
-  onSearchNavigate,
-  onSearchSubmit,
-  onSearchClear,
-}) => (
-  <HeaderSearchControl<FlowSearchDirection>
-    matchedTargetId={searchedUnitId}
-    resultPosition={searchResultPosition}
-    placeholderLabel={unitInformationMessage(
-      "a11y.flow.search.placeholder",
-      language,
-    )}
-    labels={getFlowHeaderSearchLabels(language)}
-    embedded={embedded}
-    active={active}
-    onSearchNavigate={onSearchNavigate}
-    onSearchSubmit={onSearchSubmit}
-    onSearchClear={onSearchClear}
-  />
-);
-
 const ExpandAllNestedUnitsButton: FC<ExpandAllNestedUnitsButtonProps> = ({
   language,
   canToggle,
@@ -452,11 +405,7 @@ const Header: FC<HeaderProps> = ({
   toggleFocusMode,
   showMiniMap,
   toggleMiniMap,
-  searchedUnitId,
-  searchResultPosition,
-  onSearchNavigate,
-  onSearchSubmit,
-  onSearchClear,
+  searchControl,
   hasExportableGraph,
   flowSaveMode,
   exportStatus,
@@ -482,16 +431,7 @@ const Header: FC<HeaderProps> = ({
 
   const controls = (
     <>
-      <HeaderSearchField
-        embedded={embedded}
-        active={active}
-        language={language}
-        searchedUnitId={searchedUnitId}
-        searchResultPosition={searchResultPosition}
-        onSearchNavigate={onSearchNavigate}
-        onSearchSubmit={onSearchSubmit}
-        onSearchClear={onSearchClear}
-      />
+      {searchControl}
       <ExpandAllNestedUnitsButton
         language={language}
         canToggle={canToggleExpandAllNestedUnits}

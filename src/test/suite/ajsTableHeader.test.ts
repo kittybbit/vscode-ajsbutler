@@ -2,7 +2,6 @@ import * as assert from "assert";
 import {
   formatUnitCountLabel,
   getAjsTableHeaderControlLabels,
-  getAjsTableSearchHelperText,
 } from "../../presentation/webview/editor/ajsTable/Header";
 import {
   createColumnVisibilityUpdate,
@@ -15,7 +14,6 @@ import { unitInformationMessage } from "../../presentation/webview/editor/unitIn
 import { resolveTableGridRestorationFocus } from "../../presentation/webview/editor/ajsTable/navigation";
 import {
   getFixedTableVirtuosoStyle,
-  getSearchHitCellSx,
   tableGridFocusSx,
   tableRowStateSx,
 } from "../../presentation/webview/editor/ajsTable/VirtualizedTable";
@@ -44,21 +42,6 @@ suite("AJS Table Header", () => {
     assert.strictEqual(
       getAjsTableHeaderControlLabels("unsupported").columns,
       "Select display columns.",
-    );
-  });
-
-  test("describes flow-style list search state", () => {
-    assert.strictEqual(
-      getAjsTableSearchHelperText(undefined, undefined),
-      "Search units by visible values, path, comment, or parameter value.",
-    );
-    assert.strictEqual(
-      getAjsTableSearchHelperText(undefined, { current: 0, total: 0 }),
-      "No units match in the list.",
-    );
-    assert.strictEqual(
-      getAjsTableSearchHelperText("/root/job", { current: 1, total: 3 }),
-      "Matched row is selected in the list.",
     );
   });
 
@@ -231,9 +214,12 @@ suite("AJS Table Header", () => {
   test("adds non-color cues for grid focus, selection, and search hits", () => {
     assert.ok(tableGridFocusSx["&:focus-visible"]);
     assert.ok(tableRowStateSx['&[aria-selected="true"] > td']);
-    const searchHitSx = getSearchHitCellSx(true);
-    assert.ok(searchHitSx);
-    assert.ok(searchHitSx?.borderBottom);
-    assert.strictEqual(getSearchHitCellSx(false), undefined);
+    assert.ok(tableRowStateSx['&[data-search-match="true"] > td'].borderBottom);
+    assert.equal(
+      tableRowStateSx["@media (forced-colors: active)"][
+        '&[data-search-match="true"] > td'
+      ].borderBottom,
+      "2px dotted Highlight",
+    );
   });
 });
