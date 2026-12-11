@@ -11,7 +11,10 @@ import {
 import { toUnitListDocumentDto } from "../../application/unit-list/unitListDocument";
 import { createViewerDocumentChangedMessage } from "../../presentation/webview/viewerHostMessages";
 import { createViewerEventBridge } from "../../presentation/webview/editor/viewerEventBridge";
-import { useFlowViewerController } from "../../presentation/webview/editor/ajsFlow/useFlowViewerController";
+import {
+  useFlowControllerDocument,
+  useFlowViewerController,
+} from "../../presentation/webview/editor/ajsFlow/useFlowViewerController";
 import { parseAjsDocumentForTest } from "../support/parseAjs";
 
 const nestedDefinition = `
@@ -158,11 +161,7 @@ const expectedControllerKeys = [
   "focusGraphRequest",
   "focusSelectorRequest",
   "focusModeEnabled",
-  "focusRequestVersion",
   "graphHoveredUnit",
-  "handleSearchClear",
-  "handleSearchNavigate",
-  "handleSearchSubmit",
   "handleDetailFocusRequestHandled",
   "handleSelectorEscape",
   "hasExpandedAllNestedUnits",
@@ -178,8 +177,7 @@ const expectedControllerKeys = [
   "requestScopeTransition",
   "requestSelectorFocus",
   "returnFromDetail",
-  "searchResultPosition",
-  "searchedUnitId",
+  "revealFocusRequest",
   "selectFlowNode",
   "selectTreeUnit",
   "selectedNodeDetail",
@@ -198,7 +196,11 @@ const expectedControllerKeys = [
 const controllerTheme = createTheme();
 
 const ControllerFixture = ({ targetUnitId }: { targetUnitId: string }) => {
-  const controller = useFlowViewerController({ theme: controllerTheme });
+  const source = useFlowControllerDocument();
+  const controller = useFlowViewerController({
+    theme: controllerTheme,
+    source,
+  });
   const selectedNodes = controller.selectedUnitId
     ? [controller.selectedUnitId]
     : [];

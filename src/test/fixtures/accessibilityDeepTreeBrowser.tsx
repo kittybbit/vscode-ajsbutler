@@ -104,8 +104,6 @@ const VirtualizedGridFixture = ({ rowCount }: { rowCount: number }) => {
             (row) => row.absolutePath === selectedAbsolutePath,
           )}
           columnVisibility={{}}
-          searchQuery=""
-          parameterSearchValuesByPath={new Map()}
           selectedAbsolutePath={selectedAbsolutePath}
           selectRow={setSelectedAbsolutePath}
           focusUnitTree={() => undefined}

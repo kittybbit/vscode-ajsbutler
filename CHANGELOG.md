@@ -7,6 +7,11 @@
   and detail region. Each view keeps its display context and reveals the
   selected unit when available.
 
+- Search the loaded definition by unit name, absolute path, comment, or
+  parameter value in Unified Viewer and standalone List and Flow. Unified Viewer
+  keeps the query and current result when switching views. Flow can reveal
+  matches in other graph scopes.
+
 - Added six built-in unit-list display profiles for basic information,
   execution environment, abnormal completion and retry, schedules, event jobs,
   and file transfer. The profile and bulk visibility controls stay available

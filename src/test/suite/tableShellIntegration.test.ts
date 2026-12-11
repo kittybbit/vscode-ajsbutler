@@ -235,10 +235,10 @@ suite("Table shell integration", () => {
 
     await waitFor(() => {
       assert.ok(view.getByRole("grid", { name: "Unit list" }));
-      assert.ok(view.getByPlaceholderText(/search unit list/i));
+      assert.ok(view.getByPlaceholderText(/search definition/i));
     });
 
-    const searchInput = view.getByPlaceholderText(/search unit list/i);
+    const searchInput = view.getByPlaceholderText(/search definition/i);
     assert.equal(view.container.querySelector("[data-viewer-region]"), null);
     assert.equal(view.getByRole("banner").contains(searchInput), true);
     const exports = within(view.getByRole("banner")).getByRole("group", {
@@ -290,12 +290,38 @@ suite("Table shell integration", () => {
     await waitFor(() => {
       const revealedRow = getTableRowByCellText(view.container, "jobnet");
       assert.strictEqual(revealedRow.getAttribute("aria-selected"), "true");
+      assert.equal(row.getAttribute("data-search-current"), "true");
+      assert.ok(view.getByLabelText("1 / 1"));
     });
 
     fireEvent.click(
       view.getByRole("button", { name: "Open definition details" }),
     );
     assert.ok(view.getByRole("dialog"));
+  });
+
+  test("keeps searches independent between standalone List panels", async () => {
+    const bridge = createViewerEventBridge();
+    const posted: unknown[] = [];
+    window.EventBridge = bridge;
+    window.vscode = {
+      postMessage: (message: unknown) => posted.push(message),
+    } as never;
+    const first = renderTableViewer();
+    const second = renderTableViewer();
+    const payload = toUnitListDocumentDto(parseAjsDocumentForTest(definition));
+    await dispatchTableDocument(bridge, payload, posted);
+    const firstPanel = within(first.container);
+    const secondPanel = within(second.container);
+    const firstSearch = firstPanel.getByPlaceholderText(/search definition/i);
+    const secondSearch = secondPanel.getByPlaceholderText(
+      /search definition/i,
+    ) as HTMLInputElement;
+    fireEvent.change(firstSearch, { target: { value: "example" } });
+    fireEvent.blur(firstSearch);
+    await waitFor(() => assert.ok(firstPanel.getByLabelText("1 / 1")));
+    assert.equal(secondSearch.value, "");
+    assert.equal(secondPanel.queryByLabelText("1 / 1"), null);
   });
 
   test("applies a display profile without losing list context or CSV columns", async function () {
@@ -341,7 +367,7 @@ suite("Table shell integration", () => {
       );
 
       const searchInput = view.getByPlaceholderText(
-        /search unit list/i,
+        /search definition/i,
       ) as HTMLInputElement;
       fireEvent.change(searchInput, { target: { value: "example" } });
       fireEvent.keyUp(searchInput, { key: "Enter" });

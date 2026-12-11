@@ -62,6 +62,7 @@ unit=root,,jp1admin,;
         unit=leaf-job,,jp1admin,;
         {
           ty=j;
+          sc=needle-value;
         }
       }
       unit=inner-sibling,,jp1admin,;
@@ -349,11 +350,15 @@ suite("Flow Contents integration", () => {
     );
 
     const searchInput = view.getByPlaceholderText(/search/i);
-    fireEvent.change(searchInput, { target: { value: "leaf-job" } });
+    fireEvent.change(searchInput, { target: { value: "  NEEDLE-VALUE  " } });
+    assert.ok(view.getByText("ROOT JOBNET"));
+    assert.equal(view.queryByRole("group", { name: "leaf-job" }), null);
     fireEvent.keyUp(searchInput, { key: "Enter" });
 
     await waitFor(() => {
       assert.ok(view.getByLabelText("1 / 1"));
+      assert.ok(view.getByRole("group", { name: "leaf-job" }));
+      assert.equal(view.queryByText("ROOT JOBNET"), null);
     });
     assert.deepStrictEqual(
       postedMessages.filter(
@@ -365,6 +370,33 @@ suite("Flow Contents integration", () => {
           ),
       ),
       [{ type: "search", data: { feature: "flow" } }],
+    );
+
+    const deliver = (data: unknown) =>
+      act(() => eventBridge.dispatch(new MessageEvent("message", { data })));
+    const openDefinition = async () => {
+      fireEvent.click(
+        await view.findByRole("button", { name: "Open definition details" }),
+      );
+      const dialog = await view.findByRole("dialog");
+      assert.match(dialog.textContent ?? "", /needle-value/);
+      return dialog;
+    };
+    const dialog = await openDefinition();
+    deliver({ type: "changeDocument", data: { rootUnits: [] } });
+    assert.equal(view.getByRole("dialog"), dialog);
+    assert.ok(view.getByLabelText("1 / 1"));
+    deliver(createViewerDocumentChangedMessage(documentDto));
+    assert.equal(view.queryByRole("dialog"), null);
+    assert.ok(view.getByLabelText("1 / 1"));
+    fireEvent.keyUp(searchInput, { key: "Enter" });
+    await openDefinition();
+    deliver(createViewerDocumentChangedMessage(undefined));
+    assert.equal(view.queryByRole("dialog"), null);
+    assert.equal(view.queryByLabelText("1 / 1"), null);
+    assert.equal(
+      (searchInput as HTMLInputElement).value.trim(),
+      "NEEDLE-VALUE",
     );
   });
 

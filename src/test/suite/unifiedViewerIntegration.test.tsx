@@ -30,6 +30,7 @@ unit=group,,jp1admin,;
     unit=job,,jp1admin,;
     {
       ty=j;
+      cm=right-now;
     }
   }
 }
@@ -157,11 +158,11 @@ unit=other,,jp1admin,;{ty=g;
     el=.CONDITION,rc,+240+144;
     unit=inner-net,,jp1admin,;{ty=n;
       el=inner-job,j,+0+0;
-      unit=inner-job,,jp1admin,;{ty=j;}
+      unit=inner-job,,jp1admin,;{ty=j;cm=right-now;}
     }
     unit=.CONDITION,,jp1admin,;{ty=rc;
       el=start-job,j,+0+0;
-      unit=start-job,,jp1admin,;{ty=j;}
+      unit=start-job,,jp1admin,;{ty=j;cm=right-now;}
     }
   }
 }
@@ -292,12 +293,12 @@ suite("Unified Viewer integration", function () {
     }
   });
 
-  test("uses stable shared regions and routes search shortcuts to the active mode", async () => {
+  test("uses stable shared regions and routes the shortcut to one persistent search field", async () => {
     const { view, deliver, list, flow } = await renderUnifiedViewer();
     deliver(toViewerDocument(definition));
     const frame = view.getByRole("banner");
     assert.ok(frame.contains(list) && frame.contains(flow));
-    assert.ok(frame.contains(view.getByPlaceholderText(/search unit list/i)));
+    assert.ok(frame.contains(view.getByPlaceholderText(/search definition/i)));
     const listExports = view.getByRole("group", { name: "Export" });
     assert.ok(
       listExports.contains(view.getByRole("button", { name: /save.*csv/i })),
@@ -324,18 +325,14 @@ suite("Unified Viewer integration", function () {
     const searches = Array.from(
       view.container.querySelectorAll<HTMLInputElement>("input[placeholder]"),
     ).filter((input) => /search/i.test(input.placeholder));
-    assert.equal(searches.length, 2);
-    const [tableSearch, flowSearch] = searches;
-
-    const focusCounts = new Map<HTMLInputElement, number>();
-    for (const search of searches) {
-      focusCounts.set(search, 0);
-      const focus = search.focus.bind(search);
-      search.focus = () => {
-        focusCounts.set(search, (focusCounts.get(search) ?? 0) + 1);
-        focus();
-      };
-    }
+    assert.equal(searches.length, 1);
+    const [search] = searches;
+    let focusCount = 0;
+    const focus = search.focus.bind(search);
+    search.focus = () => {
+      focusCount += 1;
+      focus();
+    };
 
     const triggerSearch = () => {
       const event = new window.KeyboardEvent("keydown", {
@@ -349,9 +346,8 @@ suite("Unified Viewer integration", function () {
     };
 
     triggerSearch();
-    assert.equal(focusCounts.get(tableSearch), 1);
-    assert.equal(focusCounts.get(flowSearch), 0);
-    assert.equal(window.document.activeElement, tableSearch);
+    assert.equal(focusCount, 1);
+    assert.equal(window.document.activeElement, search);
 
     assert.equal(
       regions[0],
@@ -368,67 +364,164 @@ suite("Unified Viewer integration", function () {
 
     fireEvent.click(flow);
     assert.equal(view.getAllByRole("tree").length, 1);
-    focusCounts.set(tableSearch, 0);
-    focusCounts.set(flowSearch, 0);
     triggerSearch();
-    assert.equal(focusCounts.get(tableSearch), 0);
-    assert.equal(focusCounts.get(flowSearch), 1);
-    assert.equal(window.document.activeElement, flowSearch);
+    assert.equal(focusCount, 2);
+    assert.equal(window.document.activeElement, search);
+    assert.equal(view.getByPlaceholderText(/search definition/i), search);
   });
 
-  test("retains independent search results through List and Flow round trips", async () => {
-    const { view, deliver, list, flow } = await renderUnifiedViewer();
-    deliver(toViewerDocument(definition));
-    const toolbar = (mode: "table" | "flow") =>
-      view.container.querySelector<HTMLElement>(
-        `[data-viewer-region="toolbar"] [data-viewer-region-mode="${mode}"]`,
-      )!;
-    const search = (mode: "table" | "flow") =>
-      toolbar(mode).querySelector<HTMLInputElement>("input[placeholder]")!;
-    const result = (mode: "table" | "flow") =>
-      Array.from(
-        toolbar(mode).querySelectorAll<HTMLElement>("[aria-label]"),
-      ).find((element) =>
-        /^\d+ \/ \d+$/.test(element.getAttribute("aria-label") ?? ""),
-      );
-    const navigate = (input: HTMLInputElement, query: string) => {
-      fireEvent.change(input, { target: { value: query } });
-      fireEvent.keyUp(input, { key: "Enter" });
-    };
+  test("shares the result cursor across modes and refreshes only accepted definitions", async () => {
+    const { view, deliver, posted, list, flow } = await renderUnifiedViewer();
+    const accepted = toViewerDocument(definition + secondHierarchy);
+    deliver(accepted);
+    const search = view.getByPlaceholderText(
+      /search definition/i,
+    ) as HTMLInputElement;
+    const position = (current: number, total: number) =>
+      assert.ok(view.getByLabelText(`${current} / ${total}`));
+    const enter = (shiftKey = false) =>
+      fireEvent.keyUp(search, { key: "Enter", shiftKey });
 
-    navigate(search("table"), "main");
-    await waitFor(() => assert.ok(result("table")));
-    assert.ok(view.getByRole("button", { name: "Previous search result." }));
-    assert.ok(view.getByRole("button", { name: "Next search result." }));
-    assert.ok(view.getByRole("gridcell", { name: /^main$/ }));
-    const tableResult = result("table")?.getAttribute("aria-label");
-
+    fireEvent.change(search, { target: { value: "  RIGHT-NOW  " } });
+    enter(true);
+    await waitFor(() => position(1, 3));
     fireEvent.click(flow);
     await view.findByRole("group", { name: "job" });
-    navigate(search("flow"), "job");
-    await waitFor(() => assert.ok(result("flow")));
-    assert.ok(view.getByRole("button", { name: "Previous search result." }));
-    assert.ok(view.getByRole("button", { name: "Next search result." }));
-    assert.ok(view.getByRole("group", { name: /^job$/ }));
-    const flowResult = result("flow")?.getAttribute("aria-label");
+    position(1, 3);
+    enter(true);
+    await waitFor(() => position(3, 3));
+    await view.findByRole("group", { name: "start-job" });
+    enter();
+    await waitFor(() => position(1, 3));
+    fireEvent.click(list);
+    position(1, 3);
+    fireEvent.blur(search);
+    position(1, 3);
+
+    deliver({ type: "changeDocument", data: { rootUnits: [] } });
+    position(1, 3);
+    enter(true);
+    position(3, 3);
+    search.focus();
+    deliver(toViewerDocument(secondHierarchy + definition));
+    position(2, 3);
+    assert.equal(window.document.activeElement, search);
+    fireEvent.click(flow);
+    await view.findByRole("group", { name: "start-job" });
+    position(2, 3);
+    deliver(toViewerDocument(definition));
+    position(1, 1);
+    deliver({ type: "changeDocument", data: null });
+    assert.equal(view.queryByLabelText("1 / 1"), null);
+    assert.equal(search.value.trim(), "RIGHT-NOW");
+    assert.ok(view.getAllByText("Definition is unavailable.").length > 0);
+    deliver(accepted);
+    position(1, 3);
+    assert.equal(view.getByPlaceholderText(/search definition/i), search);
+
+    fireEvent.click(view.getByRole("button", { name: "Clear search." }));
+    assert.equal(search.value, "");
+    assert.equal(view.queryByLabelText("1 / 3"), null);
+    assert.deepEqual(
+      posted.filter(
+        (message) => (message as { type: string }).type === "search",
+      ),
+      [{ type: "search", data: { feature: "table" } }],
+    );
+  });
+
+  test("reveals the latest Flow search result through mode switches and keeps definition order as List changes", async () => {
+    const { view, deliver, posted, list, flow } = await renderUnifiedViewer();
+    deliver(toViewerDocument(definition + secondHierarchy));
+    fireEvent.click(flow);
+    await view.findByRole("group", { name: "job" });
+    const search = view.getByPlaceholderText(/search definition/i);
+    const enter = () => fireEvent.keyUp(search, { key: "Enter" });
+    fireEvent.change(search, { target: { value: "right-now" } });
+    enter();
+    enter();
+    fireEvent.click(list);
+    enter();
+    fireEvent.click(flow);
+    assert.ok(view.getByLabelText("3 / 3"));
+    await view.findByRole("group", { name: "start-job" });
+    assert.equal(view.queryByRole("group", { name: "job" }), null);
 
     fireEvent.click(list);
-    await waitFor(() => {
-      assert.equal(search("table").value, "main");
-      assert.ok(result("table"));
-    });
-    assert.equal(result("table")?.getAttribute("aria-label"), tableResult);
-    assert.equal(search("flow").value, "job");
-    assert.ok(view.getByRole("gridcell", { name: /^main$/ }));
+    const nameHeader = view.getByRole("columnheader", { name: /Unit name/ });
+    const sort = within(nameHeader).getByRole("button");
+    fireEvent.click(sort);
+    fireEvent.click(sort);
+    assert.equal(nameHeader.getAttribute("aria-sort"), "descending");
 
+    fireEvent.click(
+      view.getByRole("button", { name: "Select display columns." }),
+    );
+    fireEvent.click(
+      view.getAllByText("Unit common definition information").at(-1)!,
+    );
+    fireEvent.click(view.getByRole("switch", { name: "Comment" }));
+    fireEvent.click(
+      view.getByRole("button", { name: "Close column selector." }),
+    );
+    assert.equal(view.queryByRole("columnheader", { name: /Comment/ }), null);
+    assert.ok(view.getByLabelText("3 / 3"));
+
+    for (const [index, name] of ["job", "inner-job", "start-job"].entries()) {
+      enter();
+      assert.ok(view.getByLabelText(`${index + 1} / 3`));
+      const cell = view.getByRole("gridcell", { name });
+      assert.equal(
+        cell
+          .closest("[data-search-current]")
+          ?.getAttribute("data-search-current"),
+        "true",
+      );
+    }
+    assert.deepEqual(
+      posted.filter(
+        (message) => (message as { type: string }).type === "search",
+      ),
+      [{ type: "search", data: { feature: "flow" } }],
+    );
+  });
+
+  test("keeps an unrenderable result and the previous Flow scope", async () => {
+    const { view, deliver, list, flow } = await renderUnifiedViewer();
+    deliver(toViewerDocument(definition + secondHierarchy));
+    fireEvent.click(flow);
+    await view.findByRole("group", { name: "job" });
+    fireEvent.click(list);
+    const search = view.getByPlaceholderText(/search definition/i);
+    fireEvent.change(search, { target: { value: "empty-group" } });
+    fireEvent.keyUp(search, { key: "Enter" });
+    assert.ok(view.getByLabelText("1 / 1"));
     fireEvent.click(flow);
     await waitFor(() => {
-      assert.equal(search("flow").value, "job");
-      assert.ok(result("flow"));
+      assert.ok(
+        view.getAllByText("This result cannot be shown in the current view.")
+          .length > 0,
+      );
+      assert.ok(view.getByRole("group", { name: "job" }));
+      assert.ok(view.getByLabelText("1 / 1"));
     });
-    assert.equal(result("flow")?.getAttribute("aria-label"), flowResult);
-    assert.equal(search("table").value, "main");
-    assert.ok(view.getByRole("group", { name: /^job$/ }));
+    fireEvent.click(list);
+    assert.equal(
+      view.queryByText("This result cannot be shown in the current view."),
+      null,
+    );
+    assert.ok(view.getByLabelText("1 / 1"));
+
+    deliver(toViewerDocument("unit=empty-group,,jp1admin,;{ty=g;}"));
+    assert.ok(view.getByLabelText("1 / 1"));
+    fireEvent.click(flow);
+    assert.equal(list.getAttribute("aria-pressed"), "true");
+    assert.ok(view.getByLabelText("1 / 1"));
+
+    fireEvent.change(search, { target: { value: "no such value" } });
+    fireEvent.keyUp(search, { key: "Enter" });
+    assert.ok(view.getByLabelText("0 / 0"));
+    assert.ok(view.getByText("No matching units in the definition."));
   });
 
   test("routes saves from the active export group with its existing format and content", async () => {
@@ -558,9 +651,6 @@ suite("Unified Viewer integration", function () {
 
     const revealFromList = (name: string) => {
       fireEvent.click(list);
-      const search = view.getByPlaceholderText(/search unit list/i);
-      fireEvent.change(search, { target: { value: name } });
-      fireEvent.keyUp(search, { key: "Enter" });
       fireEvent.keyDown(view.getByRole("gridcell", { name }), {
         key: "Enter",
       });
@@ -582,10 +672,7 @@ suite("Unified Viewer integration", function () {
     const document = toViewerDocument(`${definition}
 ${secondHierarchy}`);
     deliver(document);
-    const search = view.getByPlaceholderText(/search unit list/i);
     const selectAndSwitch = (name: string) => {
-      fireEvent.change(search, { target: { value: name } });
-      fireEvent.keyUp(search, { key: "Enter" });
       const cell = view.getByRole("gridcell", { name });
       fireEvent.keyDown(cell, { key: "Enter" });
       assert.ok(
@@ -633,7 +720,6 @@ ${secondHierarchy}`);
           .textContent?.includes("start-job"),
       ),
     );
-    assert.equal((search as HTMLInputElement).value, "start-job");
 
     const cell = view.getByRole("gridcell", { name: "inner-job" });
     fireEvent.keyDown(cell, { key: "d" });

@@ -15,7 +15,10 @@ import type {
   ValidatedFlowGraphDocument,
 } from "../../../../application/flow-graph/flowGraphDocument";
 import { type UnitDefinitionDialogDto } from "../../../../application/unit-definition/buildUnitDefinition";
-import type { NavigationRequestDto } from "../../../../application/navigation/resolveNavigationTarget";
+import {
+  resolveFlowNavigationTarget,
+  type NavigationRequestDto,
+} from "../../../../application/navigation/resolveNavigationTarget";
 import type {
   CurrentUnitIdStateType,
   DialogDataStateType,
@@ -25,11 +28,9 @@ import { useFlowGraphState } from "./useFlowGraphState";
 import {
   resolveFlowDocumentChange,
   useFlowDocumentSubscription,
-  useFlowScopeReset,
   useFlowViewerOverflow,
   useRevealUnitSubscription,
 } from "./useFlowViewerEffects";
-import { useFlowSearchState } from "./useFlowSearchState";
 import {
   createInitialFlowInteractionState,
   reduceFlowViewerInteraction,
@@ -46,14 +47,22 @@ import { applyHoveredUnitToFlowNodes } from "./flowGraphHover";
 import { applyFlowRelationshipFocus } from "./flowRelationshipFocus";
 import { useFlowFocusModeState } from "./useFlowFocusModeState";
 import {
-  useEmbeddedReveal,
+  useViewerPathReveal,
+  isEmbeddedViewerActive,
+  type ViewerPathReveal,
   type EmbeddedViewer,
 } from "../shared/embeddedViewer";
+import type {
+  ViewerSearch,
+  ViewerSearchProjection,
+} from "../shared/useViewerSearch";
 import { useFlowMiniMapState } from "./useFlowMiniMapState";
 
 type UseFlowViewerControllerParams = {
   theme: Theme;
   embedding?: EmbeddedViewer;
+  source: FlowControllerDocument;
+  standaloneSearch?: ViewerSearch;
 };
 
 const emptyFlowUnitById: ReadonlyMap<string, FlowGraphUnitDto> = new Map();
@@ -100,23 +109,49 @@ const useCurrentUnitIdState = (
     [currentUnitId, setCurrentUnitId],
   );
 
-const useFlowViewerUiState = () => {
-  const [dialogData, setDialogData] = useState<
-    UnitDefinitionDialogDto | undefined
-  >();
+type FlowDefinitionRequest = {
+  revision: number;
+  data: UnitDefinitionDialogDto | undefined;
+};
+
+type FlowDefinitionUpdate = SetStateAction<UnitDefinitionDialogDto | undefined>;
+
+const definitionForRevision = (
+  request: FlowDefinitionRequest | undefined,
+  revision: number,
+): UnitDefinitionDialogDto | undefined =>
+  request?.revision === revision ? request.data : undefined;
+
+const resolveDefinitionUpdate = (
+  next: FlowDefinitionUpdate,
+  previous: UnitDefinitionDialogDto | undefined,
+): UnitDefinitionDialogDto | undefined =>
+  typeof next === "function" ? next(previous) : next;
+
+const useFlowViewerUiState = (revision: number) => {
+  const [request, setRequest] = useState<FlowDefinitionRequest>();
+  const dialogData = definitionForRevision(request, revision);
+  const setDialogData = useCallback<Dispatch<FlowDefinitionUpdate>>(
+    (next) => {
+      setRequest((current) => ({
+        revision,
+        data: resolveDefinitionUpdate(
+          next,
+          definitionForRevision(current, revision),
+        ),
+      }));
+    },
+    [revision],
+  );
   const dialogDataState = useMemo<DialogDataStateType>(
     () => ({
       dialogData,
       setDialogData,
     }),
-    [dialogData],
+    [dialogData, setDialogData],
   );
 
-  return {
-    dialogData,
-    dialogDataState,
-    setDialogData,
-  };
+  return { dialogData, dialogDataState, setDialogData };
 };
 
 type FocusedFlowDataParams = {
@@ -228,11 +263,9 @@ const useSelectedFlowNodeDetailState = ({
 
 type FlowViewerLifecycleParams = {
   embedded: boolean;
-  flowDocument?: ValidatedFlowGraphDocument;
-  currentUnitId?: string;
+  onDocumentChange: VoidFunction;
   handleRevealUnit: (request: NavigationRequestDto) => void;
   previousUnitIdRef: ReturnType<typeof useFlowViewerRefs>["previousUnitIdRef"];
-  resetScope: () => void;
   setFlowDocument: Dispatch<
     SetStateAction<ValidatedFlowGraphDocument | undefined>
   >;
@@ -244,23 +277,16 @@ type FlowViewerLifecycleParams = {
 
 const useFlowViewerLifecycle = ({
   embedded,
-  flowDocument,
-  currentUnitId,
+  onDocumentChange,
   handleRevealUnit,
   previousUnitIdRef,
-  resetScope,
   setFlowDocument,
   setCurrentUnitId,
   setUnitDefinitionByPath,
 }: FlowViewerLifecycleParams) => {
-  useFlowScopeReset({
-    enabled: !embedded,
-    documentIdentity: flowDocument,
-    currentUnitId,
-    resetScope,
-  });
   useFlowDocumentSubscription({
     enabled: !embedded,
+    onDocumentChange,
     previousUnitIdRef,
     setFlowDocument,
     setCurrentUnitId,
@@ -270,7 +296,23 @@ const useFlowViewerLifecycle = ({
   useFlowViewerOverflow(!embedded);
 };
 
-const useFlowControllerDocument = (embedding?: EmbeddedViewer) => {
+export type FlowControllerDocument = {
+  revision: number;
+  flowDocument?: ValidatedFlowGraphDocument;
+  unitDefinitionByPath: ReadonlyMap<string, UnitDefinitionDialogDto>;
+  setFlowDocument: FlowViewerLifecycleParams["setFlowDocument"];
+  setUnitDefinitionByPath: FlowViewerLifecycleParams["setUnitDefinitionByPath"];
+  onDocumentChange: VoidFunction;
+};
+
+export const useFlowControllerDocument = (
+  embedding?: EmbeddedViewer,
+): FlowControllerDocument => {
+  const [revision, setRevision] = useState(0);
+  const onDocumentChange = useCallback(
+    () => setRevision((current) => current + 1),
+    [],
+  );
   const [standaloneDocument, setFlowDocument] =
     useState<ValidatedFlowGraphDocument>();
   const [standaloneDefinitions, setUnitDefinitionByPath] = useState<
@@ -287,34 +329,35 @@ const useFlowControllerDocument = (embedding?: EmbeddedViewer) => {
         flowDocument: standaloneDocument,
         unitDefinitionByPath: standaloneDefinitions,
       };
-  return { ...content, setFlowDocument, setUnitDefinitionByPath };
+  return {
+    ...content,
+    revision: embedding?.revision ?? revision,
+    setFlowDocument,
+    setUnitDefinitionByPath,
+    onDocumentChange,
+  };
 };
 
-const resolveFlowDocumentInteraction = (
-  revision: number | undefined,
-  lastRevision: number | undefined,
-  document: ValidatedFlowGraphDocument | undefined,
-): FlowViewerAction | undefined => {
-  if (revision === undefined) return { type: "contextChanged" };
-  if (revision === lastRevision) return undefined;
-  return { type: "embeddedDocumentChanged", document };
-};
+const flowDocumentInteraction = (
+  flowDocument: ValidatedFlowGraphDocument | undefined,
+  embedded: boolean,
+): FlowViewerAction =>
+  embedded
+    ? { type: "embeddedDocumentChanged", document: flowDocument }
+    : { type: "contextChanged" };
 
 const useFlowInteractionDocument = (
-  revision: number | undefined,
-  flowDocument: ValidatedFlowGraphDocument | undefined,
+  source: FlowControllerDocument,
+  embedded: boolean,
   dispatch: Dispatch<FlowViewerAction>,
 ): void => {
-  const lastRevision = useRef<number | undefined>(undefined);
+  const { flowDocument, revision } = source;
+  const observedRevision = useRef<number | undefined>(undefined);
   useEffect(() => {
-    const action = resolveFlowDocumentInteraction(
-      revision,
-      lastRevision.current,
-      flowDocument,
-    );
-    lastRevision.current = revision;
-    if (action) dispatch(action);
-  }, [dispatch, flowDocument, revision]);
+    if (observedRevision.current === revision) return;
+    observedRevision.current = revision;
+    dispatch(flowDocumentInteraction(flowDocument, embedded));
+  }, [dispatch, embedded, flowDocument, revision]);
 };
 
 const useResetHiddenFlowFocus = (
@@ -326,51 +369,25 @@ const useResetHiddenFlowFocus = (
   }, [active, dispatch]);
 };
 
-type FlowScopeActionContext = {
-  currentUnitId?: string;
-  dispatch: Dispatch<FlowViewerAction>;
-  embedded: boolean;
-};
-
-const resetChangedEmbeddedScope = (
-  { currentUnitId, dispatch, embedded }: FlowScopeActionContext,
-  targetUnitId?: string,
-): void => {
-  if (embedded && targetUnitId !== currentUnitId)
-    dispatch({ type: "scopeReset" });
-};
-
-const resolveNextScope = (
-  next: SetStateAction<string | undefined>,
-  current?: string,
-): string | undefined => (typeof next === "function" ? next(current) : next);
-
-const useFlowScopeActions = ({
-  currentUnitId,
-  dispatch,
-  embedded,
-}: FlowScopeActionContext) => {
+const useFlowScopeActions = (
+  currentUnitId: string | undefined,
+  dispatch: Dispatch<FlowViewerAction>,
+) => {
   const setCurrentUnitId = useCallback(
     (next: SetStateAction<string | undefined>) => {
-      const scope = resolveNextScope(next, currentUnitId);
-      resetChangedEmbeddedScope({ currentUnitId, dispatch, embedded }, scope);
+      const scope = typeof next === "function" ? next(currentUnitId) : next;
       dispatch({ type: "scopeChanged", currentUnitId: scope });
     },
-    [currentUnitId, dispatch, embedded],
+    [currentUnitId, dispatch],
   );
   const requestScopeTransition = useCallback(
-    (targetScopeUnitId: string, focusUnitId: string) => {
-      resetChangedEmbeddedScope(
-        { currentUnitId, dispatch, embedded },
-        targetScopeUnitId,
-      );
+    (targetScopeUnitId: string, focusUnitId: string) =>
       dispatch({
         type: "scopeTransitionRequested",
         focusUnitId,
         targetScopeUnitId,
-      });
-    },
-    [currentUnitId, dispatch, embedded],
+      }),
+    [dispatch],
   );
   return { setCurrentUnitId, requestScopeTransition };
 };
@@ -396,16 +413,117 @@ const useFlowLayoutRequestIdentity = ({
   );
 };
 
+type FlowPathRevealContext = {
+  flowDocument?: ValidatedFlowGraphDocument;
+  dispatch: Dispatch<FlowViewerAction>;
+};
+
+const revealFlowPath = (
+  { flowDocument, dispatch }: FlowPathRevealContext,
+  request: ViewerPathReveal,
+): boolean => {
+  if (!flowDocument) return false;
+  const result = resolveFlowNavigationTarget(flowDocument, request);
+  if (result.status === "unavailable") return false;
+  dispatch({
+    type: "pathReveal",
+    source: request.source,
+    target: result.target,
+    unitById: flowDocument.index.unitById,
+  });
+  return true;
+};
+
+const useFlowPathReveals = ({
+  embedding,
+  standaloneSearch,
+  revision,
+  flowDocument,
+  dispatch,
+}: FlowPathRevealContext &
+  Pick<UseFlowViewerControllerParams, "embedding" | "standaloneSearch"> & {
+    revision: number;
+  }) => {
+  const pathSource = embedding ?? standaloneSearch;
+  const search = embedding?.search ?? standaloneSearch?.projection;
+  const cancelSearch = standaloneSearch?.cancelReveal;
+  useViewerPathReveal({
+    active: isEmbeddedViewerActive(embedding),
+    revision,
+    reveal: pathSource?.reveal,
+    onRevealHandled:
+      embedding?.onRevealHandled ?? standaloneSearch?.reportReveal,
+    revealUnit: (request) =>
+      revealCurrentFlowPath(
+        { flowDocument, dispatch },
+        request,
+        search?.currentPath,
+      ),
+  });
+  return useCallback(
+    (request: NavigationRequestDto) => {
+      cancelSearch?.();
+      const result =
+        flowDocument && resolveFlowNavigationTarget(flowDocument, request);
+      if (result?.status === "available")
+        dispatch({ type: "externalReveal", target: result.target });
+    },
+    [cancelSearch, dispatch, flowDocument],
+  );
+};
+
+const revealCurrentFlowPath = (
+  context: FlowPathRevealContext,
+  request: ViewerPathReveal,
+  currentPath?: string,
+): boolean =>
+  (request.source === "navigation" || request.absolutePath === currentPath) &&
+  revealFlowPath(context, request);
+
+const useFlowSearchDecoration = (
+  embedding: EmbeddedViewer | undefined,
+  standaloneSearch: ViewerSearch | undefined,
+  flowDocument: ValidatedFlowGraphDocument | undefined,
+) => {
+  const search = embedding?.search ?? standaloneSearch?.projection;
+  const matchedPaths = search?.matchedPaths;
+  const searchMatchedUnitIds = useMemo(
+    () => matchedFlowUnitIds(matchedPaths, flowDocument),
+    [flowDocument, matchedPaths],
+  );
+  const currentPath = search?.currentPath;
+  const searchedUnitId = currentPath
+    ? flowDocument?.index.unitByAbsolutePath.get(currentPath)?.id
+    : undefined;
+  return { searchedUnitId, searchMatchedUnitIds };
+};
+
+const matchedFlowUnitIds = (
+  paths: ViewerSearchProjection["matchedPaths"] | undefined,
+  document: ValidatedFlowGraphDocument | undefined,
+): string[] => {
+  const ids: string[] = [];
+  paths?.forEach((_, path) => {
+    const unit = document?.index.unitByAbsolutePath.get(path);
+    if (unit) ids.push(unit.id);
+  });
+  return ids;
+};
+
 export const useFlowViewerController = ({
   theme,
   embedding,
+  source,
+  standaloneSearch,
 }: UseFlowViewerControllerParams) => {
   const {
     flowDocument,
     setFlowDocument,
     unitDefinitionByPath: documentUnitDefinitionByPath,
     setUnitDefinitionByPath,
-  } = useFlowControllerDocument(embedding);
+    revision,
+    onDocumentChange,
+  } = source;
   const flowDocumentDto = flowDocument?.document;
   const [interactionState, dispatch] = useReducer(
     reduceFlowViewerInteraction,
@@ -414,13 +532,12 @@ export const useFlowViewerController = ({
   );
   const { currentUnitId, expandedUnitIds } = interactionState;
   const embedded = !!embedding;
-  useFlowInteractionDocument(embedding?.revision, flowDocument, dispatch);
+  useFlowInteractionDocument(source, embedded, dispatch);
   useResetHiddenFlowFocus(embedding?.active, dispatch);
-  const { requestScopeTransition, setCurrentUnitId } = useFlowScopeActions({
+  const { requestScopeTransition, setCurrentUnitId } = useFlowScopeActions(
     currentUnitId,
     dispatch,
-    embedded,
-  });
+  );
   const setExpandedUnitIds = useCallback(
     (next: SetStateAction<string[]>) => {
       dispatch({
@@ -438,7 +555,8 @@ export const useFlowViewerController = ({
     setKeyboardExpansionPreserveViewportVersion,
   ] = useState(0);
   const { previousUnitIdRef } = useFlowViewerRefs();
-  const { dialogData, dialogDataState, setDialogData } = useFlowViewerUiState();
+  const { dialogData, dialogDataState, setDialogData } =
+    useFlowViewerUiState(revision);
   const { currentUnit, unitById, unitDefinitionByPath } = useFlowDocumentState(
     flowDocument,
     currentUnitId,
@@ -509,23 +627,17 @@ export const useFlowViewerController = ({
     onSelectTarget: selectTreeTarget,
     unitById,
   });
-  const {
-    focusRequestVersion,
-    handleRevealUnit,
-    handleSearchClear,
-    handleSearchNavigate,
-    handleSearchSubmit,
-    resetScope,
-    searchedUnitId,
-    searchMatchedUnitIds,
-    searchResultPosition,
-  } = useFlowSearchState({
-    currentUnit,
-    embedded,
+  const { searchedUnitId, searchMatchedUnitIds } = useFlowSearchDecoration(
+    embedding,
+    standaloneSearch,
     flowDocument,
-    interactionState,
+  );
+  const handleRevealUnit = useFlowPathReveals({
+    embedding,
+    standaloneSearch,
+    revision,
+    flowDocument,
     dispatch,
-    unitById,
   });
   const requestGraphFocus = useCallback(
     (
@@ -611,16 +723,13 @@ export const useFlowViewerController = ({
   });
   useFlowViewerLifecycle({
     embedded,
-    flowDocument,
-    currentUnitId,
+    onDocumentChange,
     handleRevealUnit,
     previousUnitIdRef,
-    resetScope,
     setFlowDocument,
     setCurrentUnitId,
     setUnitDefinitionByPath,
   });
-  useEmbeddedReveal(embedding, handleRevealUnit);
   const layoutRequestIdentity = useFlowLayoutRequestIdentity({
     embedded,
     currentUnitId,
@@ -646,10 +755,7 @@ export const useFlowViewerController = ({
     focusSelectorRequest: interactionState.selectorFocusRequest,
     focusModeEnabled,
     detailFocusRequestRevision: interactionState.detailFocusRequestRevision,
-    focusRequestVersion,
-    handleSearchClear,
-    handleSearchNavigate,
-    handleSearchSubmit,
+    revealFocusRequest: interactionState.revealFocusRequest,
     hasExpandedAllNestedUnits,
     hoveredUnitId,
     graphHoveredUnit,
@@ -665,8 +771,6 @@ export const useFlowViewerController = ({
     requestSelectorFocus,
     layoutRequestIdentity,
     preserveViewportRequestVersion: keyboardExpansionPreserveViewportVersion,
-    searchedUnitId,
-    searchResultPosition,
     selectedUnitId,
     selectedNodeDetail,
     selectionFocusRequest,

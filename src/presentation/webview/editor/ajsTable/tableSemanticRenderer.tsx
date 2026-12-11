@@ -10,9 +10,6 @@ import TableHead from "@mui/material/TableHead";
 import TableRow from "@mui/material/TableRow";
 import type { SxProps, Theme } from "@mui/material/styles";
 import type { TableRowView } from "./tableViewerData";
-import type { ParameterSearchValuesByPath } from "./globalFilter";
-import { AccessorType } from "./columnDefs/common";
-import { isAjsTableSearchHit } from "./globalFilter";
 import { isTableRowSelected } from "./navigation";
 import type { TableGridFocus } from "./tableNavigationModel";
 import {
@@ -20,6 +17,7 @@ import {
   viewerSearchBorder,
   viewerSelectionBorder,
 } from "../../shared/viewerTheme";
+import type { ViewerSearchProjection } from "../shared/useViewerSearch";
 
 export type VirtualizedTableContext = {
   columnCount: number;
@@ -28,6 +26,7 @@ export type VirtualizedTableContext = {
   rowCount: number;
   rowIndex?: number;
   selectedAbsolutePath?: string;
+  search?: ViewerSearchProjection;
   gridAriaLabel?: string;
 };
 
@@ -40,8 +39,6 @@ type VirtualizedTableRowProps = {
 export type VisibleTableCellRenderContext = {
   cell: ReturnType<Row<TableRowView>["getVisibleCells"]>[number];
   row: Row<TableRowView>;
-  searchQuery: string;
-  parameterSearchValuesByPath: ParameterSearchValuesByPath;
   getCurrentFocus: () => TableGridFocus | undefined;
   rowIndex: number;
   visibleColumnIds: readonly string[];
@@ -70,37 +67,22 @@ export const tableRowStateSx = {
     boxShadow: (theme: Theme) =>
       `inset 0 2px 0 ${viewerSelectionBorder(theme)}, inset 0 -2px 0 ${viewerSelectionBorder(theme)}`,
   },
+  '&[data-search-match="true"] > td': {
+    borderBottom: (theme: Theme) => `2px dotted ${viewerSearchBorder(theme)}`,
+  },
   "@media (forced-colors: active)": {
+    '&[data-search-match="true"] > td': {
+      borderBottom: "2px dotted Highlight",
+    },
     '&[aria-selected="true"] > td': {
       boxShadow: "inset 0 2px 0 CanvasText, inset 0 -2px 0 CanvasText",
     },
   },
 };
 
-const searchHitBackgroundColor = {
-  dark: "rgba(255, 214, 102, 0.24)",
-  light: "rgba(255, 214, 102, 0.36)",
-};
-
-export const getSearchHitCellSx = (isSearchHit: boolean) =>
-  isSearchHit
-    ? {
-        backgroundColor: (theme: Theme) =>
-          searchHitBackgroundColor[theme.palette.mode],
-        borderBottom: (theme: Theme) =>
-          `2px dotted ${viewerSearchBorder(theme)}`,
-        "@media (forced-colors: active)": {
-          backgroundColor: "Canvas",
-          borderBottom: "2px dotted Highlight",
-        },
-      }
-    : undefined;
-
 export const renderVisibleTableCell = ({
   cell,
   row,
-  searchQuery,
-  parameterSearchValuesByPath,
   getCurrentFocus,
   rowIndex,
   visibleColumnIds,
@@ -109,13 +91,6 @@ export const renderVisibleTableCell = ({
   onKeyDown,
   registerFocusElement,
 }: VisibleTableCellRenderContext): ReactNode => {
-  const parameters =
-    parameterSearchValuesByPath.get(row.original.absolutePath) ?? [];
-  const isSearchHit = isAjsTableSearchHit(
-    cell.getValue<AccessorType | undefined>(),
-    parameters,
-    searchQuery,
-  );
   const focus: TableGridFocus = {
     kind: "cell",
     absolutePath: row.original.absolutePath,
@@ -140,7 +115,7 @@ export const renderVisibleTableCell = ({
       onPointerDown={onPointerDown}
       onFocus={() => onFocus(focus)}
       onKeyDown={(event) => onKeyDown(event, focus)}
-      sx={[styleTableCell, tableGridFocusSx, getSearchHitCellSx(isSearchHit)]}
+      sx={[styleTableCell, tableGridFocusSx]}
     >
       {flexRender(cell.column.columnDef.cell, cell.getContext())}
     </TableCell>
@@ -168,6 +143,12 @@ export const createTableComponents = (
           role="row"
           aria-rowindex={context.headerRowCount + dataIndex + 1}
           aria-selected={isSelected}
+          data-search-match={
+            context.search?.matchedPaths.has(absolutePath) || undefined
+          }
+          data-search-current={
+            context.search?.currentPath === absolutePath || undefined
+          }
           hover={true}
           selected={isSelected}
           sx={tableRowStateSx}

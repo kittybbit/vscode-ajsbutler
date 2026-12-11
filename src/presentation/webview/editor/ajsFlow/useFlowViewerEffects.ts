@@ -28,26 +28,9 @@ import {
 
 import { isRootJobnetUnit } from "../shared/unitTreeSelection";
 
-type UseFlowScopeResetParams = {
-  documentIdentity?: object;
-  currentUnitId?: string;
-  resetScope: () => void;
-  enabled?: boolean;
-};
-
-export const useFlowScopeReset = ({
-  documentIdentity,
-  currentUnitId,
-  resetScope,
-  enabled = true,
-}: UseFlowScopeResetParams) => {
-  useEffect(() => {
-    if (enabled) resetScope();
-  }, [documentIdentity, currentUnitId, enabled, resetScope]);
-};
-
 type UseFlowDocumentSubscriptionParams = {
   enabled?: boolean;
+  onDocumentChange?: VoidFunction;
   previousUnitIdRef: MutableRefObject<string | undefined>;
   setFlowDocument: Dispatch<
     SetStateAction<ValidatedFlowGraphDocument | undefined>
@@ -151,6 +134,7 @@ const postFlowReadyOnce = (readyPosted: { current: boolean }): void => {
 
 export const useFlowDocumentSubscription = ({
   enabled = true,
+  onDocumentChange,
   previousUnitIdRef,
   setFlowDocument,
   setCurrentUnitId,
@@ -167,12 +151,14 @@ export const useFlowDocumentSubscription = ({
       setFlowDocument(() => nextState.flowDocument);
       setUnitDefinitionByPath(() => nextState.unitDefinitionByPath);
       setCurrentUnitId(() => nextState.currentUnitId);
+      onDocumentChange?.();
     };
     const unsubscribe = subscribeFlowMessage(CHANGE_DOCUMENT, changeDocumentFn);
     postFlowReadyOnce(readyPosted);
     return unsubscribe;
   }, [
     enabled,
+    onDocumentChange,
     previousUnitIdRef,
     setFlowDocument,
     setCurrentUnitId,

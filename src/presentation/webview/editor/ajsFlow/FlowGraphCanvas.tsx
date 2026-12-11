@@ -213,8 +213,6 @@ type FlowAnnouncementEffectsInput = Readonly<{
   focusModeEnabled: boolean;
   getFlowUnitName: (unitId: string) => string;
   language: string;
-  searchResultPosition: { current: number; total: number } | undefined;
-  searchedUnitId: string | undefined;
 }>;
 
 type FlowAnnouncement = Readonly<{ eventKey: string; message: string }>;
@@ -246,82 +244,6 @@ const duplicateRelationAnnouncement = (
     .join(" ");
   return { eventKey: `flow:semantic-diff-relations:${signature}`, message };
 };
-
-const flowSearchAnnouncement = ({
-  position,
-  searchedUnitId,
-  language,
-  getFlowUnitName,
-}: {
-  position: FlowAnnouncementEffectsInput["searchResultPosition"];
-  searchedUnitId: string | undefined;
-  language: string;
-  getFlowUnitName: (unitId: string) => string;
-}): FlowAnnouncement | undefined => {
-  if (position === undefined) return flowSearchClearedAnnouncement(language);
-  return flowSearchPositionAnnouncement({
-    position,
-    searchedUnitId,
-    language,
-    getFlowUnitName,
-  });
-};
-
-const flowSearchPositionAnnouncement = ({
-  position,
-  searchedUnitId,
-  language,
-  getFlowUnitName,
-}: {
-  position: { current: number; total: number };
-  searchedUnitId: string | undefined;
-  language: string;
-  getFlowUnitName: (unitId: string) => string;
-}): FlowAnnouncement | undefined => {
-  if (position.total === 0) return flowSearchEmptyAnnouncement(language);
-  return searchedUnitId === undefined
-    ? undefined
-    : flowSearchResultAnnouncement({
-        position,
-        searchedUnitId,
-        language,
-        getFlowUnitName,
-      });
-};
-
-const flowSearchResultAnnouncement = ({
-  position,
-  searchedUnitId,
-  language,
-  getFlowUnitName,
-}: {
-  position: { current: number; total: number };
-  searchedUnitId: string;
-  language: string;
-  getFlowUnitName: (unitId: string) => string;
-}): FlowAnnouncement => ({
-  eventKey: `flow:search:${searchedUnitId}:${position.current}:${position.total}`,
-  message: formatUnitInformationMessage(
-    "a11y.announce.searchResults",
-    language,
-    {
-      count: position.total,
-      current: position.current,
-      total: position.total,
-      unit: getFlowUnitName(searchedUnitId),
-    },
-  ),
-});
-
-const flowSearchClearedAnnouncement = (language: string): FlowAnnouncement => ({
-  eventKey: "flow:search:cleared",
-  message: unitInformationMessage("a11y.announce.searchCleared", language),
-});
-
-const flowSearchEmptyAnnouncement = (language: string): FlowAnnouncement => ({
-  eventKey: "flow:search:no-results",
-  message: unitInformationMessage("a11y.announce.searchNoResults", language),
-});
 
 const announceFlowIfPresent = (
   announceFlow: (eventKey: string, message: string) => void,
@@ -395,41 +317,6 @@ const scopeChangeAnnouncement = ({
       }
     : undefined;
 
-const useSearchAnnouncement = ({
-  announceFlow,
-  getFlowUnitName,
-  language,
-  searchResultPosition,
-  searchedUnitId,
-}: Pick<
-  FlowAnnouncementEffectsInput,
-  | "announceFlow"
-  | "getFlowUnitName"
-  | "language"
-  | "searchResultPosition"
-  | "searchedUnitId"
->): void => {
-  const hasObservedSearchRef = useRef(false);
-  useEffect(() => {
-    const isFirstSearchObservation = !hasObservedSearchRef.current;
-    hasObservedSearchRef.current = true;
-    if (isFirstSearchObservation) return;
-    const announcement = flowSearchAnnouncement({
-      position: searchResultPosition,
-      searchedUnitId,
-      language,
-      getFlowUnitName,
-    });
-    announceFlowIfPresent(announceFlow, announcement);
-  }, [
-    announceFlow,
-    getFlowUnitName,
-    language,
-    searchResultPosition,
-    searchedUnitId,
-  ]);
-};
-
 const useFocusModeAnnouncement = ({
   announceFlow,
   focusModeEnabled,
@@ -484,7 +371,6 @@ export const useFlowAnnouncementEffects = (
 ): void => {
   useDuplicateRelationAnnouncement(input);
   useScopeAnnouncement(input);
-  useSearchAnnouncement(input);
   useFocusModeAnnouncement(input);
 };
 

@@ -1,4 +1,4 @@
-import React, { Fragment, type ReactNode } from "react";
+import React, { Fragment, type KeyboardEvent, type ReactNode } from "react";
 import NavigateBeforeIcon from "@mui/icons-material/NavigateBefore";
 import NavigateNextIcon from "@mui/icons-material/NavigateNext";
 import IconButton from "@mui/material/IconButton";
@@ -6,12 +6,13 @@ import Tooltip from "@mui/material/Tooltip";
 import Typography from "@mui/material/Typography";
 import { HeaderSearchField } from "./HeaderSearchField";
 import {
-  resolveHeaderSearchHelperText,
+  resolveViewerSearchCopy,
   type HeaderSearchControlProps,
   type HeaderSearchDirection,
   type HeaderSearchNavigationLabels,
   type HeaderSearchResultPosition,
 } from "./headerSearchControlModel";
+import { useMyAppContext } from "../MyContexts";
 import { useHeaderSearchControlState } from "./useHeaderSearchControlState";
 
 type HeaderSearchNavigationAdornmentProps<
@@ -21,6 +22,10 @@ type HeaderSearchNavigationAdornmentProps<
   resultPosition?: HeaderSearchResultPosition;
   labels: HeaderSearchNavigationLabels;
   onNavigate: (direction: TDirection) => void;
+};
+
+const containNavigationKeyUp = (event: KeyboardEvent): void => {
+  if (event.key === "Enter") event.stopPropagation();
 };
 
 const HeaderSearchNavigationAdornment = <
@@ -48,6 +53,7 @@ const HeaderSearchNavigationAdornment = <
           size="small"
           aria-label={labels.previousAriaLabel}
           onClick={() => onNavigate("previous" as TDirection)}
+          onKeyUp={containNavigationKeyUp}
           disabled={!canNavigate}
         >
           <NavigateBeforeIcon fontSize="inherit" />
@@ -60,6 +66,7 @@ const HeaderSearchNavigationAdornment = <
           size="small"
           aria-label={labels.nextAriaLabel}
           onClick={() => onNavigate("next" as TDirection)}
+          onKeyUp={containNavigationKeyUp}
           disabled={!canNavigate}
         >
           <NavigateNextIcon fontSize="inherit" />
@@ -76,12 +83,24 @@ export const HeaderSearchControl = <
   resultPosition,
   placeholderLabel,
   labels,
+  unavailable,
   onSearchNavigate,
   onSearchSubmit,
   onSearchClear,
   active = true,
   embedded = false,
 }: HeaderSearchControlProps<TDirection>) => {
+  const { lang = "en" } = useMyAppContext();
+  const copy = resolveViewerSearchCopy(
+    {
+      placeholderLabel,
+      labels,
+      unavailable,
+      matchedTargetId,
+      resultPosition,
+    },
+    lang,
+  );
   const {
     handleClear,
     handleEnter,
@@ -98,12 +117,8 @@ export const HeaderSearchControl = <
 
   return (
     <HeaderSearchField
-      placeholderLabel={placeholderLabel}
-      helperText={resolveHeaderSearchHelperText(
-        matchedTargetId,
-        resultPosition,
-        labels.helperText,
-      )}
+      placeholderLabel={copy.placeholder}
+      helperText={copy.helperText}
       value={value}
       onValueChange={setValue}
       onEnter={handleEnter}
@@ -125,7 +140,7 @@ export const HeaderSearchControl = <
         <HeaderSearchNavigationAdornment
           resultPosition={resultPosition}
           canNavigate={(resultPosition?.total ?? 0) > 0}
-          labels={labels.navigation}
+          labels={copy.navigation}
           onNavigate={handleNavigate}
         />
       }

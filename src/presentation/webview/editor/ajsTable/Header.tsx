@@ -23,42 +23,17 @@ import {
 import { exportCsvView } from "./exportCsvView";
 import DisplayColumnSelector from "./DisplayColumnSelector";
 import { ViewerExportControls, ViewerToolbar } from "../shared/ViewerToolbar";
-import { HeaderSearchControl } from "../shared/HeaderSearchControl";
-import {
-  getHeaderSearchNavigationLabels,
-  resolveHeaderSearchHelperText,
-  type HeaderSearchControlLabels,
-} from "../shared/headerSearchControlModel";
-import type {
-  TableSearchDirection,
-  TableSearchResultPosition,
-} from "./tableSearchState";
 
 type HeaderProps = {
   embedded?: boolean;
   active?: boolean;
   table: Table<TableRowView>;
   columnVisibility: VisibilityState;
-  searchedAbsolutePath?: string;
-  searchResultPosition?: TableSearchResultPosition;
-  onSearchNavigate: (query: string, direction: TableSearchDirection) => void;
-  onSearchSubmit: (query: string) => void;
-  onSearchClear: () => void;
+  searchControl?: React.ReactNode;
   onCopied?: () => void;
   visibleRowCount: number;
   totalRowCount: number;
 };
-
-type HeaderSearchFieldProps = Pick<
-  HeaderProps,
-  | "embedded"
-  | "active"
-  | "searchedAbsolutePath"
-  | "searchResultPosition"
-  | "onSearchNavigate"
-  | "onSearchSubmit"
-  | "onSearchClear"
->;
 
 type HeaderCsvActionsProps = {
   embedded?: boolean;
@@ -90,28 +65,6 @@ export const getAjsTableHeaderControlLabels = (lang: string) => ({
   saveCsv: unitInformationMessage("a11y.table.saveCsv", lang),
 });
 
-const getTableHeaderSearchLabels = (
-  language: string,
-): HeaderSearchControlLabels => ({
-  helperText: {
-    noResults: unitInformationMessage("a11y.table.search.noResults", language),
-    matched: unitInformationMessage("a11y.table.search.matched", language),
-    idle: unitInformationMessage("a11y.table.search.idle", language),
-  },
-  navigation: getHeaderSearchNavigationLabels(language),
-});
-
-export const getAjsTableSearchHelperText = (
-  searchedAbsolutePath?: string,
-  resultPosition?: TableSearchResultPosition,
-  language = "en",
-): string =>
-  resolveHeaderSearchHelperText(
-    searchedAbsolutePath,
-    resultPosition,
-    getTableHeaderSearchLabels(language).helperText,
-  );
-
 const useColumnSelectorState = (active: boolean) => {
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);
   const openColumnSelector = useCallback(
@@ -133,34 +86,6 @@ const postCsvExportEventSafely = (): void => {
   } catch {
     // Telemetry delivery must not hide a successful clipboard copy.
   }
-};
-
-const HeaderSearchField: FC<HeaderSearchFieldProps> = ({
-  embedded,
-  active,
-  searchedAbsolutePath,
-  searchResultPosition,
-  onSearchNavigate,
-  onSearchSubmit,
-  onSearchClear,
-}) => {
-  const { lang = "en" } = useMyAppContext();
-  return (
-    <HeaderSearchControl<TableSearchDirection>
-      matchedTargetId={searchedAbsolutePath}
-      resultPosition={searchResultPosition}
-      placeholderLabel={unitInformationMessage(
-        "a11y.table.search.placeholder",
-        lang,
-      )}
-      labels={getTableHeaderSearchLabels(lang)}
-      embedded={embedded}
-      active={active}
-      onSearchNavigate={onSearchNavigate}
-      onSearchSubmit={onSearchSubmit}
-      onSearchClear={onSearchClear}
-    />
-  );
 };
 
 const HeaderColumnSelectorButton: FC<HeaderColumnSelectorButtonProps> = ({
@@ -242,11 +167,7 @@ const Header: FC<HeaderProps> = ({
   active = true,
   table,
   columnVisibility,
-  searchedAbsolutePath,
-  searchResultPosition,
-  onSearchNavigate,
-  onSearchSubmit,
-  onSearchClear,
+  searchControl,
   onCopied,
   visibleRowCount,
   totalRowCount,
@@ -264,15 +185,7 @@ const Header: FC<HeaderProps> = ({
 
   const controls = (
     <>
-      <HeaderSearchField
-        embedded={embedded}
-        active={active}
-        searchedAbsolutePath={searchedAbsolutePath}
-        searchResultPosition={searchResultPosition}
-        onSearchNavigate={onSearchNavigate}
-        onSearchSubmit={onSearchSubmit}
-        onSearchClear={onSearchClear}
-      />
+      {searchControl}
       <HeaderColumnSelectorButton
         label={controlLabels.columns}
         onClick={openColumnSelector}

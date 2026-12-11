@@ -9,6 +9,7 @@
   SVC-S2 deliberately aligns search policy across all entry points.
 - SVC-S1 was published after independent review and Completion Approval.
   The post-publication correction passed independent review and received approval.
+- SVC-S2 passed independent review and received Completion Approval.
 
 ## Current state
 
@@ -16,7 +17,9 @@
 - Feature kind: transient branch feature
 - Base: `main` at `32dd8a6758afa76901ed863bfec8ed345ab0d6d2`
 - First approved slice: SVC-S1
-- Next gate: commit the approved correction and update PR #361.
+- Active slice: SVC-S2 on `codex/shared-viewer-components-search`.
+- Next gate: completion commit and layer 2 PR publication for SVC-S2.
+- Approved replan commit: `63fdddbe7f68aef480de152caf74e75785c4c24e`.
 - SVC-S1 independent review: `Ready`, with no actionable findings, on
   substantive snapshot `cf187a77978ccd29a3dbbfb94adba4510846f2784254771ca4bc4702f807f68c`
   and reviewed metadata snapshot
@@ -31,7 +34,7 @@
 - Prior implementation review: `Ready` on
   `db9dc9b845e3e30c3faea3b0ec69e445e783af7ace2111f4673bfd5fcb124af6`;
   see [implementation evidence](/private/tmp/ajsbutler-shared-viewer-evidence/correction2-final-manifest.json).
-  Its runtime/test patch is still uncommitted, with completion unapproved.
+  This earlier review preceded the scoped SVC-S1 implementation and approvals.
 - Superseded consolidation-only plan was independently `Ready for approval`
   on `f53b4c09e26136f40332a0a0364f10feed97396c29307c35436b463ed4abb3e7`.
   It was neither approved nor committed. See
@@ -50,7 +53,12 @@ Apply the [Lifecycle State Contract](../../README.md#lifecycle-state-contract).
   Layer 3: SVC-S3 on `codex/shared-viewer-components-relationships` targets
   layer 2. Each later layer starts from its predecessor's committed and
   published head after required exact-head CI and Cloud gates are green.
-  Actual commit, PR and check identities are pending.
+  Layer 1 is committed and published on
+  [PR #361](https://github.com/kittybbit/vscode-ajsbutler/pull/361)
+  at `447211da4238dc69eca566ea1212a079b023dbb7`.
+  Verify, CodeQL and Qlty Cloud passed on that exact predecessor head.
+  See [current predecessor gates](/private/tmp/ajsbutler-svc-s1-sol/cloud-correction/pr361-447211d-predecessor-gates.json).
+  Layer 2 starts from that commit. Layer 2 and 3 publication is pending.
 - Following new Human Approval, Main stages only the three reviewed planning
   documents and approved gate annotations for the replan commit on layer 1.
   The existing product, changelog, and test changes remain unstaged. Verify
@@ -99,7 +107,7 @@ Apply [Human Approval](../../README.md#human-approval) and the
 
 ## Implementation Slice SVC-S1: Common Unified Viewer regions
 
-- Lifecycle state: `SLICE_APPROVED`
+- Lifecycle state: `SLICE_COMMITTED`
 - Scope and value: stable viewer regions, shared presentation and common
   actions for List and Flow. Preserve existing search behavior during this
   slice so it is usable before SVC-S2.
@@ -411,11 +419,13 @@ SDD record updates during the slice are limited to this feature's
 - Scoped Completion Approval was explicitly granted in the current
   conversation for the two reviewed correction paths on the published head,
   including the correction commit and PR #361 update.
-  Check Verify and Qlty Cloud on the next PR head before starting SVC-S2.
+  Main committed and published the reviewed correction at
+  `447211da4238dc69eca566ea1212a079b023dbb7`. The failed findings on the
+  preceding head were superseded by passing exact-head gates above.
 
 ## Implementation Slice SVC-S2: Search the loaded definition
 
-- Lifecycle state: `PLAN_APPROVED`
+- Lifecycle state: `SLICE_APPROVED`
 - Value and acceptance: deliver SVC-6 through one canonical search used by
   Unified Viewer and standalone List/Flow. Unified mode switches share one
   session; standalone panels are independent. Retain SVC-1 through SVC-5
@@ -583,6 +593,62 @@ SDD record updates during the slice are limited to this feature's
   Existing standalone entry points, render behavior and export actions
   remain covered; old result-order and scope assertions are replaced
   with canonical-policy assertions.
+
+### SVC-S2 Implementation record
+
+- Implemented SVC-6 within the approved layer 2 paths. The
+  [validation manifest](/private/tmp/ajsbutler-svc-s2-sol/review-correction/implementation-manifest.json)
+  indexes the 49 changed paths and the acceptance evidence alongside
+  [traceability](TRACEABILITY.md). The comparison base is
+  `447211da4238dc69eca566ea1212a079b023dbb7`.
+  The substantive snapshot is
+  `f331eec8b4613a5b4318cd5f40303d731c1fe03587a2e014d96ec2ceca45b3fd`.
+- Solution Shape. The application matcher owns literal unit matching and
+  definition pre-order. The presentation search controller owns the
+  submitted query, stable-path cursor, result membership and feedback.
+  Unified Viewer mounts one control outside the mode-specific toolbars.
+  Each standalone panel owns one session. Both renderers project the same
+  result membership, and revision-bound requests feed the existing path
+  reveal and viewport behavior. The older scope and visible-cell matchers,
+  their state and duplicate announcements were removed.
+- Builds, test TypeScript, native macOS Desktop Stable, Desktop 1.75.0 and
+  headless Chromium Web passed under `rtk pnpm test`. The architecture
+  dependency test reported zero violations. The Workbench exercises the
+  three viewer commands on equivalent definitions, including keyboard and
+  narrow/high-contrast Unified Viewer behavior.
+- Qlty aggregate passed. The official full-repository SARIF comparison
+  against the exact SVC-S1 head found no new or worsened records.
+  Existing Flow reducer complexity and return counts decreased.
+- Reveal and viewport behavior during cross-mode and cross-scope navigation
+  are the main production risks. The local suite exercises retained scope,
+  unrenderable paths, passive refresh and telemetry without content.
+  `engines.vscode` remains `^1.75.0`. Verify, CodeQL and Qlty Cloud on
+  the exact layer 2 PR head follow publication.
+- Independent re-review: `Ready`, with no actionable findings, on
+  substantive snapshot `f331eec8b4613a5b4318cd5f40303d731c1fe03587a2e014d96ec2ceca45b3fd`
+  and reviewed metadata snapshot
+  `699759dcb83aa290c694dd243105aea2bf90b8d24c7d399e56af547544f5d3e3`.
+- Completion Approval was granted in the current conversation for the
+  exact reviewed 49-path SVC-S2 patch, its completion commit and layer 2 PR
+  targeting the branch of PR #361.
+
+### SVC-S2 review corrections
+
+- The initial [implementation evidence](/private/tmp/ajsbutler-svc-s2-sol/implementation-manifest.json)
+  remains available. Independent review of the initial patch identified
+  collapsed-tree search reveal, standalone Flow dialog lifetime, and
+  missing coverage for ordered and rapid search navigation.
+- Solution Shape. A Flow job-group search result uses the existing
+  exact selector focus request, which opens a collapsed rail and focuses
+  the group while retaining its search position. Standalone Flow presents
+  a definition dialog only for the accepted revision that opened it.
+  Rejected envelopes preserve that revision and its search session.
+- Added checks for a focused group at 420 CSS px, standalone dialog
+  retention on malformed input and dismissal on replacement or null,
+  rapid result/mode changes, refresh preserving a non-first path after
+  reordering, List sort and hidden-comment order, and a single Flow search
+  event without content. Refreshed the full host, documentation and Qlty
+  checks for the corrected substantive snapshot above.
 
 ## Implementation Slice SVC-S3: Open relationship focus from either mode
 
