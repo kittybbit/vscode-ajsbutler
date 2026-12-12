@@ -32,11 +32,11 @@ View units such as jobs and jobnets from a JP1/AJS definition in one list. The l
 
 ### Unified Viewer
 
-Run `View: Open JP1/AJS Unified Viewer` to switch between the list and flow in one panel. When the selected unit is available in the destination view, the viewer reveals it and keeps each mode's display context. The existing commands for opening the list and flow separately remain available.
+Run `View: Open JP1/AJS Unified Viewer` to switch between the list and flow in one panel. When a search result is current, the viewer tries to reveal that unit in the destination; when there is no current result, it tries the selected unit. If the destination mode is unavailable, the viewer reports that and stays in the current mode. If the mode is available but the target cannot be revealed, it switches modes, reports the unavailable target, and keeps search and mode switching available. Each mode keeps its display context. From a unit's List details, you can open Flow with that unit's relationships emphasized. If the exact unit cannot be shown in Flow, the viewer reports that and does not focus a substitute. The existing commands for opening the list and flow separately remain available.
 
 ### Search and filtering
 
-Search the list or the flow view for the unit you need. Flow search covers names, comments, and paths in the current scope and moves to matching results.
+List and Flow use the same search policy across the loaded definition, with case-insensitive literal substring matches in unit names, absolute paths, comments, and definition parameter values. Results do not depend on visible List columns, sort order, or filters, or on the current Flow scope. In Flow, choosing a result in another scope reveals that unit's scope. The Unified Viewer keeps the query and current result when you switch modes; switching alone does not advance the result, while Next and Previous do. Separately opened List and Flow viewers have independent searches.
 
 ### Flow diagrams and nesting
 
@@ -73,7 +73,7 @@ Once the list is open, search for a unit and open its details. Use the mode butt
 
 ## Screens and actions
 
-The list view lets you inspect hierarchy, search, choose visible columns, open details, and export CSV. The flow view lets you search within the current scope, select related units, and expand nested jobnets.
+The list view lets you inspect hierarchy, search, choose visible columns, open details, and export CSV. The flow view lets you search across the loaded definition, move to results in other scopes, select related units, and expand nested jobnets.
 
 Semantic Diff starts with `JP1/AJS: Compare Definition`. Choose a definition file for the before side or, when the built-in Git extension and repository are available, choose Git `HEAD`. Git uses the captured commit and decoded `Repository.show` content; it does not use the index, working tree, Git CLI, or direct `.git` access. If Git is unavailable, file comparison remains available. A successful comparison opens the Explorer, where you can inspect the change tree, filter confirmation-required items, navigate to captured source or Flow targets, and open a report through Output. The review surface is keyboard-operable and announces empty filter results. The selected output is shown before any copy or save action, so the extension does not change the clipboard or write a file implicitly.
 
