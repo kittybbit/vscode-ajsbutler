@@ -17,6 +17,7 @@ import type {
 import { type UnitDefinitionDialogDto } from "../../../../application/unit-definition/buildUnitDefinition";
 import {
   resolveFlowNavigationTarget,
+  type FlowNavigationTargetDto,
   type NavigationRequestDto,
 } from "../../../../application/navigation/resolveNavigationTarget";
 import type {
@@ -45,11 +46,16 @@ import {
 } from "./flowTreeSelection";
 import { applyHoveredUnitToFlowNodes } from "./flowGraphHover";
 import { applyFlowRelationshipFocus } from "./flowRelationshipFocus";
-import { useFlowFocusModeState } from "./useFlowFocusModeState";
+import {
+  useFlowFocusModeState,
+  useFlowRelationshipFocus,
+  type PrepareFlowPathFocus,
+} from "./useFlowFocusModeState";
 import {
   useViewerPathReveal,
   isEmbeddedViewerActive,
   type ViewerPathReveal,
+  type ViewerRevealHandler,
   type EmbeddedViewer,
 } from "../shared/embeddedViewer";
 import type {
@@ -416,22 +422,43 @@ const useFlowLayoutRequestIdentity = ({
 type FlowPathRevealContext = {
   flowDocument?: ValidatedFlowGraphDocument;
   dispatch: Dispatch<FlowViewerAction>;
+  preparePathFocus: PrepareFlowPathFocus;
 };
 
 const revealFlowPath = (
-  { flowDocument, dispatch }: FlowPathRevealContext,
+  { flowDocument, dispatch, preparePathFocus }: FlowPathRevealContext,
   request: ViewerPathReveal,
-): boolean => {
+): ReturnType<ViewerRevealHandler> => {
   if (!flowDocument) return false;
   const result = resolveFlowNavigationTarget(flowDocument, request);
-  if (result.status === "unavailable") return false;
-  dispatch({
-    type: "pathReveal",
-    source: request.source,
-    target: result.target,
-    unitById: flowDocument.index.unitById,
-  });
-  return true;
+  return result.status === "available"
+    ? dispatchFlowPathReveal(
+        { flowDocument, dispatch, preparePathFocus },
+        { request, target: result.target },
+      )
+    : false;
+};
+
+const dispatchFlowPathReveal = (
+  {
+    flowDocument,
+    dispatch,
+    preparePathFocus,
+  }: FlowPathRevealContext & {
+    flowDocument: ValidatedFlowGraphDocument;
+  },
+  path: { request: ViewerPathReveal; target: FlowNavigationTargetDto },
+): ReturnType<ViewerRevealHandler> => {
+  const focus = preparePathFocus(flowDocument, path);
+  if (focus) {
+    dispatch({
+      type: "pathReveal",
+      source: path.request.source,
+      target: path.target,
+      unitById: flowDocument.index.unitById,
+    });
+  }
+  return focus;
 };
 
 const useFlowPathReveals = ({
@@ -440,6 +467,7 @@ const useFlowPathReveals = ({
   revision,
   flowDocument,
   dispatch,
+  preparePathFocus,
 }: FlowPathRevealContext &
   Pick<UseFlowViewerControllerParams, "embedding" | "standaloneSearch"> & {
     revision: number;
@@ -455,7 +483,7 @@ const useFlowPathReveals = ({
       embedding?.onRevealHandled ?? standaloneSearch?.reportReveal,
     revealUnit: (request) =>
       revealCurrentFlowPath(
-        { flowDocument, dispatch },
+        { flowDocument, dispatch, preparePathFocus },
         request,
         search?.currentPath,
       ),
@@ -476,9 +504,10 @@ const revealCurrentFlowPath = (
   context: FlowPathRevealContext,
   request: ViewerPathReveal,
   currentPath?: string,
-): boolean =>
-  (request.source === "navigation" || request.absolutePath === currentPath) &&
-  revealFlowPath(context, request);
+): ReturnType<ViewerRevealHandler> =>
+  request.source === "navigation" || request.absolutePath === currentPath
+    ? revealFlowPath(context, request)
+    : false;
 
 const useFlowSearchDecoration = (
   embedding: EmbeddedViewer | undefined,
@@ -602,8 +631,12 @@ export const useFlowViewerController = ({
     },
     [nestedExpansionState, selectUnit],
   );
-  const { canEnableFocusMode, focusModeEnabled, toggleFocusMode } =
-    useFlowFocusModeState(flowDocument, currentUnitId, selectedUnitId);
+  const {
+    canEnableFocusMode,
+    enableFocusMode,
+    focusModeEnabled,
+    toggleFocusMode,
+  } = useFlowFocusModeState(flowDocument, currentUnitId, selectedUnitId);
   const { showMiniMap, toggleMiniMap } = useFlowMiniMapState();
   const {
     clearGraphHoveredUnit,
@@ -632,13 +665,6 @@ export const useFlowViewerController = ({
     standaloneSearch,
     flowDocument,
   );
-  const handleRevealUnit = useFlowPathReveals({
-    embedding,
-    standaloneSearch,
-    revision,
-    flowDocument,
-    dispatch,
-  });
   const requestGraphFocus = useCallback(
     (
       targetUnitId: string | undefined,
@@ -700,6 +726,21 @@ export const useFlowViewerController = ({
     theme,
     unitById,
     unitDefinitionByPath,
+  });
+  const preparePathFocus = useFlowRelationshipFocus({
+    currentUnitId,
+    embedding,
+    enableFocusMode,
+    nodes,
+    selectedUnitId,
+  });
+  const handleRevealUnit = useFlowPathReveals({
+    embedding,
+    standaloneSearch,
+    revision,
+    flowDocument,
+    dispatch,
+    preparePathFocus,
   });
   const { focusedFlowData, renderedNodes } = useFocusedFlowData({
     edges,

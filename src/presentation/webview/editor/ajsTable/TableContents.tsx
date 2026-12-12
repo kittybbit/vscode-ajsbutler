@@ -191,8 +191,9 @@ const TableDetailPane = ({
   setDialogData,
 }: TableDetailPaneProps) => {
   if (!selectedDetail) return null;
+  const { absolutePath } = selectedDetail.row;
   const openDefinition = embedding
-    ? () => embedding.onOpenDefinition(selectedDetail.row.absolutePath)
+    ? () => embedding.onOpenDefinition(absolutePath)
     : () => setDialogData(selectedDetail.definition);
   return (
     <UnitListDetailPanel
@@ -201,7 +202,11 @@ const TableDetailPane = ({
       onClose={closeDetailPane}
       onFocusRequestHandled={handleDetailFocusRequest}
       onOpenDefinition={openDefinition}
-      onOpenFlow={() => openCounterpart(selectedDetail.row.absolutePath)}
+      onOpenFlow={() => openCounterpart(absolutePath)}
+      onFocusRelationships={embedding?.onFocusRelationships.bind(
+        undefined,
+        absolutePath,
+      )}
       onReturnFocus={returnToGrid}
     />
   );

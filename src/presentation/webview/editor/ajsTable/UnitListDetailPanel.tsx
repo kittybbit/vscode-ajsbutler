@@ -12,6 +12,7 @@ import SharedUnitDetailPane, {
 import {
   buildDefinitionDetailAction,
   buildDetailModeAction,
+  buildRelationshipFocusDetailAction,
   buildUnitDetailRows,
   buildUnitRelationshipRows,
   buildUnitStatusChips,
@@ -25,6 +26,7 @@ type UnitListDetailPanelProps = {
   onFocusRequestHandled: (revision: number) => void;
   onOpenDefinition: VoidFunction;
   onOpenFlow: VoidFunction;
+  onFocusRelationships?: VoidFunction;
   onReturnFocus: VoidFunction;
 };
 
@@ -78,6 +80,7 @@ const UnitListDetailPanel: FC<UnitListDetailPanelProps> = ({
   onFocusRequestHandled,
   onOpenDefinition,
   onOpenFlow,
+  onFocusRelationships,
   onReturnFocus,
 }) => {
   const { lang = "en" } = useMyAppContext();
@@ -94,14 +97,24 @@ const UnitListDetailPanel: FC<UnitListDetailPanelProps> = ({
     [detail, lang],
   );
   const actions = useMemo(
-    () =>
-      buildUnitListDetailActions(
+    () => [
+      ...buildUnitListDetailActions(
         Boolean(detail.definition),
         onOpenDefinition,
         onOpenFlow,
         lang,
       ),
-    [detail.definition, lang, onOpenDefinition, onOpenFlow],
+      ...(onFocusRelationships
+        ? [buildRelationshipFocusDetailAction(onFocusRelationships, lang)]
+        : []),
+    ],
+    [
+      detail.definition,
+      lang,
+      onFocusRelationships,
+      onOpenDefinition,
+      onOpenFlow,
+    ],
   );
   const subtitle = getUnitListDetailSubtitle(detail, lang);
 
