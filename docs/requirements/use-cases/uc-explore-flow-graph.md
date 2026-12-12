@@ -2,15 +2,16 @@
 
 ## Goal
 
-Let users reveal, search, select, and focus JP1/AJS units within the current
-flow scope while preserving predictable navigation and viewport state.
+Let users search the loaded definition and reveal, select, and focus JP1/AJS
+units across Flow scopes while preserving predictable navigation and viewport
+state.
 
 ## Trigger
 
 - the user expands or collapses a nested jobnet
 - the user enters an N or RC unit's internal flow or returns to its containing
   flow scope
-- the user searches within the current flow scope
+- the user searches the loaded definition or navigates between search results
 - the user selects or hovers a graph or flow-tree unit
 - the user changes relationship focus or collapses supporting panels
 - the user chooses a format to save or copy the flow diagram
@@ -58,12 +59,22 @@ flow scope while preserving predictable navigation and viewport state.
   and representative connections remain visually distinct
 - after expansion geometry is available, the viewer can fit the viewport to
   include newly visible rendered bounds
-- current-scope search uses case-insensitive contiguous partial matching across
-  unit name, comment, and path
+- Flow search covers the loaded definition, with one result per absolute path
+  in definition pre-order, including units outside the active scope. The shared
+  matching fields and query rules follow [Navigate Between Unit List And Flow
+  Graph](uc-navigate-between-unit-list-and-flow-graph.md#rules)
+- the active viewer presentation owns the search session. Unified Viewer keeps
+  its session across List and Flow mode switches; standalone Flow owns its own
+  session and uses the same matching policy
 - search may reveal collapsed ancestors required to display a matching unit
 - all visible matches are highlighted and one current result is distinct
-- next and previous navigation traverse all current-scope matches predictably
-- moving to a search result centers it without changing the current zoom
+- next and previous navigate through all loaded-definition results predictably
+- a graph result in the current Flow scope is centered without changing zoom;
+  a graph result in another scope is revealed through the existing Flow scope
+  transition. Editing a query alone does not change the active scope
+- for a graph-ineligible result, Flow reveals the exact tree item when
+  available. If Flow cannot reveal the exact result, the active scope remains
+  unchanged and the viewer reports that the target is unavailable
 - scope, selected unit, active search result, and hovered unit remain distinct
   concepts
 - selecting a node exposes lightweight relationship and status context without
@@ -122,8 +133,8 @@ flow scope while preserving predictable navigation and viewport state.
   duplicate count is announced
 - graph rerendering or scope changes restore focus to the corresponding unit or
   a defined meaningful fallback
-- this presentation-local search behavior does not create a shared search
-  domain contract
+- search matching and result order stay consistent with List; Flow does not
+  maintain a separate scope-only search policy or cursor
 - Save and Copy each offer SVG and PNG choices. Selecting a choice captures
   the current graph and starts only that operation; opening or dismissing a
   menu does not export or change graph state. Users can open, navigate,
@@ -179,16 +190,27 @@ Scenario: Nested expanded panels retain visual clearance
     distinct
 
 Scenario: Search reveals a collapsed descendant match
-  Given a matching unit below collapsed ancestor jobnets
-  When current-scope search is performed
+  Given a matching unit below collapsed ancestor jobnets in the active scope
+  When the submitted query selects that unit
   Then the required ancestors are revealed
   And all visible matches are highlighted
 
 Scenario: Search navigation preserves zoom and scope
-  Given multiple matches and a user-selected zoom level
-  When the user moves to the next or previous result
+  Given a user-selected zoom level and current and next results in the active scope
+  When the user navigates to the next result
   Then the current result is distinct and centered
   And zoom and active graph scope remain unchanged
+
+Scenario: Search navigation reveals a result in another scope
+  Given a loaded-definition result with a graph node in another Flow scope
+  When the user navigates to that result
+  Then the existing Flow scope transition reveals the exact unit
+  And the submitted query and total result count remain available
+
+Scenario: Editing a query does not change Flow scope
+  Given a query that will match a unit in another Flow scope
+  When the user edits the query without submitting or navigating to a result
+  Then the active Flow scope remains unchanged
 
 Scenario: Selected node exposes context without opening definition
   Given a visible graph node
@@ -297,8 +319,6 @@ Scenario: Duplicate semantic relation targets remain distinguishable
 ## Acceptance Notes
 
 - desktop and web viewers preserve the same exploration semantics
-- expansion, search, selection, hover, and focus remain predictable without
-  requiring a shared search implementation
 - viewport behavior uses presentation-computed geometry and does not own graph
   placement constraints
 - keyboard behavior, semantic state, and meaningful focus restoration remain
