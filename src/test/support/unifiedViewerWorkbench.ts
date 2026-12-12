@@ -351,6 +351,46 @@ const exerciseValidReveal = async (frame: Frame): Promise<void> => {
   );
 };
 
+const exerciseListRelationshipFocus = async (
+  frame: Frame,
+  {
+    query,
+    target,
+    unrelatedTarget,
+  }: {
+    query: string;
+    target: string;
+    unrelatedTarget: string;
+  },
+): Promise<void> => {
+  await clickWithWorkbenchDiagnostic(
+    frame,
+    frame.getByRole("button", {
+      name: en["a11y.detail.focusRelationships"],
+      exact: true,
+    }),
+  );
+  const exit = frame.getByRole("button", {
+    name: en["a11y.detail.exitRelationships"],
+    exact: true,
+  });
+  await exit.waitFor({ state: "visible" });
+  await assertModeSearchContext(frame, "flow", query, target);
+  const unrelated = frame.getByRole("group", {
+    name: unrelatedTarget,
+    exact: true,
+  });
+  assert.equal(
+    await unrelated.evaluate((node) => getComputedStyle(node).opacity),
+    "0.18",
+  );
+  await exit.click();
+  assert.equal(
+    await unrelated.evaluate((node) => getComputedStyle(node).opacity),
+    "1",
+  );
+};
+
 const exerciseNarrowSearch = async (frame: Frame): Promise<void> => {
   for (const mode of ["table", "flow"] as const) {
     const switchButton = frame.getByRole("button", {
@@ -802,7 +842,11 @@ const exerciseModeRoundTripState = async (frame: Frame): Promise<void> => {
   await collapseSelectedDetail(frame, "table", listTarget);
   await expandSelectedDetail(frame, "table");
 
-  await clickWithWorkbenchDiagnostic(frame, flowSwitch);
+  await exerciseListRelationshipFocus(frame, {
+    query: listQuery,
+    target: listTarget,
+    unrelatedTarget: flowTarget,
+  });
   await submitModeSearch(frame, "flow", flowQuery, flowTarget);
   await ensureTreeExpanded(frame, false);
   await collapseSelectedDetail(frame, "flow", flowTarget);

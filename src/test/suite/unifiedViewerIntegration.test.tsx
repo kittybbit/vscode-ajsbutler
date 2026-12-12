@@ -150,6 +150,30 @@ const toViewerDocument = (source: string) =>
     toUnitListDocumentDto(parseAjsDocumentForTest(source)),
   );
 
+const openListRelationshipFocus = (
+  view: Awaited<ReturnType<typeof renderUnifiedViewer>>["view"],
+  name: string,
+): HTMLElement => {
+  fireEvent.keyDown(view.getByRole("gridcell", { name }), {
+    key: "d",
+  });
+  return within(
+    view.getByRole("complementary", { name: "Selected list unit details" }),
+  ).getByRole("button", { name: "Focus relationships" });
+};
+
+const relationshipFocusUnavailable =
+  "Relationship focus is unavailable for the selected unit.";
+
+const treeOnlyCondition = `
+unit=extra,,jp1admin,;{ty=g;
+  unit=extra-net,,jp1admin,;{ty=n;
+    unit=first-condition,,jp1admin,;{ty=rc;}
+    unit=tree-only-condition,,jp1admin,;{ty=rc;}
+  }
+}
+`;
+
 const secondHierarchy = `
 unit=other,,jp1admin,;{ty=g;
   el=other-net,n,+0+0;
@@ -483,6 +507,116 @@ suite("Unified Viewer integration", function () {
         (message) => (message as { type: string }).type === "search",
       ),
       [{ type: "search", data: { feature: "flow" } }],
+    );
+  });
+
+  test("focuses the exact List selection in lazy and mounted Flow while retaining search", async () => {
+    const { view, deliver, list, flow } = await renderUnifiedViewer();
+    deliver(toViewerDocument(definition + secondHierarchy));
+    const search = view.getByPlaceholderText(
+      /search definition/i,
+    ) as HTMLInputElement;
+    fireEvent.change(search, { target: { value: "right-now" } });
+    fireEvent.keyUp(search, { key: "Enter" });
+    assert.equal(view.container.querySelector(".react-flow"), null);
+
+    fireEvent.click(openListRelationshipFocus(view, "job"));
+    await view.findByRole("button", { name: "Exit relationship focus" });
+    assert.equal(flow.getAttribute("aria-pressed"), "true");
+    assert.equal(
+      view.getByRole("group", { name: "main" }).style.opacity,
+      "0.18",
+    );
+    assert.ok(view.getByLabelText("1 / 3"));
+
+    fireEvent.click(list);
+    fireEvent.click(openListRelationshipFocus(view, "job"));
+    await view.findByRole("button", { name: "Exit relationship focus" });
+    assert.equal(
+      view.getByRole("group", { name: "main" }).style.opacity,
+      "0.18",
+    );
+
+    fireEvent.click(list);
+    fireEvent.click(openListRelationshipFocus(view, "inner-job"));
+    await view.findByRole("button", { name: "Exit relationship focus" });
+    const detail = view.getByRole("complementary", {
+      name: "Selected flow node details",
+    });
+    assert.match(
+      detail.textContent ?? "",
+      /\/other\/other-net\/inner-net\/inner-job/,
+    );
+    assert.equal(
+      view.getByRole("group", { name: "inner-net" }).style.opacity,
+      "0.18",
+    );
+    assert.equal(view.queryByRole("group", { name: "job" }), null);
+    assert.equal(search.value, "right-now");
+    assert.ok(view.getByLabelText("1 / 3"));
+  });
+
+  test("announces unavailable relationship focus without replacing a previous Flow scope", async () => {
+    const { view, deliver, list, flow } = await renderUnifiedViewer();
+    deliver(toViewerDocument(definition + treeOnlyCondition));
+    fireEvent.click(flow);
+    await view.findByRole("group", { name: "job" });
+    fireEvent.click(list);
+    fireEvent.click(openListRelationshipFocus(view, "tree-only-condition"));
+    await view.findByText(relationshipFocusUnavailable);
+    fireEvent.click(flow);
+    await view.findByRole("group", { name: "job" });
+    assert.equal(
+      view.queryByRole("button", { name: "Exit relationship focus" }),
+      null,
+    );
+
+    fireEvent.click(list);
+    deliver(toViewerDocument("unit=only-group,,jp1admin,;{ty=g;}"));
+    fireEvent.click(openListRelationshipFocus(view, "only-group"));
+    assert.equal(view.getAllByText(relationshipFocusUnavailable).length, 1);
+    assert.equal(list.getAttribute("aria-pressed"), "true");
+  });
+
+  test("cancels pending relationship focus on refresh, deactivation, or an ordinary reveal", async () => {
+    const { view, deliver, list, flow } = await renderUnifiedViewer();
+    const accepted = toViewerDocument(definition + secondHierarchy);
+    deliver(accepted);
+    const search = view.getByPlaceholderText(
+      /search definition/i,
+    ) as HTMLInputElement;
+    fireEvent.change(search, { target: { value: "right-now" } });
+    fireEvent.keyUp(search, { key: "Enter" });
+
+    const focus = flow.focus.bind(flow);
+    for (const interrupt of [
+      () => deliver(accepted),
+      () => fireEvent.click(list),
+      () => fireEvent.keyUp(search, { key: "Enter" }),
+    ]) {
+      const entry = openListRelationshipFocus(view, "job");
+      flow.focus = () => {
+        flow.focus = focus;
+        focus();
+        interrupt();
+      };
+      await act(async () => {
+        fireEvent.click(entry);
+      });
+      assert.equal(flow.focus, focus);
+      assert.equal(
+        view.queryByRole("button", { name: "Exit relationship focus" }),
+        null,
+      );
+      if (flow.getAttribute("aria-pressed") === "true") fireEvent.click(list);
+    }
+    assert.equal(search.value, "right-now");
+    assert.ok(view.getByLabelText("2 / 3"));
+    fireEvent.click(flow);
+    await view.findByRole("group", { name: "inner-job" });
+    assert.equal(
+      view.queryByRole("button", { name: "Exit relationship focus" }),
+      null,
     );
   });
 

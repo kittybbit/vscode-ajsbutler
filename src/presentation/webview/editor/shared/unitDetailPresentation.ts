@@ -1,5 +1,6 @@
 import { createElement } from "react";
 import AccountTreeIcon from "@mui/icons-material/AccountTree";
+import CenterFocusStrongIcon from "@mui/icons-material/CenterFocusStrong";
 import DescriptionIcon from "@mui/icons-material/Description";
 import TableChartIcon from "@mui/icons-material/TableChart";
 import { unitInformationMessage } from "../unitInformationLocalization";
@@ -95,6 +96,15 @@ export const buildDefinitionDetailAction = (
   icon: createElement(DescriptionIcon),
   onClick,
   disabled: !available,
+});
+
+export const buildRelationshipFocusDetailAction = (
+  onClick: VoidFunction,
+  language: string,
+): SharedUnitDetailPaneAction => ({
+  label: unitInformationMessage("a11y.detail.focusRelationships", language),
+  icon: createElement(CenterFocusStrongIcon),
+  onClick,
 });
 
 const detailModeActions = {

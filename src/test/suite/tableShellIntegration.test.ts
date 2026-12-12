@@ -270,6 +270,10 @@ suite("Table shell integration", () => {
         }),
       ),
     );
+    assert.equal(
+      view.queryByRole("button", { name: "Focus relationships" }),
+      null,
+    );
     fireEvent.click(view.getByRole("button", { name: "Open in flow graph" }));
     assert.ok(
       postedMessages.some(

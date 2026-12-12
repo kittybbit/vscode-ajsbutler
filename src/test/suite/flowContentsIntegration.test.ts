@@ -1,15 +1,29 @@
 import * as assert from "assert";
 import { JSDOM } from "jsdom";
 import React from "react";
+import { createTheme } from "@mui/material/styles";
 import {
   act,
   cleanup,
   fireEvent,
   render,
+  renderHook,
   waitFor,
   within,
 } from "@testing-library/react";
 import { toUnitListDocumentDto } from "../../application/unit-list/unitListDocument";
+import {
+  toFlowGraphDocumentDto,
+  validateFlowGraphDocument,
+} from "../../application/flow-graph/flowGraphDocument";
+import { buildExpandedFlowGraphResult } from "../../application/flow-graph/buildExpandedFlowGraph";
+import { resolveFlowNavigationTarget } from "../../application/navigation/resolveNavigationTarget";
+import { createReactFlowData } from "../../presentation/webview/editor/ajsFlow/flowGraphView";
+import { useFlowRelationshipFocus } from "../../presentation/webview/editor/ajsFlow/useFlowFocusModeState";
+import type {
+  EmbeddedViewer,
+  ViewerPathReveal,
+} from "../../presentation/webview/editor/shared/embeddedViewer";
 import { ja } from "../../resource/i18n/message_ja";
 import { createViewerEventBridge } from "../../presentation/webview/editor/viewerEventBridge";
 import {
@@ -112,6 +126,95 @@ unit=root,,jp1admin,;
   }
 }
 `;
+
+const createRelationshipRevealFixture = () => {
+  const definition = parseAjsDocumentForTest(nestedDefinition);
+  const document = validateFlowGraphDocument(
+    toFlowGraphDocumentDto(definition),
+  );
+  assert.strictEqual(document.status, "available");
+  const request: ViewerPathReveal = {
+    absolutePath: "/root/jobnet/child-net/nested-net/leaf-job",
+    revision: 1,
+    source: "navigation",
+    intent: "relationshipFocus",
+  };
+  const resolved = resolveFlowNavigationTarget(document, request);
+  assert.strictEqual(resolved.status, "available");
+  const { target } = resolved;
+  const theme = createTheme();
+  const nodesForScope = (currentUnitId: string) => {
+    const graph = buildExpandedFlowGraphResult({
+      document,
+      activeScopeUnitId: currentUnitId,
+      requestedExpandedUnitIds: target.requiredExpandedAncestorUnitIds,
+    });
+    assert.strictEqual(graph.status, "available");
+    return createReactFlowData({
+      graph: graph.graph,
+      unitDefinitionByPath: new Map(),
+      theme,
+      dialogDataState: {
+        dialogData: undefined,
+        setDialogData: () => undefined,
+      },
+      currentUnitIdState: { currentUnitId, setCurrentUnitId: () => undefined },
+    }).nodes;
+  };
+  return {
+    document,
+    listDocument: toUnitListDocumentDto(definition),
+    request,
+    target,
+    previousNodes: nodesForScope("/root/jobnet"),
+    exactNodes: nodesForScope(target.activeFlowScopeUnitId),
+  };
+};
+
+const queueRelationshipReveal = () => {
+  const { document, listDocument, request, target, previousNodes, exactNodes } =
+    createRelationshipRevealFixture();
+  assert.ok(previousNodes.every((node) => node.id !== target.revealedUnitId));
+  assert.ok(exactNodes.some((node) => node.id === target.revealedUnitId));
+  const completions: Array<[ViewerPathReveal, boolean]> = [];
+  const enables: ViewerPathReveal[] = [];
+  const embedding: EmbeddedViewer = {
+    active: true,
+    document: listDocument,
+    revision: request.revision,
+    reveal: request,
+    search: { matchedPaths: new Map() },
+    onSelectionChange: () => undefined,
+    onOpenDefinition: () => undefined,
+    onOpenCounterpart: () => undefined,
+    onFocusRelationships: () => undefined,
+    isCurrentReveal: (candidate) => candidate === request,
+    onRevealHandled: (completed, available) =>
+      completions.push([completed, available]),
+  };
+  // Apply the reducer's requested selection while Flow still has the old graph.
+  const input: Parameters<typeof useFlowRelationshipFocus>[0] = {
+    currentUnitId: target.activeFlowScopeUnitId,
+    selectedUnitId: target.revealedUnitId,
+    embedding,
+    nodes: previousNodes,
+    enableFocusMode: () => enables.push(request),
+  };
+  const hook = renderHook(useFlowRelationshipFocus, { initialProps: input });
+  act(() => {
+    assert.equal(hook.result.current(document, { request, target }), "pending");
+  });
+  assert.deepEqual(enables, []);
+  assert.deepEqual(completions, []);
+  const publishGraph = (updated: Partial<EmbeddedViewer> = {}) => {
+    hook.rerender({
+      ...input,
+      nodes: exactNodes,
+      embedding: { ...embedding, ...updated },
+    });
+  };
+  return { publishGraph, request, enables, completions };
+};
 
 const getExportedUnitTitles = (svg: string): string[] => {
   const dom = new JSDOM(svg, { contentType: "image/svg+xml" });
@@ -266,6 +369,50 @@ suite("Flow Contents integration", () => {
     restoreDomGlobals(dom, previousGlobals);
   });
 
+  test("enables and completes a queued relationship reveal only once when its graph arrives", () => {
+    const { publishGraph, request, enables, completions } =
+      queueRelationshipReveal();
+    publishGraph();
+    assert.deepEqual(enables, [request]);
+    assert.deepEqual(completions, [[request, true]]);
+    publishGraph();
+    assert.deepEqual(enables, [request]);
+    assert.deepEqual(completions, [[request, true]]);
+  });
+
+  test("cancels queued relationship focus when the exact graph arrives after an interruption", () => {
+    const interruptions: Array<
+      [string, (request: ViewerPathReveal) => Partial<EmbeddedViewer>]
+    > = [
+      [
+        "a newer reveal",
+        (request) => {
+          const latest: ViewerPathReveal = {
+            absolutePath: "/root/jobnet/outer-sibling",
+            revision: request.revision,
+            source: "navigation",
+          };
+          return {
+            reveal: latest,
+            isCurrentReveal: (candidate) => candidate === latest,
+          };
+        },
+      ],
+      [
+        "an accepted revision",
+        (request) => ({ revision: request.revision + 1 }),
+      ],
+      ["Flow deactivation", () => ({ active: false })],
+    ];
+    for (const [interruption, change] of interruptions) {
+      const { publishGraph, request, enables, completions } =
+        queueRelationshipReveal();
+      publishGraph(change(request));
+      assert.deepEqual(enables, [], interruption);
+      assert.deepEqual(completions, [], interruption);
+    }
+  });
+
   test("connects the document to the Flow tree, graph, and header actions", async () => {
     const { AjsFlowViewerApp } = await loadFlowViewerApp();
     const eventBridge = createViewerEventBridge();
@@ -348,6 +495,12 @@ suite("Flow Contents integration", () => {
       relationshipFocusButton.getAttribute("aria-pressed"),
       "true",
     );
+    fireEvent.click(relationshipFocusButton);
+    assert.strictEqual(
+      relationshipFocusButton.getAttribute("aria-pressed"),
+      "false",
+    );
+    fireEvent.click(relationshipFocusButton);
 
     const searchInput = view.getByPlaceholderText(/search/i);
     fireEvent.change(searchInput, { target: { value: "  NEEDLE-VALUE  " } });

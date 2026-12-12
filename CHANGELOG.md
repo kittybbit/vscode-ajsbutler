@@ -12,6 +12,10 @@
   keeps the query and current result when switching views. Flow can reveal
   matches in other graph scopes.
 
+- Select **Focus relationships** in Unified Viewer's List unit details to
+  open the selected unit in Flow with relationship focus enabled. The
+  current search query and result stay in place.
+
 - Added six built-in unit-list display profiles for basic information,
   execution environment, abnormal completion and retry, schedules, event jobs,
   and file transfer. The profile and bulk visibility controls stay available

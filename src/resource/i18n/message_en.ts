@@ -363,4 +363,6 @@ export const en = {
   "unified.modeUnavailable":
     "This view is unavailable for the current definition.",
   "unified.targetUnavailable": "The selected unit is unavailable in this view.",
+  "unified.relationshipFocusUnavailable":
+    "Relationship focus is unavailable for the selected unit.",
 };

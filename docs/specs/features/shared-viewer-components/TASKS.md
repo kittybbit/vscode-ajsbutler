@@ -9,7 +9,8 @@
   SVC-S2 deliberately aligns search policy across all entry points.
 - SVC-S1 was published after independent review and Completion Approval.
   The post-publication correction passed independent review and received approval.
-- SVC-S2 passed independent review and received Completion Approval.
+- SVC-S2 was committed and published after independent review and
+  Completion Approval. The post-publication correction also passed its gates.
 
 ## Current state
 
@@ -17,8 +18,8 @@
 - Feature kind: transient branch feature
 - Base: `main` at `32dd8a6758afa76901ed863bfec8ed345ab0d6d2`
 - First approved slice: SVC-S1
-- Active slice: SVC-S2 on `codex/shared-viewer-components-search`.
-- Next gate: commit the approved correction and update PR #362.
+- Active slice: SVC-S3 on `codex/shared-viewer-components-relationships`.
+- Next gate: SVC-S3 completion commit and layer 3 PR publication.
 - Approved replan commit: `63fdddbe7f68aef480de152caf74e75785c4c24e`.
 - SVC-S1 independent review: `Ready`, with no actionable findings, on
   substantive snapshot `cf187a77978ccd29a3dbbfb94adba4510846f2784254771ca4bc4702f807f68c`
@@ -58,8 +59,11 @@ Apply the [Lifecycle State Contract](../../README.md#lifecycle-state-contract).
   at `447211da4238dc69eca566ea1212a079b023dbb7`.
   Verify, CodeQL and Qlty Cloud passed on that exact predecessor head.
   See [current predecessor gates](/private/tmp/ajsbutler-svc-s1-sol/cloud-correction/pr361-447211d-predecessor-gates.json).
-  Layer 2 was published on [PR #362](https://github.com/kittybbit/vscode-ajsbutler/pull/362).
-  The Cloud correction and its current-head gates are recorded below.
+  Layer 2 is committed and published on
+  [PR #362](https://github.com/kittybbit/vscode-ajsbutler/pull/362) at
+  `6ef9f119474eacce74a1747b77a269e091447644`. Verify, Qlty Cloud check,
+  and Qlty Cloud fmt passed on that exact head. See
+  [SVC-S2 predecessor gates](/private/tmp/ajsbutler-svc-s2-sol/cloud-correction/pr362-predecessor-gates.json).
   Layer 3 publication is pending.
 - Following new Human Approval, Main stages only the three reviewed planning
   documents and approved gate annotations for the replan commit on layer 1.
@@ -427,7 +431,7 @@ SDD record updates during the slice are limited to this feature's
 
 ## Implementation Slice SVC-S2: Search the loaded definition
 
-- Lifecycle state: `SLICE_APPROVED`
+- Lifecycle state: `SLICE_COMMITTED`
 - Value and acceptance: deliver SVC-6 through one canonical search used by
   Unified Viewer and standalone List/Flow. Unified mode switches share one
   session; standalone panels are independent. Retain SVC-1 through SVC-5
@@ -687,7 +691,7 @@ SDD record updates during the slice are limited to this feature's
 
 ## Implementation Slice SVC-S3: Open relationship focus from either mode
 
-- Lifecycle state: `PLAN_APPROVED`
+- Lifecycle state: `SLICE_APPROVED`
 - Value and acceptance: SVC-8 adds the common entry action to selected
   List units with usable Flow context and preserves Flow's graph action.
   Keep all earlier acceptance, including any current search result.
@@ -751,6 +755,72 @@ SDD record updates during the slice are limited to this feature's
   the exact layer base; close only after final top-head checks and review.
   All later slices may update only their listed paths and the selected
   feature's `TASKS.md` and `TRACEABILITY.md`.
+
+### SVC-S3 implementation record
+
+- Implemented [SVC-8](TRACEABILITY.md) on the published SVC-S2 head
+  `6ef9f119474eacce74a1747b77a269e091447644`. The substantive snapshot is
+  `e935f1856c97cb17c9e5f81ccd87b49ea3c40ec580a49e90caf0635d377c4daa`. The
+  [implementation manifest](/private/tmp/ajsbutler-svc-s3-sol/review-correction/implementation-manifest.json)
+  links the exact review patch, approved paths, host and Qlty artifacts,
+  and separately validated gate metadata.
+- Solution Shape. The List detail action shares the unit action presentation
+  and queues an optional relationship intent with the selected absolute path
+  and accepted document revision. Unified Viewer owns the latest request and
+  clears it on replacement or deactivation. Active Flow runs the existing
+  resolver. It uses its current graph or the existing expanded graph builder
+  to verify that the exact target is renderable before applying the reveal.
+  The focus hook waits for the exact selected node in the revealed graph
+  scope, then enables the existing focus mode once, after scope reset.
+  Unavailable targets are announced without moving to a substitute, and
+  search state and ordinary navigation use their established paths.
+- Direct impact is limited to the Unified shell and its embedded List and
+  Flow controllers, shared detail action presentation, localized messages,
+  and the changelog. The new integration and Workbench assertions verify
+  lazy and mounted Flow, repeat enable, cross-scope selection, dimming of
+  unrelated nodes, preserved search, unavailable Flow and tree-only
+  targets, rapid cancellation, and standalone controls.
+- The substantive patch changes these files.
+  - `CHANGELOG.md`
+  - `src/presentation/webview/editor/UnifiedViewerApp.tsx`
+  - `src/presentation/webview/editor/ajsFlow/useFlowFocusModeState.ts`
+  - `src/presentation/webview/editor/ajsFlow/useFlowViewerController.ts`
+  - `src/presentation/webview/editor/ajsTable/TableContents.tsx`
+  - `src/presentation/webview/editor/ajsTable/UnitListDetailPanel.tsx`
+  - `src/presentation/webview/editor/shared/embeddedViewer.ts`
+  - `src/presentation/webview/editor/shared/unitDetailPresentation.ts`
+  - `src/resource/i18n/message_en.ts`
+  - `src/resource/i18n/message_ja.ts`
+  - `src/test/suite/flowContentsIntegration.test.ts`
+  - `src/test/suite/tableShellIntegration.test.ts`
+  - `src/test/suite/unifiedViewerIntegration.test.tsx`
+  - `src/test/support/unifiedViewerWorkbench.ts`
+- The production build, test TypeScript, browser test bundle,
+  macOS Desktop Stable and Desktop 1.75.0, and headless Chromium Web
+  passed. The architecture dependency test reported zero violations.
+  Qlty aggregate passed and the full SARIF comparison had no new or
+  worsened findings. See the implementation manifest for the command
+  evidence and changed-document checks.
+- Graph scope, exact selection and request cancellation are the
+  main interaction risks. The tests cover each and verify the existing
+  standalone toggles. The VS Code minimum remains `^1.75.0`. Exact-head
+  Verify and Qlty Cloud follow publication.
+- The first independent review found a gap in post-queue cancellation coverage.
+  The Flow integration test now queues a validated cross-scope reveal against
+  the prior graph and publishes the exact graph after a newer request, an
+  accepted revision, or deactivation. It verifies no enable or completion in
+  each case and one enable and completion for the current request. Each
+  individual guard removal failed the corresponding assertion in a separate
+  in-memory verification. Product behavior is unchanged. The
+  [initial implementation evidence](/private/tmp/ajsbutler-svc-s3-sol/implementation-manifest.json)
+  remains available.
+- Independent re-review: `Ready`, with no actionable findings, on
+  substantive snapshot `e935f1856c97cb17c9e5f81ccd87b49ea3c40ec580a49e90caf0635d377c4daa`
+  and reviewed metadata snapshot
+  `220e115b98545758723d9f2397e9c4a92f6edecbbafaa564c10a2dec6d780fde`.
+- Completion Approval was granted in the current conversation for the exact
+  reviewed 16-path SVC-S3 patch, its completion commit, and the layer 3 PR
+  targeting PR #362's branch.
 
 ### Validation index
 

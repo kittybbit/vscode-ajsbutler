@@ -4,9 +4,15 @@ import type { ViewerSearchProjection } from "./useViewerSearch";
 import type { UnitListDocumentDto } from "../../../../application/unit-list/unitListDocument";
 
 export type ViewerPathReveal = NavigationRequestDto &
-  Readonly<{ revision: number; source: "navigation" | "search" }>;
+  Readonly<{
+    revision: number;
+    source: "navigation" | "search";
+    intent?: "relationshipFocus";
+  }>;
 
-export type ViewerRevealHandler = (request: ViewerPathReveal) => boolean;
+export type ViewerRevealHandler = (
+  request: ViewerPathReveal,
+) => boolean | "pending";
 export type ViewerRevealCompletion = (
   request: ViewerPathReveal,
   available: boolean,
@@ -22,6 +28,8 @@ export type EmbeddedViewer = Readonly<{
   onSelectionChange: (absolutePath: string | undefined) => void;
   onOpenDefinition: (absolutePath: string) => void;
   onOpenCounterpart: (absolutePath: string) => void;
+  onFocusRelationships: (absolutePath: string) => void;
+  isCurrentReveal: (request: ViewerPathReveal) => boolean;
   onRevealHandled: ViewerRevealCompletion;
 }>;
 
@@ -45,6 +53,16 @@ export const useEmbeddedSelection = (
   }, [absolutePath, report]);
 };
 
+const completePathReveal = (
+  reveal: ViewerPathReveal,
+  revealUnit: ViewerRevealHandler,
+  onRevealHandled?: ViewerRevealCompletion,
+): void => {
+  if (!onRevealHandled) return;
+  const available = revealUnit(reveal);
+  if (available !== "pending") onRevealHandled(reveal, available);
+};
+
 export const useViewerPathReveal = ({
   active,
   revision,
@@ -63,6 +81,6 @@ export const useViewerPathReveal = ({
     if (!active || reveal?.revision !== revision || handled.current === reveal)
       return;
     handled.current = reveal;
-    onRevealHandled?.(reveal, revealUnit(reveal));
+    completePathReveal(reveal, revealUnit, onRevealHandled);
   }, [active, onRevealHandled, reveal, revealUnit, revision]);
 };

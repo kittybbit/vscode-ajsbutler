@@ -53,7 +53,10 @@ type DocumentState = {
 type SelectedPaths = Partial<Record<ViewerMode, string>>;
 type SwitchButtons = Partial<Record<ViewerMode, HTMLButtonElement | null>>;
 type Announce = (
-  key: "unified.modeUnavailable" | "unified.targetUnavailable",
+  key:
+    | "unified.modeUnavailable"
+    | "unified.targetUnavailable"
+    | "unified.relationshipFocusUnavailable",
 ) => void;
 type SwitchMode = (mode: ViewerMode, absolutePath?: string) => void;
 type QueueReveal = (request?: ViewerPathReveal) => void;
@@ -233,6 +236,8 @@ type EmbeddedModeProps = {
   selectedPaths: SelectedPaths;
   onSwitch: SwitchMode;
   onOpenDefinition: EmbeddedViewer["onOpenDefinition"];
+  onFocusRelationships: EmbeddedViewer["onFocusRelationships"];
+  isCurrentReveal: EmbeddedViewer["isCurrentReveal"];
   onRevealHandled: EmbeddedViewer["onRevealHandled"];
   regions: UnifiedViewerRegions;
 };
@@ -249,6 +254,8 @@ const EmbeddedMode = ({
   selectedPaths,
   onSwitch,
   onOpenDefinition,
+  onFocusRelationships,
+  isCurrentReveal,
   onRevealHandled,
   regions,
 }: EmbeddedModeProps) => {
@@ -267,6 +274,8 @@ const EmbeddedMode = ({
           onSelectionChange: rememberSelection(selectedPaths, mode),
           onOpenDefinition,
           onOpenCounterpart,
+          onFocusRelationships,
+          isCurrentReveal,
           onRevealHandled,
         }}
       />
@@ -290,6 +299,7 @@ type ModeSwitchContext = {
   active: ViewerMode;
   available: Readonly<Record<ViewerMode, boolean>>;
   announce: Announce;
+  unavailableMessage: Parameters<Announce>[0];
   dismissDefinition: VoidFunction;
   setMode: (mode: ViewerMode) => void;
   revealPath: (path?: string) => void;
@@ -300,6 +310,7 @@ const switchViewerMode = (
     active,
     available,
     announce,
+    unavailableMessage,
     dismissDefinition,
     setMode,
     revealPath,
@@ -309,7 +320,7 @@ const switchViewerMode = (
 ): void => {
   if (nextMode === active) return;
   if (!available[nextMode]) {
-    announce("unified.modeUnavailable");
+    announce(unavailableMessage);
     return;
   }
   dismissDefinition();
@@ -404,6 +415,8 @@ const useFocusActiveMode = (
 type UnifiedNavigation = {
   search: ViewerSearch;
   switchToMode: Record<ViewerPathReveal["source"], SwitchMode>;
+  onFocusRelationships: EmbeddedViewer["onFocusRelationships"];
+  isCurrentReveal: EmbeddedViewer["isCurrentReveal"];
   onRevealHandled: ViewerRevealCompletion;
 };
 
@@ -418,15 +431,12 @@ type UnifiedNavigationInput = {
 const requestViewerPathReveal = (
   {
     queue,
-    revision,
-    source,
-  }: {
+    ...request
+  }: Omit<ViewerPathReveal, "absolutePath"> & {
     queue: QueueReveal;
-    revision: number;
-    source: ViewerPathReveal["source"];
   },
   absolutePath?: string,
-): void => queue(absolutePath ? { absolutePath, revision, source } : undefined);
+): void => queue(absolutePath ? { ...request, absolutePath } : undefined);
 
 const useUnifiedSearch = ({
   announcement,
@@ -465,13 +475,23 @@ const reportUnifiedReveal = (
   if (request.source === "search") {
     search.reportReveal(request, available);
   } else if (!available) {
-    announce("unified.targetUnavailable");
+    announce(
+      revealUnavailableMessage(request.intent, "unified.targetUnavailable"),
+    );
   }
 };
 
+const revealUnavailableMessage = (
+  intent: ViewerPathReveal["intent"],
+  fallback: Parameters<Announce>[0],
+): Parameters<Announce>[0] =>
+  intent === "relationshipFocus"
+    ? "unified.relationshipFocusUnavailable"
+    : fallback;
+
 const createModeSwitch = (
   { modes, announce, dismissDefinition }: UnifiedNavigationInput,
-  source: ViewerPathReveal["source"],
+  request: Pick<ViewerPathReveal, "source" | "intent">,
 ): SwitchMode => {
   const { mode, state, tableAvailable, flowAvailable, setMode, queueReveal } =
     modes;
@@ -482,9 +502,13 @@ const createModeSwitch = (
     revealPath: requestViewerPathReveal.bind(undefined, {
       queue: queueReveal,
       revision: state.revision,
-      source,
+      ...request,
     }),
     announce,
+    unavailableMessage: revealUnavailableMessage(
+      request.intent,
+      "unified.modeUnavailable",
+    ),
     dismissDefinition,
   });
 };
@@ -495,14 +519,21 @@ const useUnifiedNavigation = (
   const { modes, announce } = input;
   const { latestReveal, queueReveal } = modes;
   const search = useUnifiedSearch(input);
+  const isCurrentReveal: EmbeddedViewer["isCurrentReveal"] = (request) =>
+    latestReveal.current === request;
   return {
     search,
     switchToMode: {
-      search: createModeSwitch(input, "search"),
-      navigation: createModeSwitch(input, "navigation"),
+      search: createModeSwitch(input, { source: "search" }),
+      navigation: createModeSwitch(input, { source: "navigation" }),
     },
+    onFocusRelationships: createModeSwitch(input, {
+      source: "navigation",
+      intent: "relationshipFocus",
+    }).bind(undefined, "flow"),
+    isCurrentReveal,
     onRevealHandled: (request, available) => {
-      if (latestReveal.current !== request) return;
+      if (!isCurrentReveal(request)) return;
       queueReveal();
       reportUnifiedReveal({ search, announce }, request, available);
     },
@@ -530,7 +561,7 @@ const UnifiedViewer = () => {
     language: lang,
     modes: modeState,
   });
-  const { search, switchToMode, onRevealHandled } = navigation;
+  const { search, switchToMode, ...revealActions } = navigation;
   const currentMatch = search.projection.currentPath;
 
   const modeProps = {
@@ -541,7 +572,7 @@ const UnifiedViewer = () => {
     selectedPaths,
     onSwitch: switchToMode.navigation,
     onOpenDefinition: (path: string) => definition.open(definitions.get(path)),
-    onRevealHandled,
+    ...revealActions,
   };
 
   return (
