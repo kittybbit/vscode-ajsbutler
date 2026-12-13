@@ -329,7 +329,13 @@ const switchViewerMode = (
 };
 
 const useUnifiedModes = (dismissDefinition: VoidFunction) => {
-  const [mode, setMode] = useReducer(enterMode, initialMode);
+  const [mode, enter] = useReducer(enterMode, initialMode);
+  const viewEpoch = useRef(0);
+  const setMode = (next: ViewerMode) => {
+    viewEpoch.current += 1;
+    enter(next);
+  };
+  const acceptedRevision = useRef(0);
   const [reveal, setReveal] = useState<ViewerPathReveal>();
   const latestReveal = useRef<ViewerPathReveal | undefined>(undefined);
   const queueReveal = useCallback((request?: ViewerPathReveal) => {
@@ -337,6 +343,7 @@ const useUnifiedModes = (dismissDefinition: VoidFunction) => {
     setReveal(request);
   }, []);
   const clearDocumentInteractions = useCallback(() => {
+    acceptedRevision.current += 1;
     queueReveal();
     dismissDefinition();
   }, [dismissDefinition, queueReveal]);
@@ -357,6 +364,8 @@ const useUnifiedModes = (dismissDefinition: VoidFunction) => {
     reveal,
     queueReveal,
     latestReveal,
+    viewEpoch,
+    acceptedRevision,
     tableAvailable,
     flowAvailable,
   };
@@ -446,7 +455,14 @@ const useUnifiedSearch = ({
   UnifiedNavigationInput,
   "announcement" | "language" | "modes"
 >): ViewerSearch => {
-  const { state, mode, queueReveal, latestReveal } = modes;
+  const {
+    state,
+    mode,
+    queueReveal,
+    latestReveal,
+    viewEpoch,
+    acceptedRevision,
+  } = modes;
   const request = requestViewerPathReveal.bind(undefined, {
     queue: queueReveal,
     revision: state.revision,
@@ -458,6 +474,8 @@ const useUnifiedSearch = ({
     mode: mode.active,
     language,
     announcement,
+    viewEpoch,
+    isAcceptedRevision: (revision) => revision === acceptedRevision.current,
     onReveal: (path) => {
       if (path || latestReveal.current?.source === "search") request(path);
     },
@@ -580,7 +598,7 @@ const UnifiedViewer = () => {
       <ViewerAnnouncementHost ref={announcement} />
       <UnifiedViewerLayout
         activeMode={mode.active}
-        searchControl={<HeaderSearchControl {...search.controls} embedded />}
+        searchControl={<HeaderSearchControl {...search.controls} />}
         modeSwitches={
           <ModeSwitches
             activeMode={mode.active}

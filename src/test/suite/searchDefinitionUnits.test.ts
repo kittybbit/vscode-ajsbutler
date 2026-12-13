@@ -1,6 +1,9 @@
 import * as assert from "assert";
 import type { FlowGraphUnitDto } from "../../application/flow-graph/flowGraphDocument";
 import {
+  compileDefinitionSearchPattern,
+  definitionSearchFields,
+  matchesDefinitionSearchField,
   normalizeDefinitionSearchQuery,
   searchDefinitionUnits,
 } from "../../application/viewer-search/searchDefinitionUnits";
@@ -67,5 +70,42 @@ suite("Search loaded definition units", () => {
       tree = unit(`/branch-${index}`, { children: [tree] });
     }
     assert.deepEqual(paths([tree], "deep result"), ["/target"]);
+  });
+
+  test("evaluates raw fields with ECMAScript Unicode semantics in pre-order", () => {
+    const leaf = unit("/Main/Leaf", { name: "Leaf[1]" });
+    const root = unit("/Main", { name: "Operator", children: [leaf] });
+    root.comment = "note";
+    leaf.comment = "  Kelvin  ";
+    const duplicate = unit(leaf.absolutePath, {
+      name: "duplicate",
+      children: [
+        unit("/Child", {
+          parameters: [{ key: "secret-key", value: "Line\nValue" }],
+        }),
+      ],
+    });
+    const patterns = new Map([
+      [
+        String.raw`^(leaf\[1\]|/main|line\svalue)$`,
+        ["/Main", "/Main/Leaf", "/Child"],
+      ],
+      ["^  kelvin  $", ["/Main/Leaf"]],
+      ["^kelvin$", []],
+      ["Operator.*note", []],
+      ["secret-key|duplicate", []],
+      ["/literal/", []],
+    ]);
+    for (const [pattern, expected] of patterns) {
+      const expression = compileDefinitionSearchPattern(pattern);
+      assert.ok(expression);
+      const hits = new Set<string>();
+      for (const field of definitionSearchFields([root, duplicate])) {
+        if (field && matchesDefinitionSearchField(expression, field.text))
+          hits.add(field.unit.absolutePath);
+      }
+      assert.deepStrictEqual([...hits], expected, pattern);
+    }
+    assert.equal(compileDefinitionSearchPattern("["), undefined);
   });
 });

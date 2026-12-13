@@ -5,6 +5,7 @@ import {
   isHeaderSearchShortcut,
   isMacBrowserPlatform,
   resolveHeaderSearchHelperText,
+  resolveViewerSearchCopy,
 } from "../../presentation/webview/editor/shared/headerSearchControlModel";
 
 suite("Header Search Field", () => {
@@ -120,6 +121,41 @@ suite("Header Search Field", () => {
     assert.strictEqual(
       resolveHeaderSearchHelperText("target", { current: 0, total: 0 }, labels),
       "No results.",
+    );
+  });
+
+  test("distinguishes pattern feedback from no hits in English and Japanese", () => {
+    const english = resolveViewerSearchCopy(
+      { unavailable: "regexInvalid" },
+      "en",
+    );
+    assert.equal(english.patternMode, "Use regular expression");
+    assert.equal(english.helperText, "Invalid regular expression.");
+    const japanese = resolveViewerSearchCopy(
+      { unavailable: "regexInvalid" },
+      "ja",
+    );
+    assert.equal(japanese.patternMode, "正規表現を使用する");
+    assert.equal(japanese.helperText, "無効な正規表現です。");
+    assert.equal(
+      resolveViewerSearchCopy({ unavailable: "regexPending" }, "ja").helperText,
+      "正規表現で検索しています…",
+    );
+    assert.equal(
+      resolveViewerSearchCopy({ unavailable: "regexLimit" }, "ja").helperText,
+      "正規表現検索の処理上限に達しました。",
+    );
+    assert.equal(
+      resolveViewerSearchCopy({ unavailable: "regexUnavailable" }, "ja")
+        .helperText,
+      "正規表現検索を開始できませんでした。",
+    );
+    assert.notEqual(
+      japanese.helperText,
+      resolveViewerSearchCopy(
+        { resultPosition: { current: 0, total: 0 } },
+        "ja",
+      ).helperText,
     );
   });
 });

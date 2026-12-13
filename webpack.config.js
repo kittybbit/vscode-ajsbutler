@@ -2,7 +2,7 @@
 const ForkTsCheckerWebpackPlugin = require("fork-ts-checker-webpack-plugin");
 const TerserPlugin = require("terser-webpack-plugin");
 const { BundleAnalyzerPlugin } = require("webpack-bundle-analyzer");
-const { DefinePlugin } = require("webpack");
+const { DefinePlugin, optimize } = require("webpack");
 const { ProvidePlugin } = require("webpack");
 const path = require("path");
 const dotenv = require("dotenv");
@@ -29,10 +29,10 @@ const EXTENSION_DEFINE_VALUES = (development) => ({
     CONNECTION_STRING: JSON.stringify(CONNECTION_STRING),
 });
 const TARGET_CONFIGS = {
-    all: ["editor", "node", "web"],
-    desktop: ["editor", "node"],
-    web: ["editor", "web"],
-    editor: ["editor"],
+    all: ["editor", "viewerRegexWorker", "node", "web"],
+    desktop: ["editor", "viewerRegexWorker", "node"],
+    web: ["editor", "viewerRegexWorker", "web"],
+    editor: ["editor", "viewerRegexWorker"],
     node: ["node"],
 };
 
@@ -90,8 +90,8 @@ const createAnalyzerPlugin = (enabled, reportFilename) => (enabled
     ]
     : []);
 
-const createBasePlugins = ({ defineValues, production, analyzer, reportFilename, extraPlugins = [] }) => [
-    ...(production
+const createBasePlugins = ({ defineValues, production, checkTypes = true, analyzer, reportFilename, extraPlugins = [] }) => [
+    ...(production && checkTypes
         ? [
             new ForkTsCheckerWebpackPlugin({
                 typescript: {
@@ -100,7 +100,7 @@ const createBasePlugins = ({ defineValues, production, analyzer, reportFilename,
             }),
         ]
         : []),
-    new DefinePlugin(defineValues),
+    new DefinePlugin(defineValues ?? {}),
     ...extraPlugins,
     ...createAnalyzerPlugin(analyzer, reportFilename),
 ];
@@ -115,6 +115,7 @@ const createConfig = ({
     aliases = {},
     externals,
     tsCompilerOptions,
+    checkTypes,
     extraRules = [],
     defineValues,
     analyzer,
@@ -131,9 +132,7 @@ const createConfig = ({
     output: {
         path: OUTPUT_PATH,
         filename: "[name].js",
-        library: {
-            type: libraryType,
-        },
+        ...(libraryType ? { library: { type: libraryType } } : {}),
     },
     resolve: {
         extensions: EXTENSIONS,
@@ -158,6 +157,7 @@ const createConfig = ({
     plugins: createBasePlugins({
         defineValues,
         production,
+        checkTypes,
         analyzer,
         reportFilename,
         extraPlugins,
@@ -231,6 +231,20 @@ const editorConfig = (env, argv) => {
     });
 };
 
+const viewerRegexWorkerConfig = (_env, argv) =>
+    createConfig({
+        ...getBuildFlags(argv),
+        target: "webworker",
+        entry: {
+            viewerRegexSearchWorker: "./src/presentation/webview/editor/shared/viewerRegexSearchWorker.ts",
+        },
+        tsCompilerOptions: { target: "ES2022" },
+        // The editor target already checks the complete TypeScript project.
+        checkTypes: false,
+        extraPlugins: [new optimize.LimitChunkCountPlugin({ maxChunks: 1 })],
+        cacheName: "viewer-regex-worker",
+    });
+
 const nodeConfig = (env, argv) => {
     const { mode, production, development } = getBuildFlags(argv);
     return createExtensionConfig({
@@ -303,6 +317,7 @@ const getSelectedConfigs = (env = {}, argv) => {
 
     const configs = {
         editor: editorConfig,
+        viewerRegexWorker: viewerRegexWorkerConfig,
         node: nodeConfig,
         web: webConfig,
     };

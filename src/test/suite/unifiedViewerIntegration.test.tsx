@@ -8,6 +8,11 @@ import {
   within,
 } from "@testing-library/react";
 import { JSDOM } from "jsdom";
+import { compileDefinitionSearchPattern } from "../../application/viewer-search/searchDefinitionUnits";
+import type {
+  RegexWorkerRequest,
+  RegexWorkerResponse,
+} from "../../presentation/webview/editor/shared/viewerRegexSearchClient";
 import React from "react";
 import { VirtuosoMockContext } from "react-virtuoso";
 import { toUnitListDocumentDto } from "../../application/unit-list/unitListDocument";
@@ -160,6 +165,85 @@ const openListRelationshipFocus = (
   return within(
     view.getByRole("complementary", { name: "Selected list unit details" }),
   ).getByRole("button", { name: "Focus relationships" });
+};
+
+type StubReply = Readonly<{
+  request: RegexWorkerRequest;
+  release: VoidFunction;
+}>;
+
+const installRegexTransport = () => {
+  const replies: StubReply[] = [];
+  class StubWorker {
+    private readonly listeners = new Map<string, EventListener>();
+    private expression?: RegExp;
+    terminated = false;
+
+    addEventListener(type: string, listener: EventListener): void {
+      this.listeners.set(type, listener);
+    }
+    removeEventListener(type: string): void {
+      this.listeners.delete(type);
+    }
+    postMessage(request: RegexWorkerRequest): void {
+      if (request.type === "start") {
+        this.expression = compileDefinitionSearchPattern(request.source);
+        queueMicrotask(() =>
+          this.receive({ type: this.expression ? "ready" : "invalid" }),
+        );
+        return;
+      }
+      const tokens = [
+        ...new Set(
+          request.fields
+            .filter(({ text }) => this.expression?.test(text))
+            .map(({ token }) => token),
+        ),
+      ];
+      replies.push({
+        request,
+        release: () => this.receive({ type: "matches", tokens }),
+      });
+    }
+    private receive(data: RegexWorkerResponse): void {
+      this.listeners.get("message")?.({ data } as MessageEvent);
+    }
+    terminate(): void {
+      this.terminated = true;
+    }
+  }
+
+  const globals = {
+    Worker: StubWorker,
+    fetch: async () => new Response("static worker"),
+  };
+  const root = document.getElementById("root")!;
+  root.dataset.viewerRegexWorker =
+    "https://worker.invalid/viewerRegexSearchWorker.js";
+  const saved = Object.keys(globals).map(
+    (name) =>
+      [name, Object.getOwnPropertyDescriptor(globalThis, name)] as const,
+  );
+  for (const [name, value] of Object.entries(globals)) {
+    Object.defineProperty(globalThis, name, { configurable: true, value });
+  }
+  return {
+    replies,
+    restore() {
+      for (const [name, descriptor] of saved) {
+        if (descriptor) Object.defineProperty(globalThis, name, descriptor);
+        else Reflect.deleteProperty(globalThis, name);
+      }
+    },
+  };
+};
+
+const releaseBatch = async (
+  transport: ReturnType<typeof installRegexTransport>,
+  index = 0,
+) => {
+  await waitFor(() => assert.ok(transport.replies[index]));
+  await act(async () => transport.replies[index].release());
 };
 
 const relationshipFocusUnavailable =
@@ -452,6 +536,177 @@ suite("Unified Viewer integration", function () {
       ),
       [{ type: "search", data: { feature: "table" } }],
     );
+  });
+
+  test("announces Japanese pattern errors, recovers, and keeps Clear and telemetry private", async () => {
+    const transport = installRegexTransport();
+    try {
+      const { view, deliver, posted } = await renderUnifiedViewer();
+      deliver(
+        createViewerResourceStateMessage({
+          isDarkMode: false,
+          lang: "ja",
+          scrollType: "table",
+        }),
+      );
+      deliver(toViewerDocument(definition));
+      const input = view.getByRole("textbox", {
+        name: "定義内を検索",
+      }) as HTMLInputElement;
+      const toggle = view.getByRole("button", { name: "正規表現を使用する" });
+      const submit = (value: string) => {
+        fireEvent.change(input, { target: { value } });
+        fireEvent.keyUp(input, { key: "Enter" });
+      };
+      fireEvent.change(input, { target: { value: "[" } });
+      fireEvent.blur(input, { relatedTarget: toggle });
+      fireEvent.click(toggle);
+      assert.equal(toggle.getAttribute("aria-pressed"), "true");
+      assert.equal(input.value, "[");
+      assert.equal(view.queryByLabelText("0 / 0"), null);
+      fireEvent.keyUp(input, { key: "Enter" });
+      await waitFor(() => {
+        const copy = document.getElementById(
+          input.getAttribute("aria-describedby")!,
+        );
+        assert.equal(copy?.textContent, "無効な正規表現です。");
+        assert.ok(
+          [...view.container.querySelectorAll("[aria-live]")].some(
+            (notice) => notice.textContent === "無効な正規表現です。",
+          ),
+        );
+      });
+      assert.equal(
+        (
+          view.getByRole("button", {
+            name: "次の検索結果。",
+          }) as HTMLButtonElement
+        ).disabled,
+        true,
+      );
+
+      submit("^RIGHT-NOW$");
+      await releaseBatch(transport);
+      await view.findByLabelText("1 / 1");
+      fireEvent.click(view.getByRole("button", { name: "検索をクリアする。" }));
+      assert.equal(input.value, "");
+      assert.equal(document.activeElement, input);
+      assert.equal(toggle.getAttribute("aria-pressed"), "true");
+
+      delete document.getElementById("root")!.dataset.viewerRegexWorker;
+      submit("RIGHT-NOW");
+      await waitFor(() => {
+        const copy = document.getElementById(
+          input.getAttribute("aria-describedby")!,
+        );
+        assert.equal(copy?.textContent, "正規表現検索を開始できませんでした。");
+      });
+      fireEvent.click(toggle);
+      fireEvent.keyUp(input, { key: "Enter" });
+      await view.findByLabelText("1 / 1");
+      assert.equal(toggle.getAttribute("aria-pressed"), "false");
+      assert.deepEqual(
+        posted.filter(
+          (message) => (message as { type: string }).type === "search",
+        ),
+        [
+          { type: "search", data: { feature: "table" } },
+          { type: "search", data: { feature: "table" } },
+          { type: "search", data: { feature: "table" } },
+          { type: "search", data: { feature: "table" } },
+        ],
+      );
+    } finally {
+      transport.restore();
+    }
+  });
+
+  test("suppresses reveals after switching away and back and refreshes the regex cursor in place", async () => {
+    const transport = installRegexTransport();
+    try {
+      const { view, deliver, list, flow } = await renderUnifiedViewer();
+      const initial = toViewerDocument(definition + secondHierarchy);
+      deliver(initial);
+      const input = view.getByRole("textbox", {
+        name: "Search definition",
+      }) as HTMLInputElement;
+      fireEvent.click(
+        view.getByRole("button", { name: "Use regular expression" }),
+      );
+      fireEvent.change(input, { target: { value: "^right-now$" } });
+      fireEvent.keyUp(input, { key: "Enter" });
+      await waitFor(() => assert.equal(transport.replies.length, 1));
+      fireEvent.blur(input);
+      fireEvent.keyUp(input, { key: "Enter" });
+      fireEvent.click(flow);
+      fireEvent.click(list);
+      await releaseBatch(transport);
+      assert.equal(transport.replies.length, 1);
+      await view.findByLabelText("1 / 3");
+      assert.equal(document.activeElement, list);
+
+      fireEvent.keyUp(input, { key: "Enter", shiftKey: true });
+      await view.findByLabelText("3 / 3");
+      input.focus();
+      deliver(toViewerDocument(secondHierarchy + definition));
+      assert.equal(view.queryByLabelText("3 / 3"), null);
+      await releaseBatch(transport, 1);
+      await view.findByLabelText("2 / 3");
+      assert.equal(document.activeElement, input);
+
+      deliver(toViewerDocument(definition));
+      await releaseBatch(transport, 2);
+      await view.findByLabelText("1 / 1");
+      assert.equal(document.activeElement, input);
+      deliver({ type: "changeDocument", data: null });
+      assert.equal(input.value, "^right-now$");
+      assert.equal(view.queryByLabelText("1 / 1"), null);
+      deliver(initial);
+      await releaseBatch(transport, 3);
+      await view.findByLabelText("1 / 3");
+      assert.equal(document.activeElement, input);
+    } finally {
+      transport.restore();
+    }
+  });
+
+  test("drops pending regex publications on draft change, mode change, and accepted revision replacement", async () => {
+    const transport = installRegexTransport();
+    try {
+      const { view, deliver } = await renderUnifiedViewer();
+      deliver(toViewerDocument(definition + secondHierarchy));
+      const input = view.getByRole("textbox", { name: "Search definition" });
+      const toggle = view.getByRole("button", {
+        name: "Use regular expression",
+      });
+      fireEvent.click(toggle);
+      const submit = (value: string) => {
+        fireEvent.change(input, { target: { value } });
+        fireEvent.keyUp(input, { key: "Enter" });
+      };
+      submit("^right-now$");
+      await waitFor(() => assert.equal(transport.replies.length, 1));
+      fireEvent.change(input, { target: { value: "^job$" } });
+      await releaseBatch(transport);
+      assert.equal(view.queryByLabelText("1 / 3"), null);
+
+      submit("^right-now$");
+      await waitFor(() => assert.equal(transport.replies.length, 2));
+      fireEvent.click(toggle);
+      await releaseBatch(transport, 1);
+      assert.equal(view.queryByLabelText("1 / 3"), null);
+
+      fireEvent.click(toggle);
+      submit("^right-now$");
+      await waitFor(() => assert.equal(transport.replies.length, 3));
+      deliver(toViewerDocument(definition));
+      await releaseBatch(transport, 2);
+      assert.equal(view.queryByLabelText("1 / 3"), null);
+      await releaseBatch(transport, 3);
+      await view.findByLabelText("1 / 1");
+    } finally {
+      transport.restore();
+    }
   });
 
   test("reveals the latest Flow search result through mode switches and keeps definition order as List changes", async () => {

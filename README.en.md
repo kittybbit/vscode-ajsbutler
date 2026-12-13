@@ -36,7 +36,11 @@ Run `View: Open JP1/AJS Unified Viewer` to switch between the list and flow in o
 
 ### Search and filtering
 
-List and Flow use the same search policy across the loaded definition, with case-insensitive literal substring matches in unit names, absolute paths, comments, and definition parameter values. Results do not depend on visible List columns, sort order, or filters, or on the current Flow scope. In Flow, choosing a result in another scope reveals that unit's scope. The Unified Viewer keeps the query and current result when you switch modes; switching alone does not advance the result, while Next and Previous do. Separately opened List and Flow viewers have independent searches.
+List and Flow use the same search policy across the loaded definition. Literal, case-insensitive substring search is the default and matches unit names, absolute paths, comments, and definition parameter values. Results do not depend on visible List columns, sort order, or filters, or on the current Flow scope. In Flow, choosing a result in another scope reveals that unit's scope.
+
+Use the regular-expression toggle in the search field to switch to ECMAScript regular-expression search. The selected mode applies when you submit a search. Enter the pattern directly, without slash delimiters or separate flags. Matching is case-insensitive Unicode (`iu`), while spaces, letter case, and escapes in the pattern are used as entered. An invalid pattern produces accessible feedback and disables result navigation while keeping the input text and selected mode. The feedback distinguishes an invalid pattern from a valid search with no matches. Correct and submit the pattern to resume navigation, or clear the search to remove the text, results, and feedback while keeping the selected mode.
+
+The Unified Viewer keeps the query and current result when you switch modes; switching alone does not advance the result, while Next and Previous do. Separately opened List and Flow viewers have independent searches.
 
 ### Flow diagrams and nesting
 

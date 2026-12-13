@@ -22,9 +22,18 @@ export const useHeaderSearchControlState = <
   onSearchNavigate,
   onSearchSubmit,
   onSearchClear,
+  onSearchDraftChange,
 }: HeaderSearchControlStateParams<TDirection>): HeaderSearchControlState<TDirection> => {
   const inputRef = useRef<HTMLInputElement>(null);
   const [value, setValue] = useState<string>("");
+
+  const changeValue = useCallback(
+    (next: string) => {
+      onSearchDraftChange?.();
+      setValue(next);
+    },
+    [onSearchDraftChange],
+  );
 
   const handleSubmit = useCallback(() => {
     onSearchSubmit(value);
@@ -50,7 +59,7 @@ export const useHeaderSearchControlState = <
     handleNavigate,
     handleSubmit,
     inputRef,
-    setValue,
+    setValue: changeValue,
     value,
   };
 };

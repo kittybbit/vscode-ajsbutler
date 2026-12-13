@@ -365,4 +365,10 @@ export const en = {
   "unified.targetUnavailable": "The selected unit is unavailable in this view.",
   "unified.relationshipFocusUnavailable":
     "Relationship focus is unavailable for the selected unit.",
+  "a11y.search.regexMode": "Use regular expression",
+  "a11y.search.regexPending": "Searching with regular expression…",
+  "a11y.search.regexInvalid": "Invalid regular expression.",
+  "a11y.search.regexLimit":
+    "Regular-expression search reached its processing limit.",
+  "a11y.search.regexUnavailable": "Regular-expression search could not run.",
 };

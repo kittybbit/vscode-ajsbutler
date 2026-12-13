@@ -489,6 +489,6 @@ const Header: FC<HeaderProps> = ({
       </Typography>
     </>
   );
-  return embedded ? controls : <ViewerToolbar>{controls}</ViewerToolbar>;
+  return embedded ? controls : <ViewerToolbar wrap>{controls}</ViewerToolbar>;
 };
 export default memo(Header);

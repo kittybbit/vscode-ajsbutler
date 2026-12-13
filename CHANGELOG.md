@@ -12,6 +12,11 @@
   keeps the query and current result when switching views. Flow can reveal
   matches in other graph scopes.
 
+- Added optional regular-expression search to the shared viewer toolbar while
+  keeping literal search as the default. Improved the search field's editing
+  space and brought Previous and Next closer together. Invalid patterns show
+  accessible feedback and can be corrected without losing the input or mode.
+
 - Select **Focus relationships** in Unified Viewer's List unit details to
   open the selected unit in Flow with relationship focus enabled. The
   current search query and result stay in place.
