@@ -6,18 +6,20 @@
   Previous and Next icons in the shared search control.
 - Approved slice S1 covers [VRS-1 through VRS-6](SPECS.md#requirements-and-acceptance).
   Human Approval is recorded below.
-- Read [design decisions](SPECS.md#decisions-and-impact), the S1 approval
-  boundary and [traceability](TRACEABILITY.md). Start with the baseline
-  geometry capture and relevant boundary tests before changing runtime code.
+- Read the [design decisions](SPECS.md#decisions-and-impact), approved S1
+  boundary and [traceability](TRACEABILITY.md) alongside the validation
+  index before reviewing the implementation.
 - Use the existing session, reveal, localization and telemetry entry points.
   Keep regex execution off the webview and extension-host UI paths.
-- The next operation is implementation of the committed plan.
+- The next operation is publication of S1 and remote checks.
 
 ## Current state
 
-- Lifecycle state: PLAN_APPROVED
+- Lifecycle state: SLICE_COMMITTED
 - Independent plan verdict: Ready for approval with no findings.
-- Next operation is the planning commit, followed by S1 implementation.
+- Approved planning commit: `d2468865a9d53727872a36fc86fb296f9ec7a202`.
+- Independent implementation review: Ready with no outstanding findings.
+- S1 implementation, review and validation are recorded below.
 - Discovery and planning-document validation are in evidence record
   `viewer-regex-search-plan-v1`. See the planning handoff for artifact and
   working-tree manifest. Intake record `viewer-regex-search-intake-v1`
@@ -44,8 +46,8 @@ Apply [Human Approval](../../README.md#human-approval) and the
 - Layer 1 S1 is the bottom and top layer. Target `main` at comparison base
   `d6dc21e20a451dc049ac7874f08739cb4c4f0057`. Working branch
   `codex/viewer-regex-search` starts at that commit. Predecessor and PR head
-  are absent. PR URL, planning and completion commits, and required
-  GitHub and applicable Cloud results are pending.
+  are absent. The approved planning commit is recorded above. The PR URL,
+  completion commit and required GitHub and Cloud results are pending.
 - Main publishes or updates the one layer PR after the approved completion
   commit. Keep the reviewed layer identity and exact PR head with its gate
   evidence.
@@ -60,7 +62,7 @@ Apply [native stacks](../../README.md#github-standard-stacked-pull-requests).
 
 ### S1. Pattern search and shared search toolbar
 
-- Lifecycle state: PLAN_APPROVED
+- Lifecycle state: SLICE_COMMITTED
 - Scope and value cover a working optional regex search from the shared header,
   with space for entered patterns and visible search state in all viewer
   presentations. The mode button, count, actions and feedback share the same
@@ -260,13 +262,30 @@ telemetry schema, tracked build outputs and durable documents are excluded.
 
 #### Validation index
 
-- Local slice identity and results are pending. Planning-document validation
-  is in `viewer-regex-search-plan-v1`. Slice evidence will record exact
-  baseline and final manifests, test and measurement output, architecture,
-  qlty, builds and the patch under review.
-- Independent implementation review, Completion Approval, focused commit
-  and exact PR-head gates are pending. Main owns each approval and commit
-  boundary.
+- Evidence record `viewer-regex-search-implementation-v1` binds the approved
+  base, exact substantive and metadata patches, changed paths, and observed
+  results. [Traceability](TRACEABILITY.md) maps each requirement to its checks.
+- The matcher owns the shared field contract and ordered path identity.
+  The webview owns bounded worker transport, cancellation and current-job
+  publication. The Viewer retains the existing reveal and telemetry paths.
+- All four presentations passed the paired 1,200 and 420 CSS px measurements.
+  At 420 px the editable field is 132 px. The icon edge gap and pitch decreased
+  by 2 px and button targets remain 44 × 44 px. The workbench checked separate
+  keyboard activation and visible focus in both themes.
+- VS Code resource authorities can contain a plus sign, which CSP cannot
+  express as an exact hostname. The policy uses the VS Code resource-service
+  suffix with the exact worker path in that case. Supported hosts loaded the
+  packaged worker and blocked a neighboring asset. Redirects are disabled.
+- The complete `rtk pnpm test` matrix passed, including 1,074 stable
+  tests, zero architecture violations, and the three supported workbench
+  hosts. The VSIX worker listing and final qlty aggregate passed. Both
+  full-repository qlty scans have complete baseline and final SARIF and
+  analyzed-path inventories. The evidence records unchanged baseline
+  findings and raw outcomes.
+- Independent review returned Ready on complete patch SHA-256
+  `7d2e887bd33dc582a5520113a2819562c2239692c70dfd5d856ab1b9122afe92`.
+  The current conversation authorizes the completion commit and PR after
+  the clean re-review. GitHub and Cloud checks follow publication.
 
 Apply the [Evidence Contract](../../evidence.md#evidence-contract),
 [Correction Loop](../../validation.md#correction-loop-for-deterministic-failures)

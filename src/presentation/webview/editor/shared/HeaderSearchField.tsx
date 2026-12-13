@@ -1,20 +1,23 @@
 import React, {
-  ChangeEvent,
-  FC,
-  KeyboardEvent,
-  ReactNode,
-  RefObject,
+  type ChangeEvent,
+  type FC,
+  type FocusEvent,
+  type KeyboardEvent,
+  type ReactNode,
+  type RefObject,
   useCallback,
   useEffect,
+  useId,
 } from "react";
 import ClearAllIcon from "@mui/icons-material/ClearAll";
 import SearchIcon from "@mui/icons-material/Search";
+import Box from "@mui/material/Box";
 import IconButton from "@mui/material/IconButton";
 import InputAdornment from "@mui/material/InputAdornment";
 import Stack from "@mui/material/Stack";
 import TextField from "@mui/material/TextField";
 import Tooltip from "@mui/material/Tooltip";
-import type { SxProps, Theme } from "@mui/material/styles";
+import Typography from "@mui/material/Typography";
 import { useMyAppContext } from "../MyContexts";
 import { unitInformationMessage } from "../unitInformationLocalization";
 import {
@@ -25,19 +28,27 @@ import {
 } from "./headerSearchControlModel";
 
 type HeaderSearchFieldProps = {
-  id?: string;
   value: string;
   placeholderLabel: string;
-  helperText: ReactNode;
+  helperText: string;
   inputRef: RefObject<HTMLInputElement | null>;
-  endAdornment?: ReactNode;
+  actions: ReactNode;
   clearDisabled: boolean;
   onValueChange: (value: string) => void;
   onEnter: (shiftKey: boolean) => void;
   onBlur: () => void;
   onClear: () => void;
-  sx?: SxProps<Theme>;
   active?: boolean;
+};
+
+export const searchActionSx = {
+  "&:focus-visible, &.Mui-focusVisible": {
+    outline: "2px solid var(--vscode-focusBorder, currentColor)",
+    outlineOffset: "-3px",
+  },
+  "@media (forced-colors: active)": {
+    "&:focus-visible, &.Mui-focusVisible": { outlineColor: "Highlight" },
+  },
 };
 
 const getBrowserPlatform = (): string | undefined =>
@@ -61,89 +72,105 @@ const useHeaderSearchShortcut = (
   }, [active, handleShortcut]);
 };
 
+const submitOnEnter = (
+  onEnter: HeaderSearchFieldProps["onEnter"],
+  event: KeyboardEvent<HTMLInputElement>,
+): void => {
+  if (event.key !== "Enter") return;
+  event.preventDefault();
+  onEnter(event.shiftKey);
+};
+
+const submitOnBlur = (
+  onBlur: VoidFunction,
+  event: FocusEvent<HTMLInputElement>,
+): void => {
+  if (!event.relatedTarget?.closest("[data-viewer-search-actions]")) onBlur();
+};
+
 export const HeaderSearchField: FC<HeaderSearchFieldProps> = ({
-  id,
   value,
   placeholderLabel,
   helperText,
   inputRef,
-  endAdornment,
+  actions,
   clearDisabled,
   onValueChange,
   onEnter,
   onBlur,
   onClear,
-  sx,
   active = true,
 }) => {
+  const statusId = useId();
   const isMac = isMacBrowserPlatform(getBrowserPlatform());
   const { lang = "en" } = useMyAppContext();
   const clearLabel = unitInformationMessage("a11y.search.clear", lang);
   useHeaderSearchShortcut(inputRef, isMac, active);
 
-  const handleChange = useCallback(
-    (event: ChangeEvent<HTMLInputElement>) => onValueChange(event.target.value),
-    [onValueChange],
-  );
-  const handleKeyUp = useCallback(
-    (event: KeyboardEvent<HTMLDivElement>) => {
-      if (event.key !== "Enter") {
-        return;
-      }
-      event.preventDefault();
-      onEnter(event.shiftKey);
-    },
-    [onEnter],
-  );
+  const handleChange = (event: ChangeEvent<HTMLInputElement>) =>
+    onValueChange(event.target.value);
 
   return (
-    <TextField
-      id={id}
-      size="small"
-      variant="standard"
-      placeholder={formatHeaderSearchPlaceholder(placeholderLabel, isMac)}
-      helperText={helperText}
-      value={value}
-      onChange={handleChange}
-      onKeyUp={handleKeyUp}
-      onBlur={onBlur}
-      inputRef={inputRef}
-      sx={sx}
-      slotProps={{
-        input: {
-          startAdornment: (
-            <InputAdornment position="start">
-              <SearchIcon fontSize="small" />
-            </InputAdornment>
-          ),
-          endAdornment: (
-            <InputAdornment position="end">
-              <Stack
-                direction="row"
-                alignItems="center"
-                spacing={0.25}
-                onMouseDown={(event) => event.preventDefault()}
-              >
-                {endAdornment}
-                <Tooltip title={clearLabel}>
-                  <span>
-                    <IconButton
-                      size="small"
-                      aria-label={clearLabel}
-                      onClick={onClear}
-                      disabled={clearDisabled}
-                    >
-                      <ClearAllIcon fontSize="inherit" />
-                    </IconButton>
-                  </span>
-                </Tooltip>
-              </Stack>
-            </InputAdornment>
-          ),
-        },
+    <Box
+      sx={{
+        flex: "1 1 28rem",
+        minWidth: "min(100%, 23rem)",
+        maxWidth: "100%",
+        py: 0.25,
       }}
-    />
+    >
+      <Stack direction="row" alignItems="center" gap={1} flexWrap="wrap">
+        <TextField
+          size="small"
+          variant="standard"
+          placeholder={formatHeaderSearchPlaceholder(placeholderLabel, isMac)}
+          value={value}
+          onChange={handleChange}
+          inputRef={inputRef}
+          sx={{ flex: "1 1 8rem", minWidth: 0 }}
+          slotProps={{
+            htmlInput: {
+              "aria-label": placeholderLabel,
+              "aria-describedby": statusId,
+              onKeyUp: submitOnEnter.bind(undefined, onEnter),
+              onBlur: submitOnBlur.bind(undefined, onBlur),
+            },
+            input: {
+              sx: { minHeight: "44px" },
+              startAdornment: (
+                <InputAdornment position="start">
+                  <SearchIcon fontSize="small" />
+                </InputAdornment>
+              ),
+            },
+          }}
+        />
+        <Stack
+          direction="row"
+          alignItems="center"
+          data-viewer-search-actions=""
+          flexShrink={0}
+          onMouseDown={(event) => event.preventDefault()}
+        >
+          {actions}
+          <Tooltip title={clearLabel}>
+            <span>
+              <IconButton
+                size="small"
+                aria-label={clearLabel}
+                onClick={onClear}
+                disabled={clearDisabled}
+                sx={searchActionSx}
+              >
+                <ClearAllIcon fontSize="inherit" />
+              </IconButton>
+            </span>
+          </Tooltip>
+        </Stack>
+      </Stack>
+      <Typography id={statusId} variant="caption" component="div">
+        {helperText}
+      </Typography>
+    </Box>
   );
 };
-
-export default HeaderSearchField;

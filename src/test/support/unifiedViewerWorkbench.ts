@@ -641,8 +641,143 @@ const exerciseStandaloneSearch = async (
     await runWorkbenchCommand(page, command);
     const frame = await waitForStandaloneViewer(page, marker, mode);
     assert.equal(await frame.locator("[data-viewer-region]").count(), 0);
-    await assertDefinitionResultOrder(frame, mode);
+    if (!isGeometryOnly()) {
+      await assertDefinitionResultOrder(frame, mode);
+      await searchAction(frame, "clear").click();
+    }
+    await measureSearchPresentation(
+      page,
+      frame,
+      mode === "table" ? "Standalone List" : "Standalone Flow",
+    );
+    if (isGeometryOnly()) continue;
+    await searchAction(frame, "clear").click();
+    await exercisePackagedRegex(frame);
   }
+};
+
+const searchAction = (
+  frame: Frame,
+  action: "regexMode" | "clear" | "previous" | "next",
+) =>
+  frame.getByRole("button", { name: en["a11y.search." + action], exact: true });
+
+const expectRegexFeedback = async (
+  frame: Frame,
+  search: Locator,
+  status: "regexInvalid" | "regexPending",
+): Promise<void> => {
+  const id = await search.getAttribute("aria-describedby");
+  const text = en["a11y.search." + status];
+  await frame.waitForFunction(
+    ({ id, text }) =>
+      document.getElementById(id ?? "")?.textContent === text &&
+      Array.from(document.querySelectorAll("[aria-live]")).some(
+        (node) => node.textContent === text,
+      ),
+    { id, text },
+  );
+};
+
+const assertWorkerPathPolicy = async (frame: Frame): Promise<void> => {
+  const result = await frame.evaluate(async () => {
+    const source = document.getElementById("root")?.dataset.viewerRegexWorker;
+    if (!source) throw new Error("The viewer worker asset is missing.");
+    const worker = await fetch(source, { redirect: "error" });
+    const neighbour = new URL("semanticDiffExplorer.js", source);
+    const violation = new Promise<string>((resolve) => {
+      const timeout = setTimeout(() => resolve("missing"), 2_000);
+      document.addEventListener(
+        "securitypolicyviolation",
+        (event) => {
+          clearTimeout(timeout);
+          resolve(event.effectiveDirective);
+        },
+        { once: true },
+      );
+    });
+    await fetch(neighbour, { redirect: "error" }).catch(() => undefined);
+    return { workerAvailable: worker.ok, violation: await violation };
+  });
+  assert.deepEqual(result, { workerAvailable: true, violation: "connect-src" });
+};
+
+const exercisePackagedRegex = async (frame: Frame): Promise<void> => {
+  const search = frame.getByPlaceholder(en["a11y.search.placeholder"]);
+  const toggle = searchAction(frame, "regexMode");
+  const previous = searchAction(frame, "previous");
+  const next = searchAction(frame, "next");
+  const clear = searchAction(frame, "clear");
+  assert.equal(await toggle.getAttribute("aria-pressed"), "false");
+
+  const pattern = "^SEARCHTOKEN-(primary|secondary)$";
+  await search.fill(pattern);
+  await search.press("Tab");
+  assert.equal(
+    await toggle.evaluate((button) => document.activeElement === button),
+    true,
+  );
+  await toggle.press("Space");
+  assert.equal(await toggle.getAttribute("aria-pressed"), "true");
+  assert.equal(await search.inputValue(), pattern);
+  assert.equal(
+    await frame.locator('[aria-label="0 / 0"]').count(),
+    0,
+    "tabbing to the mode button must not submit the draft",
+  );
+  await search.press("Enter");
+  await frame.locator('[aria-label="1 / 2"]').waitFor({ timeout: 8_000 });
+  await search.press("Shift+Enter");
+  await frame.locator('[aria-label="2 / 2"]').waitFor();
+  await next.press("Enter");
+  await frame.locator('[aria-label="1 / 2"]').waitFor();
+  await previous.press("Space");
+  await frame.locator('[aria-label="2 / 2"]').waitFor();
+
+  await search.fill("[");
+  await search.press("Enter");
+  await expectRegexFeedback(frame, search, "regexInvalid");
+  assert.equal(await search.inputValue(), "[");
+  assert.equal(await next.isDisabled(), true);
+  assert.equal(await previous.isDisabled(), true);
+  assert.equal(await frame.locator('[aria-label="0 / 0"]').count(), 0);
+  await search.fill("^no-such-unit$");
+  await search.press("Enter");
+  await frame.locator('[aria-label="0 / 0"]').waitFor();
+  await search.fill(pattern);
+  await search.press("Enter");
+  await frame.locator('[aria-label="1 / 2"]').waitFor();
+  await clear.click();
+  assert.equal(await toggle.getAttribute("aria-pressed"), "true");
+  assert.equal(await search.inputValue(), "");
+  assert.equal(
+    await search.evaluate((element) => element === document.activeElement),
+    true,
+  );
+  await toggle.press("Enter");
+};
+
+const exerciseResponsiveRegex = async (frame: Frame): Promise<void> => {
+  const search = frame.getByPlaceholder(en["a11y.search.placeholder"]);
+  const toggle = searchAction(frame, "regexMode");
+  const clear = searchAction(frame, "clear");
+  const flow = frame.getByRole("button", { name: flowLabel, exact: true });
+  const list = frame.getByRole("button", { name: listLabel, exact: true });
+  await toggle.click();
+  // The fixture has long absolute paths. This expression explores their
+  // partitions without matching, exercising real worker isolation.
+  await search.fill("^/(.+)+(?=$)(?!)");
+  await search.press("Enter");
+  await expectRegexFeedback(frame, search, "regexPending");
+  await flow.press("Enter", { timeout: 2_000 });
+  assert.equal(await flow.getAttribute("aria-pressed"), "true");
+  await clear.click({ timeout: 2_000 });
+  await list.press("Enter", { timeout: 2_000 });
+  await search.fill("^searchtoken-primary$");
+  await search.press("Enter");
+  await frame.locator('[aria-label="1 / 1"]').waitFor({ timeout: 8_000 });
+  await clear.click();
+  await toggle.click();
 };
 
 const ensureTreeExpanded = async (
@@ -1061,11 +1196,13 @@ const setWebviewWidth = async (
   let viewportWidth = page.viewportSize()?.width ?? targetWidth;
   for (let attempt = 0; attempt < 5; attempt += 1) {
     await page.setViewportSize({ width: viewportWidth, height });
+    await awaitFrames(frame);
+
     const webviewWidth = await frame.evaluate(
       () => document.documentElement.clientWidth,
     );
     const difference = targetWidth - webviewWidth;
-    if (Math.abs(difference) <= 1) return;
+    if (difference === 0) return;
     viewportWidth = Math.max(320, viewportWidth + difference);
   }
   const iframe = await frame.frameElement();
@@ -1094,6 +1231,228 @@ const setWebviewWidth = async (
       `Could not set webview width to ${targetWidth}px. Actual width: ${actualWidth}px; page=${JSON.stringify(pageSize)}; outer=${JSON.stringify(parentSize)}.`,
     );
   }
+};
+
+type SearchGeometry = Awaited<ReturnType<typeof readSearchGeometry>>;
+
+const readSearchGeometry = (search: Locator) =>
+  search.evaluate(
+    (input, labels) => {
+      const field = input as HTMLInputElement;
+      const find = (label: string) =>
+        Array.from(document.querySelectorAll("button")).find(
+          (button) =>
+            button.getAttribute("aria-label") === label &&
+            button.getClientRects().length > 0 &&
+            !button.closest("[inert]"),
+        );
+      const bounds = (element?: Element) => {
+        if (!element) return undefined;
+        const { x, y, width, height } = element.getBoundingClientRect();
+        return { x, y, width, height };
+      };
+      const previous = find(labels.previous)!;
+      const next = find(labels.next)!;
+      const previousIcon = bounds(previous.querySelector("svg")!);
+      const nextIcon = bounds(next.querySelector("svg")!);
+      const count = document.querySelector('[aria-label="1 / 3"]');
+      const width = document.documentElement.clientWidth;
+      const fieldStyle = getComputedStyle(field);
+      const controls = {
+        input: bounds(field),
+        regex: bounds(find(labels.regex)),
+        count: bounds(count ?? undefined),
+        previous: bounds(previous),
+        next: bounds(next),
+        clear: bounds(find(labels.clear)),
+      };
+      const isVisible = (element: Element | undefined | null) => {
+        const box = bounds(element ?? undefined);
+        if (!box || box.width <= 0 || box.height <= 0) return false;
+        return (
+          box.x >= 0 &&
+          box.x + box.width <= width &&
+          box.y >= 0 &&
+          box.y + box.height <= window.innerHeight &&
+          document
+            .elementFromPoint(box.x + box.width / 2, box.y + box.height / 2)
+            ?.closest("button, input, [aria-label]") === element
+        );
+      };
+      return {
+        width,
+        theme: document.body.className,
+        locale: document.documentElement.lang,
+        scale: window.devicePixelRatio,
+        host: navigator.userAgent,
+        contentWidth:
+          controls.input!.width -
+          parseFloat(fieldStyle.paddingLeft) -
+          parseFloat(fieldStyle.paddingRight),
+        gap: nextIcon!.x - previousIcon!.x - previousIcon!.width,
+        pitch:
+          nextIcon!.x +
+          nextIcon!.width / 2 -
+          previousIcon!.x -
+          previousIcon!.width / 2,
+        sameRow: previousIcon!.y === nextIcon!.y,
+        controls,
+        visible: {
+          input: isVisible(field),
+          regex: isVisible(find(labels.regex)),
+          count: isVisible(count),
+          previous: isVisible(previous),
+          next: isVisible(next),
+          clear: isVisible(find(labels.clear)),
+        },
+      };
+    },
+    {
+      previous: en["a11y.search.previous"],
+      next: en["a11y.search.next"],
+      clear: en["a11y.search.clear"],
+      regex: en["a11y.search.regexMode"],
+    },
+  );
+
+const readSearchKeyboard = async (frame: Frame, keyboardFocus = false) => {
+  const activate = async (
+    direction: "next" | "previous",
+    key: string,
+    position: string,
+  ) => {
+    const button = frame.getByRole("button", {
+      name: en["a11y.search." + direction],
+      exact: true,
+    });
+    if (keyboardFocus) {
+      const next = direction === "next";
+      await searchAction(frame, next ? "previous" : "next").press(
+        next ? "Tab" : "Shift+Tab",
+      );
+    } else {
+      await button.focus();
+    }
+    const focus = await button.evaluate((target) => {
+      const css = getComputedStyle(target);
+      return {
+        active:
+          target === document.activeElement && target.matches(":focus-visible"),
+        outline: css.outlineStyle,
+        outlineWidth: css.outlineWidth,
+        outlineColor: css.outlineColor,
+      };
+    });
+    await button.press(key);
+    await frame
+      .locator('[aria-label="' + position + ' / 3"]')
+      .waitFor({ timeout: 3000 });
+    return focus;
+  };
+  try {
+    return {
+      next: await activate("next", "Enter", "2"),
+      previous: await activate("previous", "Space", "1"),
+    };
+  } catch (error) {
+    return { error: String(error) };
+  }
+};
+
+const measureSearchPresentation = async (
+  page: Page,
+  frame: Frame,
+  presentation: string,
+): Promise<void> => {
+  const viewport = page.viewportSize() ?? { width: 1280, height: 800 };
+  const iframe = await frame.frameElement();
+  const style = await iframe.getAttribute("style");
+  const search = frame.getByPlaceholder(en["a11y.search.placeholder"]);
+  try {
+    for (const width of [1200, 420]) {
+      await setWebviewWidth(page, frame, width, viewport.height);
+      if (width === 1200 && (await search.inputValue()) !== "searchtoken") {
+        await search.fill("searchtoken");
+        await search.press("Enter");
+      }
+      await frame.locator('[aria-label="1 / 3"]').waitFor();
+      await awaitFrames(frame);
+      const geometry = await readSearchGeometry(search);
+      const isBaseline = process.env.VIEWER_SEARCH_GEOMETRY_BASE === "1";
+      const keyboard =
+        width === 420
+          ? await readSearchKeyboard(frame, !isBaseline)
+          : undefined;
+      console.log(
+        "[viewer-search-geometry] " +
+          JSON.stringify({ presentation, ...geometry, keyboard }),
+      );
+      assert.equal(geometry.width, width);
+      assert.equal(geometry.sameRow, true);
+      if (!isBaseline) assertSearchGeometry(geometry, keyboard);
+    }
+  } finally {
+    await iframe.evaluate((element, originalStyle) => {
+      if (originalStyle === null) (element as Element).removeAttribute("style");
+      else (element as Element).setAttribute("style", originalStyle);
+    }, style);
+    await page.setViewportSize(viewport);
+  }
+};
+
+const assertSearchGeometry = (
+  geometry: SearchGeometry,
+  keyboard: Awaited<ReturnType<typeof readSearchKeyboard>> | undefined,
+): void => {
+  const { width, controls, visible, contentWidth, gap, pitch } = geometry;
+  assert.ok(
+    contentWidth >= (width === 420 ? 96 : 126),
+    JSON.stringify(geometry),
+  );
+  assert.ok(gap <= 27 && pitch <= 45, JSON.stringify(geometry));
+  const { previous, next } = controls;
+  assert.ok(previous && next);
+  for (const button of [previous, next]) {
+    assert.ok(
+      button.width >= 44 && button.height >= 44,
+      JSON.stringify(geometry),
+    );
+  }
+  assert.ok(previous.x + previous.width <= next.x, JSON.stringify(geometry));
+  assert.ok(Object.values(visible).every(Boolean), JSON.stringify(geometry));
+  if (!keyboard) return;
+  assert.ok(!("error" in keyboard), JSON.stringify(keyboard));
+  for (const focus of [keyboard.next, keyboard.previous]) {
+    assert.ok(
+      focus.active &&
+        focus.outline !== "none" &&
+        parseFloat(focus.outlineWidth) > 0,
+      JSON.stringify(focus),
+    );
+  }
+};
+
+const measureUnifiedSearch = async (
+  page: Page,
+  frame: Frame,
+): Promise<void> => {
+  for (const [label, presentation] of [
+    [listLabel, "Unified List"],
+    [flowLabel, "Unified Flow"],
+  ]) {
+    await clickWithWorkbenchDiagnostic(
+      frame,
+      frame.getByRole("button", { name: label, exact: true }),
+    );
+    await measureSearchPresentation(page, frame, presentation);
+  }
+  await frame
+    .getByRole("button", { name: en["a11y.search.clear"], exact: true })
+    .click();
+  await clickWithWorkbenchDiagnostic(
+    frame,
+    frame.getByRole("button", { name: listLabel, exact: true }),
+  );
 };
 
 const waitForRevealedFocus = async (
@@ -1140,15 +1499,23 @@ const waitForRevealedFocus = async (
   }
 };
 
+const isGeometryOnly = () =>
+  process.env.VIEWER_SEARCH_GEOMETRY_BASE === "1" ||
+  process.env.VIEWER_SEARCH_GEOMETRY_FINAL === "1";
+
 export const exerciseUnifiedViewerWorkbench = async (
   page: Page,
 ): Promise<void> => {
   const sourceTab = await showLargeDefinition(page);
   await runWorkbenchCommand(page, "Open JP1/AJS Unified Viewer");
   const frame = await waitForWebviewFrame(page, [listLabel, flowLabel]);
+  if (isGeometryOnly()) {
+    await measureUnifiedSearch(page, frame);
+    await exerciseStandaloneSearch(page, sourceTab);
+    return;
+  }
   await exerciseNoRevealRoundTrip(page, frame);
   await exerciseValidReveal(frame);
-
   const originalViewport = page.viewportSize() ?? { width: 1280, height: 800 };
   const iframe = await frame.frameElement();
   const originalIframeStyle = await iframe.getAttribute("style");
@@ -1209,5 +1576,10 @@ export const exerciseUnifiedViewerWorkbench = async (
     frame.getByRole("button", { name: listLabel, exact: true }),
   );
   await assertDefinitionResultOrder(frame, "table");
+  await searchAction(frame, "clear").click();
+  await measureUnifiedSearch(page, frame);
+  await assertWorkerPathPolicy(frame);
+  await exercisePackagedRegex(frame);
+  await exerciseResponsiveRegex(frame);
   await exerciseStandaloneSearch(page, sourceTab);
 };

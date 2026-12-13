@@ -1,10 +1,10 @@
-import React, { Fragment, type KeyboardEvent, type ReactNode } from "react";
+import React from "react";
 import NavigateBeforeIcon from "@mui/icons-material/NavigateBefore";
 import NavigateNextIcon from "@mui/icons-material/NavigateNext";
 import IconButton from "@mui/material/IconButton";
 import Tooltip from "@mui/material/Tooltip";
 import Typography from "@mui/material/Typography";
-import { HeaderSearchField } from "./HeaderSearchField";
+import { HeaderSearchField, searchActionSx } from "./HeaderSearchField";
 import {
   resolveViewerSearchCopy,
   type HeaderSearchControlProps,
@@ -15,92 +15,99 @@ import {
 import { useMyAppContext } from "../MyContexts";
 import { useHeaderSearchControlState } from "./useHeaderSearchControlState";
 
-type HeaderSearchNavigationAdornmentProps<
-  TDirection extends HeaderSearchDirection = HeaderSearchDirection,
-> = {
-  canNavigate: boolean;
+type HeaderSearchNavigationProps<TDirection extends HeaderSearchDirection> = {
   resultPosition?: HeaderSearchResultPosition;
   labels: HeaderSearchNavigationLabels;
   onNavigate: (direction: TDirection) => void;
 };
 
-const containNavigationKeyUp = (event: KeyboardEvent): void => {
-  if (event.key === "Enter") event.stopPropagation();
-};
-
-const HeaderSearchNavigationAdornment = <
-  TDirection extends HeaderSearchDirection,
->({
-  canNavigate,
+const HeaderSearchNavigation = <TDirection extends HeaderSearchDirection>({
   resultPosition,
   labels,
   onNavigate,
-}: HeaderSearchNavigationAdornmentProps<TDirection>): ReactNode => (
-  <Fragment>
-    {resultPosition && (
+}: HeaderSearchNavigationProps<TDirection>) => {
+  const canNavigate = (resultPosition?.total ?? 0) > 0;
+  return (
+    <>
+      {resultPosition && (
+        <Typography
+          variant="caption"
+          component="span"
+          aria-label={labels.resultAriaLabel(resultPosition)}
+          sx={{ minWidth: "2.75rem", textAlign: "center" }}
+        >
+          {resultPosition.current}/{resultPosition.total}
+        </Typography>
+      )}
+      <Tooltip title={labels.previousTooltip}>
+        <span>
+          <IconButton
+            size="small"
+            aria-label={labels.previousAriaLabel}
+            onClick={() => onNavigate("previous" as TDirection)}
+            disabled={!canNavigate}
+            sx={searchActionSx}
+          >
+            <NavigateBeforeIcon fontSize="inherit" />
+          </IconButton>
+        </span>
+      </Tooltip>
+      <Tooltip title={labels.nextTooltip}>
+        <span>
+          <IconButton
+            size="small"
+            aria-label={labels.nextAriaLabel}
+            onClick={() => onNavigate("next" as TDirection)}
+            disabled={!canNavigate}
+            sx={searchActionSx}
+          >
+            <NavigateNextIcon fontSize="inherit" />
+          </IconButton>
+        </span>
+      </Tooltip>
+    </>
+  );
+};
+
+const PatternModeButton = ({
+  label,
+  pressed,
+  toggle,
+}: {
+  label: string;
+  pressed: boolean;
+  toggle: VoidFunction;
+}) => (
+  <Tooltip title={label}>
+    <IconButton
+      size="small"
+      aria-label={label}
+      aria-pressed={pressed}
+      onClick={toggle}
+      sx={{
+        ...searchActionSx,
+        "&[aria-pressed=true]": {
+          bgcolor: "action.selected",
+          color: "primary.main",
+        },
+      }}
+    >
       <Typography
-        variant="caption"
         component="span"
-        aria-label={labels.resultAriaLabel(resultPosition)}
-        sx={{ minWidth: "2.75rem", textAlign: "center" }}
+        aria-hidden="true"
+        sx={{ fontFamily: "monospace", fontWeight: "bold" }}
       >
-        {resultPosition.current}/{resultPosition.total}
+        .*
       </Typography>
-    )}
-    <Tooltip title={labels.previousTooltip}>
-      <span>
-        <IconButton
-          size="small"
-          aria-label={labels.previousAriaLabel}
-          onClick={() => onNavigate("previous" as TDirection)}
-          onKeyUp={containNavigationKeyUp}
-          disabled={!canNavigate}
-        >
-          <NavigateBeforeIcon fontSize="inherit" />
-        </IconButton>
-      </span>
-    </Tooltip>
-    <Tooltip title={labels.nextTooltip}>
-      <span>
-        <IconButton
-          size="small"
-          aria-label={labels.nextAriaLabel}
-          onClick={() => onNavigate("next" as TDirection)}
-          onKeyUp={containNavigationKeyUp}
-          disabled={!canNavigate}
-        >
-          <NavigateNextIcon fontSize="inherit" />
-        </IconButton>
-      </span>
-    </Tooltip>
-  </Fragment>
+    </IconButton>
+  </Tooltip>
 );
 
-export const HeaderSearchControl = <
-  TDirection extends HeaderSearchDirection = HeaderSearchDirection,
->({
-  matchedTargetId,
-  resultPosition,
-  placeholderLabel,
-  labels,
-  unavailable,
-  onSearchNavigate,
-  onSearchSubmit,
-  onSearchClear,
-  active = true,
-  embedded = false,
-}: HeaderSearchControlProps<TDirection>) => {
+export const HeaderSearchControl = <TDirection extends HeaderSearchDirection>(
+  props: HeaderSearchControlProps<TDirection>,
+) => {
   const { lang = "en" } = useMyAppContext();
-  const copy = resolveViewerSearchCopy(
-    {
-      placeholderLabel,
-      labels,
-      unavailable,
-      matchedTargetId,
-      resultPosition,
-    },
-    lang,
-  );
+  const copy = resolveViewerSearchCopy(props, lang);
   const {
     handleClear,
     handleEnter,
@@ -109,11 +116,7 @@ export const HeaderSearchControl = <
     inputRef,
     setValue,
     value,
-  } = useHeaderSearchControlState({
-    onSearchNavigate,
-    onSearchSubmit,
-    onSearchClear,
-  });
+  } = useHeaderSearchControlState(props);
 
   return (
     <HeaderSearchField
@@ -124,27 +127,25 @@ export const HeaderSearchControl = <
       onEnter={handleEnter}
       onBlur={handleSubmit}
       onClear={handleClear}
-      clearDisabled={value.length === 0 && !matchedTargetId}
+      clearDisabled={!value && !props.matchedTargetId}
       inputRef={inputRef}
-      sx={
-        embedded
-          ? {
-              width: "min(20rem, 100%)",
-              minWidth: "min(20rem, 100%)",
-              maxWidth: "100%",
-              flex: "0 1 20rem",
-            }
-          : { width: "20rem", maxWidth: "32vw", flexShrink: 0 }
+      actions={
+        <>
+          {props.onSearchModeChange && (
+            <PatternModeButton
+              label={copy.patternMode}
+              pressed={props.patternMode ?? false}
+              toggle={props.onSearchModeChange}
+            />
+          )}
+          <HeaderSearchNavigation
+            resultPosition={props.resultPosition}
+            labels={copy.navigation}
+            onNavigate={handleNavigate}
+          />
+        </>
       }
-      endAdornment={
-        <HeaderSearchNavigationAdornment
-          resultPosition={resultPosition}
-          canNavigate={(resultPosition?.total ?? 0) > 0}
-          labels={copy.navigation}
-          onNavigate={handleNavigate}
-        />
-      }
-      active={active}
+      active={props.active}
     />
   );
 };

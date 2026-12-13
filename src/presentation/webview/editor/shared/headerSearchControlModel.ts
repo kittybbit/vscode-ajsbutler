@@ -1,4 +1,9 @@
+import {
+  normalizeDefinitionSearchQuery,
+  type DefinitionSearchResult,
+} from "../../../../application/viewer-search/searchDefinitionUnits";
 import { unitInformationMessage } from "../unitInformationLocalization";
+import type { ViewerRegexStatus } from "./viewerRegexSearchClient";
 
 export type HeaderSearchDirection = "previous" | "next";
 
@@ -45,6 +50,9 @@ export type ViewerSearchControls = Pick<
   | "matchedTargetId"
   | "resultPosition"
   | "unavailable"
+  | "patternMode"
+  | "onSearchModeChange"
+  | "onSearchDraftChange"
   | "onSearchNavigate"
   | "onSearchSubmit"
   | "onSearchClear"
@@ -68,19 +76,24 @@ export type HeaderSearchControlProps<
   resultPosition?: HeaderSearchResultPosition;
   placeholderLabel?: string;
   labels?: HeaderSearchControlLabels;
-  unavailable?: "documentUnavailable" | "targetUnavailable";
+  unavailable?: "documentUnavailable" | "targetUnavailable" | ViewerRegexStatus;
+  patternMode?: boolean;
+  onSearchModeChange?: VoidFunction;
+  onSearchDraftChange?: VoidFunction;
   onSearchNavigate: (query: string, direction: TDirection) => void;
   onSearchSubmit: (query: string) => void;
   onSearchClear: () => void;
   active?: boolean;
-  embedded?: boolean;
 };
 
 export type HeaderSearchControlStateParams<
   TDirection extends HeaderSearchDirection = HeaderSearchDirection,
 > = Pick<
   HeaderSearchControlProps<TDirection>,
-  "onSearchClear" | "onSearchNavigate" | "onSearchSubmit"
+  | "onSearchClear"
+  | "onSearchNavigate"
+  | "onSearchSubmit"
+  | "onSearchDraftChange"
 >;
 
 type SearchShortcutEvent = Pick<
@@ -159,5 +172,102 @@ export const resolveViewerSearchCopy = (
           localized.helperText,
         ),
     navigation: localized.navigation,
+    patternMode: unitInformationMessage("a11y.search.regexMode", language),
+  };
+};
+
+export type ViewerSearchMatches = Readonly<{
+  results: readonly DefinitionSearchResult[];
+  indexByPath: ReadonlyMap<string, number>;
+}>;
+
+export type ViewerSearchSession = Readonly<{
+  patternMode: boolean;
+  query: string;
+  path?: string;
+  matches?: ViewerSearchMatches;
+  status?: ViewerRegexStatus;
+}>;
+
+type SearchCommand =
+  | Readonly<{ type: "run"; query: string; report: boolean }>
+  | Readonly<{ type: "navigate"; direction: HeaderSearchDirection }>
+  | Readonly<{ type: "none" }>;
+
+const retrySearchCommand = (
+  status: ViewerRegexStatus | undefined,
+  query: string,
+): SearchCommand =>
+  status && status !== "regexPending"
+    ? { type: "run", query, report: false }
+    : { type: "none" };
+
+const repeatedSearchCommand = (
+  { matches, status, query }: ViewerSearchSession,
+  direction?: HeaderSearchDirection,
+): SearchCommand => {
+  if (!direction) return { type: "none" };
+  return matches
+    ? { type: "navigate", direction }
+    : retrySearchCommand(status, query);
+};
+
+export const resolveSearchCommand = (
+  session: ViewerSearchSession,
+  value: string,
+  direction?: HeaderSearchDirection,
+): SearchCommand => {
+  const query = session.patternMode
+    ? value
+    : normalizeDefinitionSearchQuery(value);
+  if (query === session.query) return repeatedSearchCommand(session, direction);
+  return { type: "run", query, report: Boolean(query) };
+};
+
+export const firstMatchingPath = (
+  matches: ViewerSearchMatches,
+  preferredPath?: string,
+): string | undefined =>
+  matches.results[matches.indexByPath.get(preferredPath ?? "") ?? 0]
+    ?.absolutePath;
+
+const directionSteps = { next: 1, previous: -1 };
+export const nextMatchingPath = (
+  { matches, path }: ViewerSearchSession,
+  direction: HeaderSearchDirection,
+): string | undefined => {
+  if (!matches?.results.length) return undefined;
+  const { results, indexByPath } = matches;
+  const index = indexByPath.get(path ?? "") ?? 0;
+  const count = results.length;
+  return results[(index + directionSteps[direction] + count) % count]
+    .absolutePath;
+};
+
+const emptyMatches: ViewerSearchMatches = {
+  results: [],
+  indexByPath: new Map(),
+};
+export const searchNotice = (
+  { query, path, matches }: ViewerSearchSession,
+  unavailable?: HeaderSearchControlProps["unavailable"],
+) => {
+  const { results, indexByPath } = matches ?? emptyMatches;
+  const index = indexByPath.get(path ?? "") ?? -1;
+  const resultPosition = matches && {
+    current: index + 1,
+    total: results.length,
+  };
+  return {
+    query,
+    name: results[index]?.name,
+    current: resultPosition?.current,
+    total: resultPosition?.total,
+    projection: {
+      currentPath: results[index]?.absolutePath,
+      matchedPaths: indexByPath,
+    },
+    resultPosition,
+    unavailable,
   };
 };

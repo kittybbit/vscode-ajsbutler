@@ -221,7 +221,7 @@ const Header: FC<HeaderProps> = ({
   );
   return (
     <>
-      {embedded ? controls : <ViewerToolbar>{controls}</ViewerToolbar>}
+      {embedded ? controls : <ViewerToolbar wrap>{controls}</ViewerToolbar>}
       {columnSelector}
     </>
   );
