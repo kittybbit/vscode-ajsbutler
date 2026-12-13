@@ -4,7 +4,8 @@
 
 - Purpose: deliver [AS-1 through AS-4](SPECS.md#as-1-field-and-compound-search)
   in the Unified Viewer with a common definition-wide result.
-- Active or approved slice: Slice 1 after the planning commit.
+- Active or approved slice: Slice 1 plan amendment for independent review.
+  Slices 2–4 retain the prior planning boundary.
 - Decision context: [specification](SPECS.md), [traceability](TRACEABILITY.md),
   and the paths, constraints and boundary tests below.
 - Validate: documentation evidence first, then the selected slice checks and
@@ -15,21 +16,26 @@
 
 ## Current state
 
-- Lifecycle state: PLAN_APPROVED
-- Next decision: commit the planning package, then implement Slice 1.
-- Gate evidence: independent review Ready for approval with no findings.
-  Reviewed plan SHA-256:
-  `4b0dd610a674c87e2408adca4d4c6e9be8bbf95d1ca5c6c5ed88ca532a824f94`.
+- Lifecycle state: PLANNED
+- Next decision: independent review of the Slice 1 boundary amendment.
+- Gate evidence: independent implementation review identified a P2 focus
+  issue. An automatic Advanced result can focus the Flow tree when the
+  first result is a job group. The amended boundary covers the reveal path.
 - Comparison base: `main` at `ba20df6540a4acf509534171aae01a861d8f327f`.
-- Plan evidence and exact content identity: see the Handoff Record.
+- Prior reviewed plan SHA-256:
+  `4b0dd610a674c87e2408adca4d4c6e9be8bbf95d1ca5c6c5ed88ca532a824f94`.
+- Prior approved planning commit: `7c512f95d9722e08d2ab89279a36cd081f6b5634`.
+- Amended plan identity and documentation evidence: see the plan handoff.
 
 ## Human Approval
 
 - Status: Approved
 - Approved at: approved in current conversation
 - Approved scope: reviewed Phase 4 plan and Slices 1–4, in stack order.
-- Approved paths: each slice's exact path list below and the stated tracking
-  paths. Closure propagation and removal remain subject to Feature Close.
+- Approved paths: the exact slice and tracking paths recorded in the
+  prior approved planning commit. The three additional Slice 1 paths below
+  are pending independent amendment review under the execution decision.
+  Closure propagation and removal remain subject to Feature Close.
 - Execution decision for this feature: a finding-free independent slice
   review authorizes proceeding to commit and PR publication without another
   human approval. The native stack and exact-head checks apply. Consolidate
@@ -85,7 +91,7 @@ change is anticipated.
 
 ### Slice 1. Field and compound search
 
-- Lifecycle state: PLANNED. First native stack layer.
+- Lifecycle state: PLANNED for this amendment. First native stack layer.
 - Acceptance: AS-1. Users can submit fields, All/Any and negated
   conditions from either mode, navigate the same results and turn on
   the List-only matches filter. Basic search, tree navigation, relation
@@ -93,7 +99,11 @@ change is anticipated.
   Advanced List filtering applies only for a complete result and does not
   change result membership or the List sorting/column settings. Ordinary
   List Copy CSV and Save CSV both use the table's visible rows and
-  columns with the matches filter on or off.
+  columns with the matches filter on or off. When an eligible delayed
+  Advanced result first selects a job group in active Flow, keep focus on
+  the initiating search control while preserving the current result,
+  selected group and resolved jobnet scope. Preserve explicit navigation
+  focus and the existing literal and regex paths.
 - Solution Shape:
   - Application `viewer-search` owns the typed query (`AdvancedSearchQuery`),
     validation, truth evaluation and result ordering. Use normalized viewer
@@ -113,8 +123,16 @@ change is anticipated.
     focus, live announcements and start/stop scheduling. Extend `useViewerSearch`
     and its navigation/projection contract for the Unified Viewer so
     `UnifiedViewerApp` has one active publication/reveal path.
-    Existing embedded List/Flow receive only match paths and current cursor.
+    Reuse the existing matched-path projection and current cursor.
     A completed Advanced result additionally permits a List matches filter.
+  - Carry an optional preserve-focus flag for automatic asynchronous
+    Advanced publication through the existing Unified Viewer reveal request.
+    Keep existing path, source, revision and eligibility checks. The
+    embedded reveal contract carries the flag into the Flow controller and
+    interaction reducer. Preserve selection, expansion and scope resolution.
+    For this automatic group reveal, omit the selector focus request.
+    Viewport centering for non-group matches and focus behavior for explicit
+    reveals, mode switches, Next/Previous, literal and regex remain as before.
   - Bounded literal work uses a local cooperative runner, with no regex
     execution or worker protocol change. Yield after at most 128 scan
     steps or 8 ms per task turn, including parameter visits and traversal
@@ -131,8 +149,14 @@ change is anticipated.
   entire definition. Integration intercepts clipboard and Save messages and
   checks ordinary CSV rows, columns and order with the new filter both on
   and off. Add a keyboard and narrow-width flow through the
-  shared desktop minimum/web workbench helper. Run existing regex, List and
-  Flow search regressions through the common suite.
+  shared desktop minimum/web workbench helper. Exercise delayed Advanced
+  submission from a focused form control in active Flow using a parsed
+  top-level `g` containing a root `n`. Assert the published match, exact
+  group selection, applicable scope and unchanged DOM focus. Exercise the
+  explicit result navigation to the group separately and preserve its
+  existing tree focus behavior. Use the existing Unified Viewer integration
+  and shared workbench paths. Rerun existing literal, regex, List, Flow,
+  desktop and web regressions on the amended product identity.
 - Exact implementation and validation-support paths:
   - `src/application/viewer-search/advancedSearchQuery.ts` (new)
   - `src/application/viewer-search/searchAdvancedDefinitionUnits.ts` (new)
@@ -144,6 +168,9 @@ change is anticipated.
   - `src/presentation/webview/editor/shared/useViewerSearch.ts`
   - `src/presentation/webview/editor/shared/headerSearchControlModel.ts`
   - `src/presentation/webview/editor/ajsTable/TableContents.tsx`
+  - `src/presentation/webview/editor/shared/embeddedViewer.ts`
+  - `src/presentation/webview/editor/ajsFlow/useFlowViewerController.ts`
+  - `src/presentation/webview/editor/ajsFlow/flowInteractionController.ts`
   - `src/resource/i18n/message_en.ts`
   - `src/resource/i18n/message_ja.ts`
   - `src/test/suite/searchAdvancedDefinitionUnits.test.ts` (new)
@@ -152,6 +179,13 @@ change is anticipated.
   - `src/test/support/unifiedViewerWorkbench.ts`
 - Boundary: no effective-value interpretation, persistence, export or a
   standalone advanced control.
+- Prior evidence: product patch
+  `e3191e40711a979ab63d3ee41adeefa953a10fba84076c7d7a8f52703127d0f8`
+  passed the listed host and Qlty automation. See the
+  [prior validation manifest](/private/tmp/ajs-advanced-search-slice1/manifest.md).
+  This evidence remains tied to that patch. The focus finding supersedes
+  the prior AS-1 readiness result. Refresh affected evidence on the
+  amended implementation before independent re-review.
 
 ### Slice 2. Parameter presence and origins
 

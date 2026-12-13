@@ -63,7 +63,11 @@ a result report.
   keeping the current path if it still matches. While the definition is
   unavailable, retain the draft and clear results. Editing, replacing,
   closing or clearing an advanced query invalidates its current result.
-  Superseded work cannot reveal or export units.
+  Superseded work cannot reveal or export units. On an eligible automatic
+  Advanced result in Flow, reveal and select a matching job group and
+  retain its applicable jobnet scope without moving keyboard focus into the
+  tree. Explicit Next, Previous and reveal or mode-switch actions retain
+  their existing focus behavior, as do literal and regex search.
 - Use localized labels, keyboard operation with visible focus and announced
   status and result counts. Keep narrow layouts operable and avoid stealing
   focus on a refresh or late response.
