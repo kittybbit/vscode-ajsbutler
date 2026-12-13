@@ -60,8 +60,9 @@ state.
 - after expansion geometry is available, the viewer can fit the viewport to
   include newly visible rendered bounds
 - Flow search covers the loaded definition, with one result per absolute path
-  in definition pre-order, including units outside the active scope. The shared
-  matching fields and query rules follow [Navigate Between Unit List And Flow
+  in definition pre-order, including units outside the active scope. Its
+  literal default, regular-expression mode, matching fields, invalid-pattern
+  feedback, and recovery rules follow [Navigate Between Unit List And Flow
   Graph](uc-navigate-between-unit-list-and-flow-graph.md#rules)
 - the active viewer presentation owns the search session. Unified Viewer keeps
   its session across List and Flow mode switches; standalone Flow owns its own

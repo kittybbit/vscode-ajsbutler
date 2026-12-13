@@ -53,21 +53,49 @@ including switching modes in one Unified Viewer panel.
 - when unit-list-to-flow navigation starts from a job group, the target flow
   viewer should resolve the active flow scope to a descendant root jobnet while
   still revealing or highlighting the original job group when possible
-- List and Flow search the same loaded definition. Trim the query and match a
-  case-insensitive literal substring in unit name, absolute path, comment, or
-  definition parameter value. Return one result per absolute path in definition
-  pre-order, independent of visible List columns, sort or filters, and current
-  Flow scope
-- a new nonempty query selects the first result; next and previous wrap through
-  the same ordered results; clearing search removes the query and results
+- List and Flow search the same loaded definition. Literal search is the
+  default: trim the query and match a case-insensitive substring in unit name,
+  absolute path, comment, or definition parameter value. Regular-expression
+  mode uses ECMAScript pattern source as entered, including case, escapes, and
+  meaningful whitespace, with fixed case-insensitive Unicode (`iu`) matching.
+  Users enter no slash delimiters or separate flags
+- evaluate each unit name, absolute path, comment, and definition parameter
+  value individually against its source text in either mode. Return one result
+  per absolute path in definition pre-order, independent of visible List
+  columns, sort or filters, and current Flow scope
+- the selected mode applies on submission. Changing mode cancels a pending
+  search and clears its submitted results, cursor, and feedback while
+  preserving the input draft
+- a new successful search starts at the first result; next and previous wrap
+  through the same ordered results. Clearing search removes the input, results,
+  and feedback while retaining the selected mode; submitting empty input also
+  clears the search
+- an invalid pattern keeps its input, selected mode, and viewer context while
+  showing localized feedback announced to assistive technology. It clears the
+  match count and current match and disables result navigation; this state is
+  distinct from a valid search with no matches. A later successful submission
+  restores normal result navigation
+- while a regular-expression search is pending, keep the viewer usable so users
+  can edit or clear the input and switch views. Publish or reveal results only
+  for the current search and accepted definition. Superseded searches or
+  definitions cannot publish results or trigger a reveal
+- pattern and field limits or an expired search deadline show localized
+  failure feedback without publishing partial results. An unavailable worker
+  has separate localized feedback. Users can clear, retry, change the pattern,
+  or return to literal search
+- at narrow widths, keep the query field usable and the mode toggle, result
+  count, and actions visible, reachable, and distinct. Keep keyboard operation
+  and visible focus usable, and let Previous and Next activate independently
+  while preserving search navigation behavior
 - the Unified Viewer keeps one query and result cursor across List and Flow
   mode switches; switching does not advance that cursor. Next and Previous
   advance it explicitly. Separately opened List and Flow viewers each keep
   their own search session
-- on an accepted definition refresh, recompute results, retaining the current
-  path when it still matches and otherwise selecting the first remaining
-  result. If the loaded definition becomes unavailable, clear results and keep
-  the query
+- on an accepted definition refresh, rerun the submitted search without moving
+  focus, retaining the current path when it still matches and otherwise
+  selecting the first remaining result or clearing the cursor. If the loaded
+  definition becomes unavailable, remove results while keeping the input and
+  selected mode
 - when switching modes in the Unified Viewer, reveal the current search result
   if one exists; otherwise use the selected unit in the active mode. If the
   destination is available but cannot reveal that target, notify the user and
