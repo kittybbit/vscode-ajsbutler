@@ -41,6 +41,10 @@ import type {
   ViewerPathReveal,
   ViewerRevealCompletion,
 } from "./shared/embeddedViewer";
+import {
+  AdvancedSearchControls,
+  useAdvancedSearchEditor,
+} from "./shared/AdvancedSearchControls";
 import { HeaderSearchControl } from "./shared/HeaderSearchControl";
 import { useViewerSearch, type ViewerSearch } from "./shared/useViewerSearch";
 import { unitInformationMessage } from "./unitInformationLocalization";
@@ -233,6 +237,7 @@ type EmbeddedModeProps = {
   activeMode: ViewerMode;
   reveal?: ViewerPathReveal;
   search: EmbeddedViewer["search"];
+  filterPaths?: EmbeddedViewer["search"]["matchedPaths"];
   selectedPaths: SelectedPaths;
   onSwitch: SwitchMode;
   onOpenDefinition: EmbeddedViewer["onOpenDefinition"];
@@ -243,7 +248,6 @@ type EmbeddedModeProps = {
 };
 
 const otherMode = { table: "flow", flow: "table" } as const;
-const modeContents = { table: TableContents, flow: FlowContents } as const;
 
 const EmbeddedMode = ({
   state,
@@ -251,6 +255,7 @@ const EmbeddedMode = ({
   activeMode,
   reveal,
   search,
+  filterPaths,
   selectedPaths,
   onSwitch,
   onOpenDefinition,
@@ -260,25 +265,26 @@ const EmbeddedMode = ({
   regions,
 }: EmbeddedModeProps) => {
   const active = mode === activeMode;
-  const Contents = modeContents[mode];
-  const onOpenCounterpart = onSwitch.bind(undefined, otherMode[mode]);
+  const embedding: EmbeddedViewer = {
+    ...state,
+    active,
+    regions: regions[mode],
+    reveal: active ? reveal : undefined,
+    search,
+    onSelectionChange: rememberSelection(selectedPaths, mode),
+    onOpenDefinition,
+    onOpenCounterpart: onSwitch.bind(undefined, otherMode[mode]),
+    onFocusRelationships,
+    isCurrentReveal,
+    onRevealHandled,
+  };
   return (
     <ModeContent mode={mode} active={active}>
-      <Contents
-        embedding={{
-          ...state,
-          active,
-          regions: regions[mode],
-          reveal: active ? reveal : undefined,
-          search,
-          onSelectionChange: rememberSelection(selectedPaths, mode),
-          onOpenDefinition,
-          onOpenCounterpart,
-          onFocusRelationships,
-          isCurrentReveal,
-          onRevealHandled,
-        }}
-      />
+      {mode === "table" ? (
+        <TableContents embedding={embedding} filterPaths={filterPaths} />
+      ) : (
+        <FlowContents embedding={embedding} />
+      )}
     </ModeContent>
   );
 };
@@ -445,7 +451,9 @@ const requestViewerPathReveal = (
     queue: QueueReveal;
   },
   absolutePath?: string,
-): void => queue(absolutePath ? { ...request, absolutePath } : undefined);
+  options?: Pick<ViewerPathReveal, "preserveFocus">,
+): void =>
+  queue(absolutePath ? { ...request, absolutePath, ...options } : undefined);
 
 const useUnifiedSearch = ({
   announcement,
@@ -476,8 +484,9 @@ const useUnifiedSearch = ({
     announcement,
     viewEpoch,
     isAcceptedRevision: (revision) => revision === acceptedRevision.current,
-    onReveal: (path) => {
-      if (path || latestReveal.current?.source === "search") request(path);
+    onReveal: (path, options) => {
+      if (path || latestReveal.current?.source === "search")
+        request(path, options);
     },
   });
 };
@@ -558,6 +567,28 @@ const useUnifiedNavigation = (
   };
 };
 
+const UnifiedSearchToolbar = ({
+  controls,
+  advanced,
+}: {
+  controls: ViewerSearch["controls"];
+  advanced: ReturnType<typeof useAdvancedSearchEditor>;
+}) => {
+  const { lang } = useMyAppContext();
+  return (
+    <>
+      {!advanced.open && <HeaderSearchControl {...controls} />}
+      <Button
+        size="small"
+        aria-expanded={advanced.open}
+        onClick={advanced.toggle}
+      >
+        {unitInformationMessage("advancedSearch.title", lang)}
+      </Button>
+    </>
+  );
+};
+
 const UnifiedViewer = () => {
   const { isDarkMode, lang } = useMyAppContext();
   const theme = useViewerToolbarTheme(isDarkMode);
@@ -580,6 +611,11 @@ const UnifiedViewer = () => {
     modes: modeState,
   });
   const { search, switchToMode, ...revealActions } = navigation;
+  const advanced = useAdvancedSearchEditor(search, {
+    revision: state.revision,
+    rootUnits: state.document?.rootUnits,
+    acceptedRevision: modeState.acceptedRevision,
+  });
   const currentMatch = search.projection.currentPath;
 
   const modeProps = {
@@ -587,6 +623,7 @@ const UnifiedViewer = () => {
     activeMode: mode.active,
     reveal,
     search: search.projection,
+    filterPaths: advanced.filterPaths,
     selectedPaths,
     onSwitch: switchToMode.navigation,
     onOpenDefinition: (path: string) => definition.open(definitions.get(path)),
@@ -598,7 +635,19 @@ const UnifiedViewer = () => {
       <ViewerAnnouncementHost ref={announcement} />
       <UnifiedViewerLayout
         activeMode={mode.active}
-        searchControl={<HeaderSearchControl {...search.controls} />}
+        searchControl={
+          <UnifiedSearchToolbar
+            controls={search.controls}
+            advanced={advanced}
+          />
+        }
+        advancedSearch={
+          <AdvancedSearchControls
+            advanced={advanced}
+            controls={search.controls}
+            listActive={mode.active === "table"}
+          />
+        }
         modeSwitches={
           <ModeSwitches
             activeMode={mode.active}
