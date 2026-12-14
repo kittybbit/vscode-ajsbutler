@@ -52,6 +52,7 @@ import {
   type ViewerSearch,
   type ViewerSearchProjection,
 } from "../shared/useViewerSearch";
+import { matchingRows } from "../shared/headerSearchControlModel";
 import { HeaderSearchControl } from "../shared/HeaderSearchControl";
 import { revealCurrentTablePath, useTableModelSetup } from "./tableModel";
 import {
@@ -701,6 +702,7 @@ type TableContentsBodyProps = {
   standaloneSearch?: ViewerSearch;
   searchControl?: React.ReactNode;
   search: ViewerSearchProjection;
+  filterPaths?: ViewerSearchProjection["matchedPaths"];
   announcementHostRef: React.RefObject<ViewerAnnouncementHostHandle | null>;
 };
 
@@ -742,6 +744,7 @@ const TableContentsBody = ({
   standaloneSearch,
   searchControl,
   search,
+  filterPaths,
   announcementHostRef,
 }: TableContentsBodyProps) => {
   console.log("render TableContents.");
@@ -777,7 +780,11 @@ const TableContentsBody = ({
   } = useTableSelectionActions({ documentRevision, rowsByPath });
   useEmbeddedSelection(embedding, selectedAbsolutePath);
   const { tableData } = viewerData;
-  const rowViews = tableData?.rows;
+  const allRows = tableData?.rows;
+  const rowViews = useMemo(
+    () => matchingRows(allRows, filterPaths),
+    [allRows, filterPaths],
+  );
   const rowsRef = useRef<ReadonlyArray<Row<TableRowView>>>([]);
   const { handleJump, revealPath, revealUnit } = useTableRowRevealState(
     selectRow,
@@ -877,7 +884,7 @@ const TableContentsBody = ({
       theme={theme}
       table={table}
       rows={rows}
-      totalRowCount={rowViews?.length ?? 0}
+      totalRowCount={allRows?.length ?? 0}
       searchControl={searchControl}
       search={search}
       rowIndex={rowIndex}
@@ -932,7 +939,13 @@ const StandaloneTableContents = ({
   );
 };
 
-const TableContents = ({ embedding }: { embedding?: EmbeddedViewer }) => {
+const TableContents = ({
+  embedding,
+  filterPaths,
+}: {
+  embedding?: EmbeddedViewer;
+  filterPaths?: ViewerSearchProjection["matchedPaths"];
+}) => {
   const inputs = useTableContentInputs(embedding);
   const announcementHostRef = useRef<ViewerAnnouncementHostHandle>(null);
   return embedding ? (
@@ -940,6 +953,7 @@ const TableContents = ({ embedding }: { embedding?: EmbeddedViewer }) => {
       embedding={embedding}
       inputs={inputs}
       search={embedding.search}
+      filterPaths={filterPaths}
       announcementHostRef={announcementHostRef}
     />
   ) : (

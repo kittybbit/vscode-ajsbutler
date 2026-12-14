@@ -454,6 +454,7 @@ const dispatchFlowPathReveal = (
     dispatch({
       type: "pathReveal",
       source: path.request.source,
+      preserveFocus: path.request.preserveFocus,
       target: path.target,
       unitById: flowDocument.index.unitById,
     });

@@ -24,6 +24,7 @@ type UnifiedViewerLayoutProps = {
   activeMode: UnifiedViewerMode;
   modeSwitches: ReactNode;
   searchControl: ReactNode;
+  advancedSearch?: ReactNode;
   children: (regions: UnifiedViewerRegions) => ReactNode;
 };
 
@@ -160,6 +161,7 @@ export const UnifiedViewerLayout = ({
   activeMode,
   modeSwitches,
   searchControl,
+  advancedSearch,
   children,
 }: UnifiedViewerLayoutProps) => {
   const elements = useRef<RegionElements>(emptyRegionElements());
@@ -194,6 +196,7 @@ export const UnifiedViewerLayout = ({
         <ViewerToolbar wrap>
           {modeSwitches}
           {searchControl}
+          {advancedSearch}
           <ModeRegion
             activeMode={activeMode}
             mode="table"
