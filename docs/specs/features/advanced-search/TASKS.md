@@ -4,8 +4,8 @@
 
 - Purpose: deliver [AS-1 through AS-4](SPECS.md#as-1-field-and-compound-search)
   in the Unified Viewer with a common definition-wide result.
-- Active or approved slice: Slice 1 plan amendment for independent review.
-  Slices 2–4 retain the prior planning boundary.
+- Active or approved slice: Slice 1 local validation method amendment.
+  All implementation path boundaries remain in force.
 - Decision context: [specification](SPECS.md), [traceability](TRACEABILITY.md),
   and the paths, constraints and boundary tests below.
 - Validate: documentation evidence first, then the selected slice checks and
@@ -17,14 +17,14 @@
 ## Current state
 
 - Lifecycle state: PLANNED
-- Next decision: independent review of the Slice 1 boundary amendment.
-- Gate evidence: independent implementation review identified a P2 focus
-  issue. An automatic Advanced result can focus the Flow tree when the
-  first result is a job group. The amended boundary covers the reveal path.
+- Next decision: independent review of the local host execution method.
+- Gate evidence: the focus amendment was reviewed and committed at
+  `891a2ce8d24c1bd02765466d78faf09f6d9dc588`. The Slice 1 product patch
+  `80c56e219c66efa40ad876ee8494d2a1f2710f60c134a7dde15743949918fdc2`
+  has complete matched stage passes and failed aggregate runs in the
+  [implementation validation manifest](/private/tmp/ajs-advanced-search-slice1-focus/manifest.md).
+  The failed aggregate remains recorded separately.
 - Comparison base: `main` at `ba20df6540a4acf509534171aae01a861d8f327f`.
-- Prior reviewed plan SHA-256:
-  `4b0dd610a674c87e2408adca4d4c6e9be8bbf95d1ca5c6c5ed88ca532a824f94`.
-- Prior approved planning commit: `7c512f95d9722e08d2ab89279a36cd081f6b5634`.
 - Amended plan identity and documentation evidence: see the plan handoff.
 
 ## Human Approval
@@ -66,13 +66,10 @@ change is anticipated.
   branch or slice. Record the actual base, head and PR URLs as available.
 - Validate the implementation in the existing checkout. For every slice,
   run the changed-surface automation below, `rtk git diff --check`,
-  changed Markdown lint, and `rtk pnpm test` (production build, test
-  typecheck, architecture dependency tests, desktop current and minimum,
-  and bundled web host). Use repository-supported headless/CI execution
-  when a local host is unavailable. The changed shared viewer and
-  extension-host contracts justify desktop and web coverage. Run the
-  policy's baseline/final qlty SARIF observations and final
-  `rtk pnpm run qlty` on the matching identities. Confirm unchanged
+  changed Markdown lint, and the [local host matrix](#local-host-matrix).
+  Use repository-supported headless/CI execution when a local host is
+  unavailable. Run the policy’s baseline/final qlty SARIF observations and
+  final `rtk pnpm run qlty` on the matching identities. Confirm unchanged
   `engines.vscode`, browser-safe imports, no unexpected path changes
   and absence of query/definition data in outbound telemetry.
 - Validation index until implementation: Missing by design. Each completed
@@ -86,6 +83,40 @@ change is anticipated.
   validation scope or edit boundary return to Main for replanning.
   Deterministic failures within the boundary follow the
   [Correction Loop](../../validation.md#correction-loop-for-deterministic-failures).
+
+### Local host matrix
+
+Use `rtk pnpm test` by default. It covers production and test bundles,
+test typechecking, architecture dependency tests, Desktop stable and
+minimum, and bundled Chromium Web, including existing smoke and
+workbench exercises.
+
+If the aggregate encounters a nondeterministic harness interruption,
+the local matrix may instead use the same complete constituent stages.
+
+```sh
+rtk pnpm run build
+rtk pnpm exec tsc -p tsconfig.test.json
+rtk pnpm exec webpack --config webpack.web-test.config.js --mode production
+rtk node ./out/test/runTest.js
+rtk node ./out/test/runTest.js --minimum
+rtk node ./out/test/runWebTest.js
+```
+
+Build, typecheck and bundle before the host runs. Require proof that each
+complete stage passed on the same substantive product and test inputs,
+configuration, dependencies, toolchain and build outputs. Verify run and
+bundle identities before reusing a stage that demonstrably completed in a
+failed aggregate. Keep the original selection, cases, deadlines, harness
+and workbenches. Retain failed aggregate logs and exits, and record the
+alternate matrix result separately. Main records why the interruption
+qualifies using the matching full stage passes. Product or semantic test
+failures follow the Correction Loop. Missing, ambiguous or failed
+constituent evidence cannot pass the matrix.
+
+This alternate path applies to Phase 4 local host validation. The
+existing exact-head GitHub Verify, CodeQL and Qlty Cloud requirements and
+local Qlty policy still apply.
 
 ## Implementation slices
 
