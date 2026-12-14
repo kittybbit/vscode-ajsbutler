@@ -913,6 +913,239 @@ suite("Unified Viewer integration", function () {
     assert.ok(view.getByText("No matching units in the definition."));
   });
 
+  test("selects a Flow group on Advanced publication and only focuses its tree row on explicit navigation", async () => {
+    const { view, deliver, flow } = await renderUnifiedViewer();
+    deliver(toViewerDocument(definition + secondHierarchy));
+    fireEvent.click(flow);
+    await view.findByRole("group", { name: "job" });
+
+    fireEvent.click(view.getByRole("button", { name: "Advanced search" }));
+    const form = view.getByRole("form", { name: "Advanced search" });
+    const editor = within(form);
+    const operand = editor.getByRole("textbox", { name: "Search text" });
+    await act(async () => operand.focus());
+    fireEvent.change(operand, { target: { value: "other" } });
+    fireEvent.submit(form);
+    assert.ok(editor.getByText("Searching the definition…"));
+
+    const group = () =>
+      within(view.getByRole("tree")).getByRole("treeitem", { selected: true });
+    await editor.findByLabelText("1 / 2");
+    await view.findByRole("group", { name: "inner-net" });
+    await waitFor(() =>
+      assert.equal(group().getAttribute("data-unit-tree-unit-id"), "/other"),
+    );
+    assert.ok(!view.queryByRole("group", { name: "job" }));
+    assert.ok(
+      window.document.activeElement === operand,
+      "publication retains the focused search operand",
+    );
+
+    fireEvent.click(
+      editor.getByRole("button", { name: "Next search result." }),
+    );
+    await editor.findByLabelText("2 / 2");
+    fireEvent.click(
+      editor.getByRole("button", { name: "Previous search result." }),
+    );
+    await editor.findByLabelText("1 / 2");
+    await waitFor(() =>
+      assert.equal(
+        window.document.activeElement?.getAttribute("data-unit-tree-unit-id"),
+        "/other",
+      ),
+    );
+    assert.equal(group().getAttribute("data-unit-tree-unit-id"), "/other");
+  });
+
+  test("runs compound searches from Flow and shares cursor, List filtering and ordinary CSV", async () => {
+    const { view, deliver, posted, list, flow } = await renderUnifiedViewer();
+    deliver(toViewerDocument(definition + secondHierarchy));
+    const copies: string[] = [];
+    Object.defineProperty(window.navigator, "clipboard", {
+      configurable: true,
+      value: {
+        writeText: async (csv: string) => {
+          copies.push(csv);
+        },
+      },
+    });
+    fireEvent.click(flow);
+    fireEvent.click(view.getByRole("button", { name: "Advanced search" }));
+    const editor = within(view.getByRole("form", { name: "Advanced search" }));
+    const change = (label: string, value: string) =>
+      fireEvent.change(editor.getByLabelText(label), { target: { value } });
+    change("Field", "comment");
+    change("Search text", "RIGHT-NOW");
+    fireEvent.click(editor.getByRole("button", { name: "Add condition" }));
+    const second = within(editor.getByRole("group", { name: "Condition 2" }));
+    fireEvent.change(second.getByLabelText("Search text"), {
+      target: { value: "start" },
+    });
+    fireEvent.click(second.getByRole("checkbox", { name: "Negate" }));
+    fireEvent.click(editor.getByRole("button", { name: "Run search" }));
+    await editor.findByLabelText("1 / 2");
+    fireEvent.click(
+      editor.getByRole("button", { name: "Previous search result." }),
+    );
+    await editor.findByLabelText("2 / 2");
+    await view.findByRole("group", { name: "inner-job" });
+    assert.ok(
+      !editor.queryByRole("checkbox", { name: "Show only matching rows" }),
+    );
+
+    fireEvent.click(list);
+    assert.ok(editor.getByLabelText("2 / 2"));
+    const header = view.getByRole("columnheader", { name: /Unit name/ });
+    const sort = within(header).getByRole("button");
+    fireEvent.click(sort);
+    fireEvent.click(sort);
+    fireEvent.click(
+      view.getByRole("button", { name: "Select display columns." }),
+    );
+    fireEvent.click(
+      view.getAllByText("Unit common definition information").at(-1)!,
+    );
+    fireEvent.click(view.getByRole("switch", { name: "Comment" }));
+    fireEvent.click(
+      view.getByRole("button", { name: "Close column selector." }),
+    );
+
+    const saves = () =>
+      (posted as { type: string; data?: { format: string; content: string } }[])
+        .filter(({ type, data }) => type === "save" && data?.format === "csv")
+        .map(({ data }) => data!.content);
+    const exportCsv = async (): Promise<string> => {
+      const count = copies.length;
+      await act(async () => {
+        fireEvent.click(view.getByRole("button", { name: /copy.*csv/i }));
+        fireEvent.click(view.getByRole("button", { name: /save.*csv/i }));
+      });
+      assert.equal(copies.length, count + 1);
+      assert.equal(saves()[count], copies[count]);
+      return copies[count];
+    };
+
+    const onlyMatches = editor.getByRole("checkbox", {
+      name: "Show only matching rows",
+    });
+    assert.equal((onlyMatches as HTMLInputElement).checked, false);
+    const unfiltered = await exportCsv();
+    assert.match(unfiltered, /start-job/);
+    assert.doesNotMatch(unfiltered, /Comment/);
+    fireEvent.click(onlyMatches);
+    const filtered = await exportCsv();
+    assert.doesNotMatch(filtered, /start-job/);
+    const nameCells = [',"job",', ',"inner-job",'];
+    const sorted = nameCells.map((name) => filtered.indexOf(name));
+    assert.ok(sorted[0] >= 0 && sorted[0] < sorted[1]);
+    const stripRowIndex = (line: string) => line.replace(/^"\d+",/, "");
+    assert.deepEqual(
+      filtered.split("\n").map(stripRowIndex),
+      unfiltered
+        .split("\n")
+        .filter(
+          (line) =>
+            !/^"\d+",/.test(line) ||
+            nameCells.some((name) => line.includes(name)),
+        )
+        .map(stripRowIndex),
+    );
+    assert.ok(view.getByRole("gridcell", { name: "inner-job" }));
+    assert.ok(!view.queryByRole("gridcell", { name: "start-job" }));
+    assert.equal(header.getAttribute("aria-sort"), "descending");
+    fireEvent.click(flow);
+    assert.ok(editor.getByLabelText("2 / 2"));
+    const nonmatch = await view.findByRole("group", { name: "inner-net" });
+    fireEvent.keyDown(nonmatch, { key: "d" });
+    fireEvent.click(
+      await view.findByRole("button", { name: "Open in unit list" }),
+    );
+    await view.findByText("The selected unit is unavailable in this view.");
+    assert.ok(editor.getByLabelText("2 / 2"));
+    fireEvent.click(
+      editor.getByRole("checkbox", { name: "Show only matching rows" }),
+    );
+    assert.equal(await exportCsv(), unfiltered);
+    fireEvent.click(
+      editor.getByRole("button", { name: "Clear advanced search" }),
+    );
+    assert.ok(!editor.queryByLabelText("2 / 2"));
+    assert.ok(view.getByRole("gridcell", { name: "start-job" }));
+    fireEvent.click(view.getByRole("button", { name: "Advanced search" }));
+    assert.ok(view.getByPlaceholderText(/search definition/i));
+    assert.equal(
+      posted.some((message) => (message as { type: string }).type === "search"),
+      false,
+    );
+  });
+
+  test("invalidates stale queries and suggestions across edits and definition refresh", async () => {
+    const { view, deliver } = await renderUnifiedViewer();
+    const initial = toViewerDocument(definition + secondHierarchy);
+    const replacement = toViewerDocument("unit=new,,jp1admin,;{ty=g;rg=1;}");
+    deliver(initial);
+    fireEvent.click(view.getByRole("button", { name: "Advanced search" }));
+    const editor = within(view.getByRole("form", { name: "Advanced search" }));
+    const field = editor.getByLabelText("Field");
+    fireEvent.change(field, { target: { value: "parameterText" } });
+    const key = editor.getByLabelText(
+      "Exact JP1 parameter key",
+    ) as HTMLInputElement;
+    const operand = editor.getByLabelText("Search text") as HTMLInputElement;
+    const suggestions = () =>
+      Array.from(
+        window.document
+          .getElementById(key.getAttribute("list")!)!
+          .querySelectorAll("option"),
+        (option) => option.value,
+      );
+    const enterKey = (value: string) =>
+      fireEvent.change(key, { target: { value } });
+    const run = () =>
+      fireEvent.click(editor.getByRole("button", { name: "Run search" }));
+    fireEvent.change(operand, { target: { value: "right-now" } });
+    await waitFor(() => assert.ok(suggestions().includes("cm")));
+    enterKey("not-registered");
+    run();
+    await editor.findByText(/Check the search fields/);
+    assert.ok(!editor.queryByLabelText("0 / 0"));
+    enterKey("flwf");
+    run();
+    await editor.findByLabelText("0 / 0");
+    assert.ok(editor.getByText("No matching units in the definition."));
+
+    enterKey("cm");
+    run();
+    await editor.findByLabelText("1 / 3");
+    fireEvent.click(
+      editor.getByRole("button", { name: "Previous search result." }),
+    );
+    await editor.findByLabelText("3 / 3");
+    await act(async () => key.focus());
+    deliver(createViewerDocumentChangedMessage(undefined));
+    assert.ok(!editor.queryByLabelText("3 / 3"));
+    assert.equal(key.value, "cm");
+    assert.deepEqual(suggestions(), []);
+    deliver(replacement);
+    assert.deepEqual(suggestions(), []);
+    deliver(initial);
+    await editor.findByLabelText("3 / 3");
+    await waitFor(() => assert.ok(suggestions().includes("cm")));
+    assert.ok(!suggestions().includes("rg"));
+    assert.ok(window.document.activeElement === key);
+
+    run();
+    enterKey("flwf");
+    deliver(replacement);
+    await waitFor(() => assert.ok(suggestions().includes("rg")));
+    assert.ok(!suggestions().includes("cm"));
+    assert.equal(key.value, "flwf");
+    assert.equal(operand.value, "right-now");
+    assert.ok(!editor.queryByLabelText("1 / 3"));
+    assert.ok(!editor.queryByLabelText("0 / 0"));
+  });
+
   test("routes saves from the active export group with its existing format and content", async () => {
     const { view, deliver, posted, flow } = await renderUnifiedViewer();
     deliver(

@@ -8,17 +8,16 @@ import {
   type RefObject,
 } from "react";
 import type { FlowGraphUnitDto } from "../../../../application/flow-graph/flowGraphDocument";
+import type { AdvancedSearchQuery } from "../../../../application/viewer-search/advancedSearchQuery";
 import { searchDefinitionUnits } from "../../../../application/viewer-search/searchDefinitionUnits";
 import {
-  formatUnitInformationMessage,
-  unitInformationMessage,
-} from "../unitInformationLocalization";
-import {
+  announcementForTransition,
   firstMatchingPath,
   nextMatchingPath,
   resolveSearchCommand,
   searchNotice,
   type HeaderSearchDirection,
+  type SearchNotice,
   type ViewerSearchControls,
   type ViewerSearchMatches,
   type ViewerSearchSession,
@@ -29,16 +28,18 @@ import type {
 } from "./embeddedViewer";
 import type { ViewerAnnouncementHostHandle } from "./viewerAnnouncements";
 import { postViewerSearchEvent } from "./viewerSearchTelemetry";
-import {
-  startViewerRegexSearch,
-  type ViewerRegexJob,
-  type ViewerRegexResult,
-} from "./viewerRegexSearchClient";
+import { startAdvancedViewerSearch } from "./runAdvancedViewerSearch";
+import { startViewerRegexSearch } from "./viewerRegexSearchClient";
 
 export type ViewerSearchProjection = Readonly<{
   matchedPaths: ReadonlyMap<string, number>;
   currentPath?: string;
 }>;
+
+type SearchReveal = (
+  path?: string,
+  options?: Pick<ViewerPathReveal, "preserveFocus">,
+) => void;
 
 type SearchInput = {
   rootUnits?: readonly FlowGraphUnitDto[];
@@ -46,13 +47,19 @@ type SearchInput = {
   mode: "table" | "flow";
   language: string;
   announcement: RefObject<ViewerAnnouncementHostHandle | null>;
-  onReveal?: (path?: string) => void;
+  onReveal?: SearchReveal;
   isAcceptedRevision?: (revision: number) => boolean;
   viewEpoch?: RefObject<number>;
 };
 
 export type ViewerSearch = {
   controls: ViewerSearchControls;
+  advanced: Readonly<{
+    clear: VoidFunction;
+    submit: (query: AdvancedSearchQuery) => void;
+    navigate: (direction: HeaderSearchDirection) => void;
+    complete: boolean;
+  }>;
   projection: ViewerSearchProjection;
   reveal?: ViewerPathReveal;
   reportReveal: ViewerRevealCompletion;
@@ -105,8 +112,11 @@ const isLatestReveal = (
 const toSearchReveal = (
   revision: number,
   absolutePath?: string,
+  options?: Pick<ViewerPathReveal, "preserveFocus">,
 ): ViewerPathReveal | undefined =>
-  absolutePath ? { absolutePath, source: "search", revision } : undefined;
+  absolutePath
+    ? { absolutePath, source: "search", revision, ...options }
+    : undefined;
 
 const getRevealFailure = (
   request: ViewerPathReveal,
@@ -128,8 +138,9 @@ const useSearchReveal = ({
     setReveal(request);
   }, []);
   const cancelReveal = useCallback(() => queueReveal(), [queueReveal]);
-  const forwardReveal =
-    onReveal ?? ((path) => queueReveal(toSearchReveal(revision, path)));
+  const forwardReveal: SearchReveal =
+    onReveal ??
+    ((path, options) => queueReveal(toSearchReveal(revision, path, options)));
   const reportReveal: ViewerRevealCompletion = (request, available) => {
     if (
       !isLatestReveal(request, {
@@ -142,23 +153,23 @@ const useSearchReveal = ({
     cancelReveal();
     setFailure(getRevealFailure(request, available));
   };
-  const requestReveal = (absolutePath?: string): void => {
+  const requestReveal: SearchReveal = (absolutePath, options) => {
     setFailure(undefined);
-    forwardReveal(absolutePath);
+    forwardReveal(absolutePath, options);
   };
   return { reveal, failure, requestReveal, reportReveal, cancelReveal };
 };
 
 type SearchDocument = Pick<SearchInput, "rootUnits" | "revision">;
 type SearchStorage = {
-  pending: RefObject<ViewerRegexJob | undefined>;
+  pending: RefObject<{ cancel: VoidFunction } | undefined>;
   accepted: RefObject<SearchDocument>;
   latest: RefObject<ViewerSearchSession>;
 };
 type SearchUpdate = (session: ViewerSearchSession) => void;
 type SearchUpdateContext = SearchStorage & {
   update: SearchUpdate;
-  reveal: (path?: string) => void;
+  reveal: SearchReveal;
   input: SearchInput;
 };
 
@@ -176,7 +187,7 @@ const cancelSearch = (pending: SearchStorage["pending"]): void => {
 type SearchPublication = {
   submission: ViewerSearchSession;
   update: SearchUpdate;
-  revealResult: (path?: string) => void;
+  revealResult: SearchReveal;
 };
 
 const publishMatches = (
@@ -188,66 +199,104 @@ const publishMatches = (
   if (path) revealResult(path);
 };
 
-type RegexPublication = SearchPublication & {
+type PendingPublication = SearchPublication & {
   isCurrent: () => boolean;
   pending: SearchStorage["pending"];
 };
 
-const applyRegexResult = (
+type SearchResult = Awaited<
+  | ReturnType<typeof startAdvancedViewerSearch>["result"]
+  | ReturnType<typeof startViewerRegexSearch>["result"]
+>;
+
+const publishSearchResult = (
+  { isCurrent, pending, ...publication }: PendingPublication,
+  result: SearchResult,
+): void => {
+  if (!isCurrent()) return;
+  pending.current = undefined;
+  applySearchResult(publication, result);
+};
+
+const applySearchResult = (
   publication: SearchPublication,
-  result: ViewerRegexResult,
+  result: SearchResult,
 ): void => {
   if (result.status === "cancelled") return;
   if (result.status === "complete") {
     publishMatches(publication, result);
     return;
   }
-  const { submission, update } = publication;
-  update({
-    ...createSearchSession(submission.patternMode, submission.query),
+  publication.update({
+    ...publication.submission,
+    path: undefined,
     status: result.status,
   });
 };
 
-const publishRegex = (
-  { isCurrent, pending, ...publication }: RegexPublication,
-  result: ViewerRegexResult,
-): void => {
-  if (!isCurrent()) return;
-  pending.current = undefined;
-  applyRegexResult(publication, result);
-};
-
 const ignoreReveal = (): void => {};
 
-const runRegex = (
+const asyncSearchJob = (
+  { advanced, query }: ViewerSearchSession,
+  roots: readonly FlowGraphUnitDto[],
+) =>
+  advanced
+    ? {
+        job: startAdvancedViewerSearch(roots, advanced),
+        status: "advancedPending" as const,
+      }
+    : {
+        job: startViewerRegexSearch(roots, query),
+        status: "regexPending" as const,
+      };
+
+const keepSearchFocus = (reveal: SearchPublication["revealResult"]) => {
+  const opener = document.activeElement;
+  return (path?: string): void => {
+    if (document.activeElement === opener)
+      reveal(path, { preserveFocus: true });
+  };
+};
+
+const revealInCurrentView = (
+  viewEpoch: SearchInput["viewEpoch"],
+  reveal: SearchPublication["revealResult"],
+): SearchPublication["revealResult"] => {
+  const epoch = viewEpoch?.current;
+  return (path, options) => {
+    if (viewEpoch?.current === epoch) reveal(path, options);
+  };
+};
+
+const isCurrentJob = (
+  { accepted, pending, input }: SearchUpdateContext,
+  searchDocument: SearchDocument,
+  job: NonNullable<SearchStorage["pending"]["current"]>,
+): boolean =>
+  pending.current === job &&
+  accepted.current === searchDocument &&
+  input.isAcceptedRevision?.(input.revision) !== false;
+
+const runAsyncSearch = (
   context: SearchUpdateContext,
   publication: SearchPublication,
   roots: readonly FlowGraphUnitDto[],
 ): void => {
-  const {
-    input: { revision, isAcceptedRevision, viewEpoch },
-    accepted,
-    pending,
-    update,
-  } = context;
+  const { accepted, pending, update, input } = context;
   const { submission, revealResult } = publication;
-  const document = accepted.current;
-  const epoch = viewEpoch?.current;
-  const job = startViewerRegexSearch(roots, submission.query);
+  const searchDocument = accepted.current;
+  const { job, status } = asyncSearchJob(submission, roots);
+  const reveal = submission.advanced
+    ? keepSearchFocus(revealResult)
+    : revealResult;
   pending.current = job;
-  update({ ...submission, status: "regexPending" });
+  update({ ...submission, status });
   void job.result.then(
-    publishRegex.bind(undefined, {
+    publishSearchResult.bind(undefined, {
       ...publication,
       pending,
-      isCurrent: () =>
-        pending.current === job &&
-        accepted.current === document &&
-        isAcceptedRevision?.(revision) !== false,
-      revealResult: (path) => {
-        if (viewEpoch?.current === epoch) revealResult(path);
-      },
+      isCurrent: isCurrentJob.bind(undefined, context, searchDocument, job),
+      revealResult: revealInCurrentView(input.viewEpoch, reveal),
     }),
   );
 };
@@ -258,7 +307,8 @@ const runInDefinition = (
   roots: readonly FlowGraphUnitDto[],
 ): void => {
   const { submission } = publication;
-  if (submission.patternMode) runRegex(context, publication, roots);
+  if (submission.patternMode || submission.advanced)
+    runAsyncSearch(context, publication, roots);
   else publishMatches(publication, searchMatches(roots, submission.query));
 };
 
@@ -275,7 +325,7 @@ const runSearch = (
   } = context;
   cancelSearch(pending);
   reveal();
-  if (!rootUnits || !submission.query) {
+  if (!rootUnits || !(submission.query || submission.advanced)) {
     update(submission);
     return;
   }
@@ -294,8 +344,8 @@ const refreshSearch = (context: SearchUpdateContext): void => {
   )
     return;
   accepted.current = { rootUnits, revision };
-  const { patternMode, query, path } = latest.current;
-  runSearch(context, { ...createSearchSession(patternMode, query), path });
+  const { patternMode, query, path, advanced } = latest.current;
+  runSearch(context, { patternMode, query, path, advanced });
 };
 
 const navigateSearch = (
@@ -347,7 +397,7 @@ const useSearchSession = (
 ) => {
   const [session, setSession] = useState(createSearchSession);
   const latest = useRef(session);
-  const pending = useRef<ViewerRegexJob | undefined>(undefined);
+  const pending = useRef<SearchStorage["pending"]["current"]>(undefined);
   const accepted = useRef<SearchDocument>(input);
   const context: SearchUpdateContext = {
     input,
@@ -369,76 +419,52 @@ const useSearchSession = (
     clear: clearSearch.bind(undefined, context),
     toggle: changeSearchMode.bind(undefined, context),
     draftChanged: editSearchDraft.bind(undefined, context),
+    submitAdvanced: (advanced: AdvancedSearchQuery) =>
+      runSearch(
+        context,
+        { ...createSearchSession(latest.current.patternMode), advanced },
+        reveal,
+      ),
+    navigate: (direction: HeaderSearchDirection) =>
+      navigateSearch(context, latest.current, direction),
   };
-};
-
-type SearchNotice = {
-  query: string;
-  name?: string;
-  current?: number;
-  total?: number;
-  unavailable?: SearchUnavailable;
-};
-
-const matchedResultAnnouncement = (
-  { current, total, name }: SearchNotice,
-  language: string,
-): string =>
-  formatUnitInformationMessage("a11y.announce.searchResults", language, {
-    count: total ?? 0,
-    unit: name ?? "",
-    current: current ?? 0,
-    total: total ?? 0,
-  });
-
-const searchAnnouncement = (notice: SearchNotice, language: string): string => {
-  if (notice.unavailable)
-    return unitInformationMessage(
-      `a11y.search.${notice.unavailable}`,
-      language,
-    );
-  return notice.total
-    ? matchedResultAnnouncement(notice, language)
-    : unitInformationMessage("a11y.announce.searchNoResults", language);
-};
-
-const announcementForTransition = (
-  notice: SearchNotice,
-  { language, wasSearching }: { language: string; wasSearching: boolean },
-): string => {
-  if (notice.query) return searchAnnouncement(notice, language);
-  return wasSearching
-    ? unitInformationMessage("a11y.announce.searchCleared", language)
-    : "";
 };
 
 const useSearchAnnouncement = (
   notice: SearchNotice,
   { announcement, language }: Pick<SearchInput, "announcement" | "language">,
 ): void => {
-  const previousQuery = useRef("");
+  const previouslySubmitted = useRef(false);
   const sequence = useRef(0);
-  const { query, name, unavailable, current, total } = notice;
+  const { query, submitted, name, unavailable, current, total } = notice;
   useEffect(() => {
-    const wasSearching = Boolean(previousQuery.current);
-    previousQuery.current = query;
+    const wasSearching = previouslySubmitted.current;
+    previouslySubmitted.current = submitted;
     const message = announcementForTransition(
-      { query, name, unavailable, current, total },
+      { query, submitted, name, unavailable, current, total },
       { language, wasSearching },
     );
     announcement.current?.announce({
       eventKey: `search:${++sequence.current}`,
       message,
     });
-  }, [announcement, current, language, name, query, total, unavailable]);
+  }, [
+    announcement,
+    current,
+    language,
+    name,
+    query,
+    submitted,
+    total,
+    unavailable,
+  ]);
 };
 
 export const useViewerSearch = (input: SearchInput): ViewerSearch => {
   const { failure, requestReveal, ...revealState } = useSearchReveal(input);
-  const { session, submit, clear, toggle, draftChanged } = useSearchSession(
-    input,
-    requestReveal,
-  );
+  const actions = useSearchSession(input, requestReveal);
+  const { session, submit, clear, toggle, draftChanged } = actions;
+
   const unavailable = input.rootUnits
     ? (session.status ??
       targetUnavailable(failure, session.path, input.revision))
@@ -453,6 +479,12 @@ export const useViewerSearch = (input: SearchInput): ViewerSearch => {
 
   return {
     ...revealState,
+    advanced: {
+      clear,
+      submit: actions.submitAdvanced,
+      navigate: actions.navigate,
+      complete: Boolean(input.rootUnits && session.advanced && session.matches),
+    },
     controls: {
       matchedTargetId: notice.projection.currentPath,
       resultPosition: notice.resultPosition,

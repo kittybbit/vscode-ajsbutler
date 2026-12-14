@@ -4,8 +4,8 @@
 
 - Purpose: deliver [AS-1 through AS-4](SPECS.md#as-1-field-and-compound-search)
   in the Unified Viewer with a common definition-wide result.
-- Active or approved slice: Slice 1 local validation method amendment.
-  All implementation path boundaries remain in force.
+- Active or approved slice: Slice 1 completed local validation and both
+  independent implementation reviews. Commit and publish Layer 1.
 - Decision context: [specification](SPECS.md), [traceability](TRACEABILITY.md),
   and the paths, constraints and boundary tests below.
 - Validate: documentation evidence first, then the selected slice checks and
@@ -16,25 +16,30 @@
 
 ## Current state
 
-- Lifecycle state: PLANNED
-- Next decision: independent review of the local host execution method.
-- Gate evidence: the focus amendment was reviewed and committed at
-  `891a2ce8d24c1bd02765466d78faf09f6d9dc588`. The Slice 1 product patch
-  `80c56e219c66efa40ad876ee8494d2a1f2710f60c134a7dde15743949918fdc2`
-  has complete matched stage passes and failed aggregate runs in the
-  [implementation validation manifest](/private/tmp/ajs-advanced-search-slice1-focus/manifest.md).
-  The failed aggregate remains recorded separately.
+- Lifecycle state: SLICE_APPROVED
+- Next decision: commit and publish Layer 1, then verify its GitHub checks.
+- Gate evidence: the previous implementation review identified a P2 focus
+  issue. A parsed regression reproduced it before the fix and passed on the
+  amended implementation. Independent plan review was Ready for the amended
+  plan SHA-256
+  `ce06c44cdb4d585cedb03981bad2555a35b1dd085b56f96d42323d9d864f50c8`.
 - Comparison base: `main` at `ba20df6540a4acf509534171aae01a861d8f327f`.
-- Amended plan identity and documentation evidence: see the plan handoff.
+- Local host matrix amendment approved by independent plan review,
+  SHA-256 `03af4ecfe8f46b46505d0a8a2b3816fc45d15c459fc6377df49cf7e75dbb0d8a`,
+  and committed as `5c3859007b7aade2f5cb4b687d7f514df4c051c5`.
+- Focus amendment planning commit: `891a2ce8d24c1bd02765466d78faf09f6d9dc588`.
+- Prior approved planning commit: `7c512f95d9722e08d2ab89279a36cd081f6b5634`.
+- Prior reviewed plan SHA-256:
+  `4b0dd610a674c87e2408adca4d4c6e9be8bbf95d1ca5c6c5ed88ca532a824f94`.
 
 ## Human Approval
 
 - Status: Approved
 - Approved at: approved in current conversation
 - Approved scope: reviewed Phase 4 plan and Slices 1–4, in stack order.
-- Approved paths: the exact slice and tracking paths recorded in the
-  prior approved planning commit. The three additional Slice 1 paths below
-  are pending independent amendment review under the execution decision.
+- Approved paths: the exact slice and tracking paths in the amended planning
+  commit, including the three Flow reveal paths approved through independent
+  plan review under the user’s review-first execution decision.
   Closure propagation and removal remain subject to Feature Close.
 - Execution decision for this feature: a finding-free independent slice
   review authorizes proceeding to commit and PR publication without another
@@ -51,12 +56,12 @@ change is anticipated.
 
 <!-- markdownlint-disable MD013 MD060 -->
 
-| Layer | Proposed branch | PR target | Base and head |
-| --- | --- | --- | --- |
-| 1 | `codex/advanced-search` | `main` | Plan comparison base above. Implementation starts after plan commit. PR and implementation head pending. |
-| 2 | `codex/advanced-search-origins` | Layer 1 branch | Layer 1 approved completion head. PR/base/head pending. |
-| 3 | `codex/advanced-search-reuse` | Layer 2 branch | Layer 2 approved completion head. PR/base/head pending. |
-| 4 | `codex/advanced-search-csv` | Layer 3 branch | Layer 3 approved completion head. PR/base/head pending. |
+| Layer | Proposed branch                 | PR target      | Base and head                                                                                            |
+| ----- | ------------------------------- | -------------- | -------------------------------------------------------------------------------------------------------- |
+| 1     | `codex/advanced-search`         | `main`         | Plan comparison base above. Implementation starts after plan commit. PR and implementation head pending. |
+| 2     | `codex/advanced-search-origins` | Layer 1 branch | Layer 1 approved completion head. PR/base/head pending.                                                  |
+| 3     | `codex/advanced-search-reuse`   | Layer 2 branch | Layer 2 approved completion head. PR/base/head pending.                                                  |
+| 4     | `codex/advanced-search-csv`     | Layer 3 branch | Layer 3 approved completion head. PR/base/head pending.                                                  |
 
 <!-- markdownlint-enable MD013 MD060 -->
 
@@ -122,7 +127,7 @@ local Qlty policy still apply.
 
 ### Slice 1. Field and compound search
 
-- Lifecycle state: PLANNED for this amendment. First native stack layer.
+- Lifecycle state: SLICE_APPROVED. First native stack layer.
 - Acceptance: AS-1. Users can submit fields, All/Any and negated
   conditions from either mode, navigate the same results and turn on
   the List-only matches filter. Basic search, tree navigation, relation
@@ -210,13 +215,42 @@ local Qlty policy still apply.
   - `src/test/support/unifiedViewerWorkbench.ts`
 - Boundary: no effective-value interpretation, persistence, export or a
   standalone advanced control.
-- Prior evidence: product patch
-  `e3191e40711a979ab63d3ee41adeefa953a10fba84076c7d7a8f52703127d0f8`
-  passed the listed host and Qlty automation. See the
-  [prior validation manifest](/private/tmp/ajs-advanced-search-slice1/manifest.md).
-  This evidence remains tied to that patch. The focus finding supersedes
-  the prior AS-1 readiness result. Refresh affected evidence on the
-  amended implementation before independent re-review.
+- Implemented Solution Shape: application validation and three-valued search
+  use the shared definition traversal. Presentation schedules bounded work
+  and publishes through the existing path/cursor controller. The existing
+  reveal request carries the focus preference into Flow so the reducer
+  selects the group and resolves its scope without requesting tree focus.
+  Explicit navigation retains its tree focus. List passes filtered rows
+  into its existing table and CSV actions.
+- Local host matrix: Pass through the approved alternate path. All six
+  constituent stages passed with identical source, configuration,
+  dependencies and compiled output. This includes the 1,086-test
+  Desktop stable suite and architecture catalog, Desktop minimum 1.75.0
+  and Chromium Web. Each packaged workbench exercised keyboard operation
+  at 420 px. The parsed-group regression verifies search form focus,
+  publication, selection, scope and explicit tree focus. The changed
+  import, telemetry and ordinary CSV coverage passed. The VS Code engine
+  remains `^1.75.0`.
+- Full package command: Failed. All four original aggregate statuses and
+  logs are retained. Interruptions varied among existing test deadlines,
+  a closed minimum host and a detached stable workbench frame. Main
+  established alternate eligibility from the complete stage passes,
+  1,167 matching compiled outputs and the observed interruptions.
+- Quality: Pass. Fresh full-repository Qlty observations against the
+  committed local host amendment show zero new or worsened findings.
+  The required aggregate exited 0. The
+  [validation manifest](/private/tmp/ajs-advanced-search-slice1-host-matrix/manifest.md)
+  links the six stages, four aggregate attempts, comparison evidence,
+  and checked substantive SHA-256
+  `8b0e5890f52d0858a998807df88ed370a6da488ad378d961b9e283535fe4e7f0`.
+- Earlier evidence is indexed in the
+  [focus validation manifest](/private/tmp/ajs-advanced-search-slice1-focus/manifest.md)
+  and [prior validation manifest](/private/tmp/ajs-advanced-search-slice1/manifest.md).
+- Readiness gate: independent implementation review and targeted secondary
+  review both returned Ready with no findings for patch SHA-256
+  `790348a45814f5e59ab301df68e3fb83467879ba1a07b200a1438136bf31b821`.
+  The review-first execution decision authorizes the completion commit and
+  PR. Layer 2 awaits exact-current-head GitHub verification of Layer 1.
 
 ### Slice 2. Parameter presence and origins
 

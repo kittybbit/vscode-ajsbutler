@@ -2,7 +2,11 @@ import {
   normalizeDefinitionSearchQuery,
   type DefinitionSearchResult,
 } from "../../../../application/viewer-search/searchDefinitionUnits";
-import { unitInformationMessage } from "../unitInformationLocalization";
+import type { AdvancedSearchQuery } from "../../../../application/viewer-search/advancedSearchQuery";
+import {
+  formatUnitInformationMessage,
+  unitInformationMessage,
+} from "../unitInformationLocalization";
 import type { ViewerRegexStatus } from "./viewerRegexSearchClient";
 
 export type HeaderSearchDirection = "previous" | "next";
@@ -69,6 +73,12 @@ export const getViewerSearchLabels = (
   navigation: getHeaderSearchNavigationLabels(language),
 });
 
+type AdvancedSearchStatus =
+  | "advancedPending"
+  | "advancedInvalid"
+  | "advancedLimit";
+type SearchStatus = ViewerRegexStatus | AdvancedSearchStatus;
+
 export type HeaderSearchControlProps<
   TDirection extends HeaderSearchDirection = HeaderSearchDirection,
 > = {
@@ -76,7 +86,7 @@ export type HeaderSearchControlProps<
   resultPosition?: HeaderSearchResultPosition;
   placeholderLabel?: string;
   labels?: HeaderSearchControlLabels;
-  unavailable?: "documentUnavailable" | "targetUnavailable" | ViewerRegexStatus;
+  unavailable?: "documentUnavailable" | "targetUnavailable" | SearchStatus;
   patternMode?: boolean;
   onSearchModeChange?: VoidFunction;
   onSearchDraftChange?: VoidFunction;
@@ -186,7 +196,8 @@ export type ViewerSearchSession = Readonly<{
   query: string;
   path?: string;
   matches?: ViewerSearchMatches;
-  status?: ViewerRegexStatus;
+  status?: SearchStatus;
+  advanced?: AdvancedSearchQuery;
 }>;
 
 type SearchCommand =
@@ -195,7 +206,7 @@ type SearchCommand =
   | Readonly<{ type: "none" }>;
 
 const retrySearchCommand = (
-  status: ViewerRegexStatus | undefined,
+  status: SearchStatus | undefined,
   query: string,
 ): SearchCommand =>
   status && status !== "regexPending"
@@ -249,7 +260,7 @@ const emptyMatches: ViewerSearchMatches = {
   indexByPath: new Map(),
 };
 export const searchNotice = (
-  { query, path, matches }: ViewerSearchSession,
+  { query, path, matches, advanced }: ViewerSearchSession,
   unavailable?: HeaderSearchControlProps["unavailable"],
 ) => {
   const { results, indexByPath } = matches ?? emptyMatches;
@@ -260,6 +271,7 @@ export const searchNotice = (
   };
   return {
     query,
+    submitted: Boolean(query || advanced),
     name: results[index]?.name,
     current: resultPosition?.current,
     total: resultPosition?.total,
@@ -271,3 +283,52 @@ export const searchNotice = (
     unavailable,
   };
 };
+
+export type SearchNotice = {
+  query: string;
+  submitted: boolean;
+  name?: string;
+  current?: number;
+  total?: number;
+  unavailable?: HeaderSearchControlProps["unavailable"];
+};
+
+const matchedResultAnnouncement = (
+  { current, total, name }: SearchNotice,
+  language: string,
+): string =>
+  formatUnitInformationMessage("a11y.announce.searchResults", language, {
+    count: total ?? 0,
+    unit: name ?? "",
+    current: current ?? 0,
+    total: total ?? 0,
+  });
+
+const searchAnnouncement = (notice: SearchNotice, language: string): string => {
+  if (notice.unavailable)
+    return unitInformationMessage(
+      `a11y.search.${notice.unavailable}`,
+      language,
+    );
+  return notice.total
+    ? matchedResultAnnouncement(notice, language)
+    : unitInformationMessage("a11y.announce.searchNoResults", language);
+};
+
+export const announcementForTransition = (
+  notice: SearchNotice,
+  { language, wasSearching }: { language: string; wasSearching: boolean },
+): string => {
+  if (notice.submitted) return searchAnnouncement(notice, language);
+  return wasSearching
+    ? unitInformationMessage("a11y.announce.searchCleared", language)
+    : "";
+};
+
+export const matchingRows = <Row extends { absolutePath: string }>(
+  rows: Row[] | undefined,
+  filterPaths: ReadonlyMap<string, number> | undefined,
+): Row[] | undefined =>
+  filterPaths
+    ? rows?.filter(({ absolutePath }) => filterPaths.has(absolutePath))
+    : rows;

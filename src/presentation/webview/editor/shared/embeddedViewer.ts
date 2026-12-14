@@ -8,6 +8,7 @@ export type ViewerPathReveal = NavigationRequestDto &
     revision: number;
     source: "navigation" | "search";
     intent?: "relationshipFocus";
+    preserveFocus?: boolean;
   }>;
 
 export type ViewerRevealHandler = (
