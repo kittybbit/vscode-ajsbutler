@@ -4,8 +4,8 @@
 
 - Purpose: deliver [AS-1 through AS-4](SPECS.md#as-1-field-and-compound-search)
   in the Unified Viewer with a common definition-wide result.
-- Active or approved slice: Slice 1 completed local validation and both
-  independent implementation reviews. Commit and publish Layer 1.
+- Active or approved slice: review a Slice 1 test-harness amendment for
+  the blocked Layer 1 Verify check. Slice 2 awaits exact-head gates.
 - Decision context: [specification](SPECS.md), [traceability](TRACEABILITY.md),
   and the paths, constraints and boundary tests below.
 - Validate: documentation evidence first, then the selected slice checks and
@@ -16,8 +16,14 @@
 
 ## Current state
 
-- Lifecycle state: SLICE_APPROVED
-- Next decision: commit and publish Layer 1, then verify its GitHub checks.
+- Lifecycle state: PLANNED
+- Next decision: independent review of the Slice 1 Verify amendment.
+- Layer 1 remains published as [PR #366](https://github.com/kittybbit/vscode-ajsbutler/pull/366).
+  Retained completion head: `d971949a8f0bf68817a952386f2a000f7ac00c98`.
+  [Verify run 49315829437](https://github.com/kittybbit/vscode-ajsbutler/actions/runs/49315829437)
+  failed three attempts on this head. CodeQL and Qlty Cloud passed at that
+  head. The reviewed product and its evidence remain at the completion
+  head. Reopen only the validation follow-up.
 - Gate evidence: the previous implementation review identified a P2 focus
   issue. A parsed regression reproduced it before the fix and passed on the
   amended implementation. Independent plan review was Ready for the amended
@@ -40,6 +46,7 @@
 - Approved paths: the exact slice and tracking paths in the amended planning
   commit, including the three Flow reveal paths approved through independent
   plan review under the user’s review-first execution decision.
+  The additional harness path below awaits independent amendment review.
   Closure propagation and removal remain subject to Feature Close.
 - Execution decision for this feature: a finding-free independent slice
   review authorizes proceeding to commit and PR publication without another
@@ -127,7 +134,7 @@ local Qlty policy still apply.
 
 ### Slice 1. Field and compound search
 
-- Lifecycle state: SLICE_APPROVED. First native stack layer.
+- Lifecycle state: PLANNED for the Verify follow-up. First native stack layer.
 - Acceptance: AS-1. Users can submit fields, All/Any and negated
   conditions from either mode, navigate the same results and turn on
   the List-only matches filter. Basic search, tree navigation, relation
@@ -251,6 +258,46 @@ local Qlty policy still apply.
   `790348a45814f5e59ab301df68e3fb83467879ba1a07b200a1438136bf31b821`.
   The review-first execution decision authorizes the completion commit and
   PR. Layer 2 awaits exact-current-head GitHub verification of Layer 1.
+
+#### Layer 1 Verify follow-up
+
+- Observation: three attempts failed in different existing Desktop stable
+  tests at the two-second Mocha deadline. The same Node warning about
+  1,000,001 retained performance measures appears in all three failures,
+  a successful main Verify run and retained local observations. This
+  establishes accumulation in the runner, with its contribution to the
+  timeouts still unproven. React DOM development instrumentation writes
+  measures, and the repository’s elapsed-time tests use `now()` without
+  reading the performance timeline.
+- Solution Shape: the Desktop stable Mocha suite owns its test lifecycle.
+  Register a root `afterEach` in the existing runner to clear only Node
+  performance measure records with `performance.clearMeasures()` from
+  `node:perf_hooks`. Run it after case teardown for passing and failing
+  cases. Keep measure creation, marks, observers, clocks and failure
+  reporting intact. The runner’s test selection, assertions, timeouts,
+  smoke entry points and hosted workflow stay the same. The sole added
+  implementation path is `src/test/suite/index.ts`. The selected feature
+  tracking documents retain their existing evidence role.
+- Validation: capture a comparable full Desktop stable baseline on
+  `d971949a8f0bf68817a952386f2a000f7ac00c98` or identify retained
+  matching baseline inputs and logs. Record the measure warning, exit,
+  case count, named timeout outcomes and run metadata. Use a disposable
+  Node/Mocha probe to verify cleanup after a failing case, a subsequent
+  successful case, mark preservation and continued measurement.
+  On the amended patch, require a complete stable suite and packaged
+  workbench with all existing 1,086 cases, architecture checks and
+  smoke coverage, and check the execute-test-cases log for recurrence of
+  the measure-buffer warning. Retain comparison, bundle identities and
+  raw exits. Run the unchanged full local host matrix and full Qlty
+  baseline/final and aggregate. Record independent review of the exact
+  follow-up patch before a focused completion commit on the same PR.
+- Stop conditions: if the warning persists in a comparable run, another
+  process owns it, or a regression points outside this boundary, return
+  the new evidence to Main. Clearing retained measures is successful
+  locally when the matched stable run keeps its checks and the warning
+  does not recur. Only unchanged exact-new-head Verify, CodeQL and Qlty
+  Cloud checks can clear the hosted gate. If Verify still fails, scope
+  remains blocked pending diagnosis. Later slices stay at `PLANNED`.
 
 ### Slice 2. Parameter presence and origins
 
