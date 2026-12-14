@@ -32,3 +32,14 @@ links the exact validation identity and pending review gate. The amended
 local host matrix passed through all six approved constituent stages. The
 four interrupted aggregate runs and their outcomes remain in the linked
 validation record.
+
+## Layer 1 Verify follow-up validation
+
+The only test-runner change clears retained Node performance measures after
+each Desktop stable test case. The runner retained all 1,086 cases and the
+packaged workbench. A disposable probe of the actual runner checked cleanup
+after passing and failing cases, teardown order, marks, the clock, observer
+delivery and failure propagation. The measure warning went from one in the
+comparable retained run to zero in the current run. The
+[Verify follow-up record](TASKS.md#layer-1-verify-follow-up) links the current
+host matrix, full Qlty validation and pending exact-head hosted checks.

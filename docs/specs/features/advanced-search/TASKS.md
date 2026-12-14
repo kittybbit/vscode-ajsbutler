@@ -4,8 +4,8 @@
 
 - Purpose: deliver [AS-1 through AS-4](SPECS.md#as-1-field-and-compound-search)
   in the Unified Viewer with a common definition-wide result.
-- Active or approved slice: review a Slice 1 test-harness amendment for
-  the blocked Layer 1 Verify check. Slice 2 awaits exact-head gates.
+- Active or approved slice: Slice 1 Verify follow-up independently reviewed.
+  Slice 2 awaits exact-head gates.
 - Decision context: [specification](SPECS.md), [traceability](TRACEABILITY.md),
   and the paths, constraints and boundary tests below.
 - Validate: documentation evidence first, then the selected slice checks and
@@ -16,8 +16,8 @@
 
 ## Current state
 
-- Lifecycle state: PLANNED
-- Next decision: independent review of the Slice 1 Verify amendment.
+- Lifecycle state: SLICE_APPROVED
+- Next decision: commit the follow-up and verify the updated Layer 1 PR.
 - Layer 1 remains published as [PR #366](https://github.com/kittybbit/vscode-ajsbutler/pull/366).
   Retained completion head: `d971949a8f0bf68817a952386f2a000f7ac00c98`.
   [Verify run 49315829437](https://github.com/kittybbit/vscode-ajsbutler/actions/runs/49315829437)
@@ -29,6 +29,9 @@
   amended implementation. Independent plan review was Ready for the amended
   plan SHA-256
   `ce06c44cdb4d585cedb03981bad2555a35b1dd085b56f96d42323d9d864f50c8`.
+- Verify follow-up plan independently reviewed at SHA-256
+  `4bac45e0aee32f64cbe74be4bdf35a03dbad81d1795ab7d949cad4e71509bf95`
+  and committed as `9bc7137c2eb728baa2159688b29370a6b622fce2`.
 - Comparison base: `main` at `ba20df6540a4acf509534171aae01a861d8f327f`.
 - Local host matrix amendment approved by independent plan review,
   SHA-256 `03af4ecfe8f46b46505d0a8a2b3816fc45d15c459fc6377df49cf7e75dbb0d8a`,
@@ -46,7 +49,7 @@
 - Approved paths: the exact slice and tracking paths in the amended planning
   commit, including the three Flow reveal paths approved through independent
   plan review under the user’s review-first execution decision.
-  The additional harness path below awaits independent amendment review.
+  The harness path below passed independent amendment review.
   Closure propagation and removal remain subject to Feature Close.
 - Execution decision for this feature: a finding-free independent slice
   review authorizes proceeding to commit and PR publication without another
@@ -134,7 +137,7 @@ local Qlty policy still apply.
 
 ### Slice 1. Field and compound search
 
-- Lifecycle state: PLANNED for the Verify follow-up. First native stack layer.
+- Lifecycle state: SLICE_APPROVED for the Verify follow-up. First native stack layer.
 - Acceptance: AS-1. Users can submit fields, All/Any and negated
   conditions from either mode, navigate the same results and turn on
   the List-only matches filter. Basic search, tree navigation, relation
@@ -298,6 +301,28 @@ local Qlty policy still apply.
   does not recur. Only unchanged exact-new-head Verify, CodeQL and Qlty
   Cloud checks can clear the hosted gate. If Verify still fails, scope
   remains blocked pending diagnosis. Later slices stay at `PLANNED`.
+
+- Implementation: the Desktop stable root teardown clears retained Node
+  measure entries after case teardown. The actual-runner probe passed
+  for an intentionally failing fixture and the next successful case.
+  It verified marks, the clock, observer delivery, case teardown and
+  failure propagation. The implementation stayed in the approved path.
+- Local validation: Pass. The default full package command exited 0.
+  Desktop stable passed all 1,086 cases and its packaged workbench.
+  The comparable retained suite had one 1,000,001-measure warning. The current
+  suite logged zero. This observation establishes warning behavior.
+  Hosted timeout causality remains unproven.
+- Quality: Pass. The full Qlty scans removed one existing runner lint
+  finding and found zero new or worsened results. The Qlty aggregate
+  passed. The [follow-up evidence](/private/tmp/ajs-advanced-search-slice1-verify-stabilization/manifest.md)
+  records comparative logs, the current host matrix, exact scope and
+  checked substantive SHA-256
+  `c8d446062e1999bbebea4acf70b3354d792dcead923c0000c9d717b77cc40fcb`.
+- Verify follow-up readiness: independent implementation review returned
+  Ready on patch SHA-256
+  `b34ed3ef3672fa6633c764f99df7467b4c88ed28be1728bdb0e80ea1afcdd2f7`.
+  The focused completion commit and unchanged exact-new-head
+  Verify, CodeQL and Qlty Cloud checks are required before Layer 2.
 
 ### Slice 2. Parameter presence and origins
 
