@@ -1,25 +1,41 @@
-# Glossary
+<!-- markdownlint-disable MD033 -->
 
-## AJS Definition
+# 用語集
 
-Raw JP1/AJS3 definition text.
+<a id="glossary"></a>
 
-## Unit
+<a id="ajs-definition"></a>
 
-A normalized domain concept representing a JP1/AJS element.
+## AJS 定義
 
-## Unit List
+JP1/AJS3 の未加工の定義テキスト。
 
-Tabular representation of normalized units.
+<a id="unit"></a>
 
-## Flow Graph
+## ユニット
 
-Graph-oriented representation of unit relationships.
+JP1/AJS の要素を表す正規化されたドメイン概念。
 
-## Parser Output
+<a id="unit-list"></a>
 
-Raw or near-raw structure generated from grammar parsing.
+## ユニット一覧
 
-## Normalized AJS Model
+正規化されたユニットを表形式で表現したもの。
 
-Stable internal representation independent from parser and UI library details.
+<a id="flow-graph"></a>
+
+## フローグラフ
+
+ユニットの関係をグラフ形式で表現したもの。
+
+<a id="parser-output"></a>
+
+## パーサー出力
+
+文法解析から生成された未加工またはそれに近い構造。
+
+<a id="normalized-ajs-model"></a>
+
+## 正規化 AJS モデル
+
+パーサーと UI ライブラリーの詳細に依存しない安定した内部表現。

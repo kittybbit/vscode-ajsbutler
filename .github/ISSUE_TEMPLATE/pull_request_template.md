@@ -1,52 +1,68 @@
-# Pull request
+<!-- markdownlint-disable MD033 -->
 
-## Summary
+# プルリクエスト
 
-<!-- Briefly describe what was changed -->
+<a id="pull-request"></a>
 
-## Why
+<a id="summary"></a>
 
-<!-- Explain why this change is necessary -->
+## 概要
 
-## Layer Impact
+<!-- 変更内容を簡潔に記述する -->
+
+<a id="why"></a>
+
+## 理由
+
+<!-- この変更が必要な理由を記述する -->
+
+<a id="layer-impact"></a>
+
+## 影響するレイヤー
 
 - [ ] domain
 - [ ] application
 - [ ] infrastructure
 - [ ] presentation
 
-## VS Code Compatibility
+<a id="vs-code-compatibility"></a>
 
-- [ ] `engines.vscode` unchanged
-- [ ] newer VS Code API introduced intentionally
-- [ ] web extension impact reviewed
+## VS Code の互換性
 
-## SDD (Software Design Document)
+- [ ] `engines.vscode` は変更なし
+- [ ] 新しい VS Code API を意図的に導入した
+- [ ] Web 拡張機能への影響を確認した
 
-- [ ] related spec updated
-- [ ] `TASKS.md` slice plan/status updated when non-trivial work changed
-- [ ] `TRACEABILITY.md` updated or not required
-- [ ] durable knowledge propagated to its owning document when needed
-- [ ] Feature Exit approved and only the selected feature folder removed when
-      completing a feature
+<a id="sdd-software-design-document"></a>
 
-<!-- For a stack layer, link the feature and slice and give the layer order,
-base, head and predecessor PR. -->
+## SDD（仕様駆動開発）
 
-<!-- For Feature Exit, link the reviewed closure patch, approvals, validation
-evidence and closure commit. Record each layer's merge result and commit
-identity. Record CLOSED only after all layers have merged. -->
+- [ ] 関連仕様を更新した
+- [ ] 非自明な作業が変更された場合に `TASKS.md` のスライス計画と状態を更新した
+- [ ] `TRACEABILITY.md` を更新した、または更新不要と判断した
+- [ ] 必要な恒久知識をその責務を持つ文書に反映した
+- [ ] 機能完了時に Feature Exit が承認され、選択された機能フォルダーだけを削除した
 
-## Validation
+<!-- スタックの層では機能とスライスへのリンク、層の順序、基点、先端、直前の PR を示す。 -->
 
-- [ ] build
-- [ ] quality/lint
-- [ ] tests
-- [ ] desktop scenario checked
-- [ ] web scenario checked if relevant
-- [ ] Production readiness reviewed
-- [ ] CHANGELOG update need evaluated against `docs/specs/README.md`
+<!-- Feature Exit の場合はレビュー済み終了パッチ、承認、検証証跡、
+終了コミットをリンクする。各層のマージ結果とコミット識別情報を記録する。
+すべての層がマージされた後にのみ CLOSED を記録する。 -->
 
-## Risks
+<a id="validation"></a>
 
-<!-- Potential risks regarding compatibility or migration -->
+## 検証
+
+- [ ] ビルド
+- [ ] 品質・lint
+- [ ] テスト
+- [ ] Desktop のシナリオ確認
+- [ ] 関連する場合は Web のシナリオ確認
+- [ ] 本番利用への準備状況をレビューした
+- [ ] `docs/specs/README.md` に照らして CHANGELOG の更新要否を評価した
+
+<a id="risks"></a>
+
+## リスク
+
+<!-- 互換性や移行に関する潜在的リスク -->

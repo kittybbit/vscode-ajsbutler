@@ -1,51 +1,57 @@
 ---
 name: release-extension
-description: Prepare and publish a vscode-ajsbutler VS Code extension release with protected-branch, tag, package, and Marketplace safety checks.
+description: vscode-ajsbutler の VS Code 拡張機能をリリースする際に使用する。保護ブランチ、タグ、パッケージ、Marketplace の安全確認を経て準備と公開を行う。
 ---
 
-# Release Extension
+# 拡張機能のリリース
 
-Prepare and publish `vscode-ajsbutler` releases. Release work is outside the
-SDD lifecycle.
+<!-- markdownlint-disable MD033 -->
 
-## Safety
+<a id="release-extension"></a>
 
-- Never disable, edit, bypass, or delete GitHub rulesets; rewrite `main`;
-  force-push `main`; push to `origin/main`; amend commits already
-  merged to `origin/main`; or move a published release tag.
-- Use `vsce` only after the exact version, tag, package contents, and command
-  pass the required approval gate.
-- Stop when the previous tag is ambiguous or an existing tag or version
-  requires a decision.
+`vscode-ajsbutler` のリリースを準備して公開する。
+リリース作業は SDD ライフサイクルの対象外とする。
 
-## Release Procedure
+<a id="safety"></a>
 
-1. Review `package.json`, `CHANGELOG.md`, `README.md`, and active release
-   feature docs. Fetch remote tags and confirm the base is clean and current.
-2. Identify the previous published semver tag. Compare it with the intended
-   head and classify runtime, parser, UI, packaging, dependency, README,
-   web-extension, and VS Code compatibility impact.
-3. Choose the highest applicable bump: major for breaking changes, minor for
-   compatible user-facing capability, or patch for fixes, documentation,
-   packaging-only, or internal changes. Create `codex/release-v<X.Y.Z>` from
-   `origin/main` after deciding the target version.
-4. Update `CHANGELOG.md`, validate the documentation, and commit that change
-   separately. Run `pnpm version <bump-or-version>` without suppressing its Git
-   tag; verify the version commit and `v<X.Y.Z>` tag point to the expected
-   commit.
-5. Run quality, Markdown, build, desktop, web, and VSIX packaging checks.
-   Inspect the VSIX for its version, engine, README, CHANGELOG, bundles, and
-   accidental source, documentation, or local coordination files.
-6. Push only the release branch and tag; stop on rejection. Confirm the PR
-   merge strategy preserves the tagged version commit in `main`; stop if a
-   squash or rebase would make it unreachable. After the publication gate, run
-   the approved `vsce` command for the validated version.
-7. Open or update the release PR with tag, validation, package, Marketplace,
-   and no-ruleset-change evidence. After merge, verify the tag is reachable
-   from `origin/main` without retagging or rewriting refs.
+## 安全上の規則
 
-## Report
+- GitHub のルールセットを無効化、編集、迂回、削除しない。`main` の履歴改変、
+  `main` への強制プッシュ、`origin/main` への直接プッシュ、すでに `origin/main` にマージされた
+  コミットの変更、公開済みリリースタグの移動を禁止する。
+- 正確なバージョン、タグ、パッケージ内容、コマンドについて必要な承認ゲートを通過してから
+  `vsce` を使用する。
+- 前回のタグが曖昧な場合、既存タグまたはバージョンについて判断が必要な場合は停止する。
 
-Include the previous tag; target version and reason; branch and PR; CHANGELOG
-summary; version command and tag; validation and package results; Marketplace
-result; tag reachability; no-ruleset-change confirmation; and follow-up risks.
+<a id="release-procedure"></a>
+
+## リリース手順
+
+1. `package.json`、`CHANGELOG.md`、`README.md`、作業中のリリース機能文書を確認する。
+   リモートのタグを取得し、基点がクリーンで最新であることを確認する。
+2. 直前に公開された semver タグを特定する。予定する先端と比較し、実行時動作、パーサー、
+   UI、パッケージ、依存関係、README、Web 拡張機能および VS Code の互換性への影響を分類する。
+3. 該当する最も大きなバージョン更新を選択する。破壊的変更は major、互換性のある利用者向け
+   機能は minor、修正・文書・パッケージのみ・内部変更は patch。
+   対象バージョンを決めた後、`origin/main` から `codex/release-v<X.Y.Z>` を作成する。
+4. `CHANGELOG.md` を更新して文書を検証し、その変更を個別にコミットする。
+   Git タグの作成を抑止せず `pnpm version <bump-or-version>` を実行し、
+   バージョンコミットと `v<X.Y.Z>` タグが期待するコミットを指すことを確認する。
+5. 品質、Markdown、ビルド、Desktop、Web、VSIX パッケージの検査を実行する。
+   VSIX のバージョン、対応エンジン、README、CHANGELOG、バンドル、および
+   ソースコード・文書・ローカルの作業調整ファイルの意図しない混入を確認する。
+6. リリースブランチとタグだけをプッシュし、拒否された場合は停止する。
+   PR のマージ方式によって、タグ付きバージョンコミットが `main` に保持されることを確認する。
+   squash または rebase で到達不能になる場合は停止する。公開ゲート通過後に、検証した
+   バージョンについて承認済みの `vsce` コマンドを実行する。
+7. タグ、検証結果、パッケージ、Marketplace、ルールセット無変更の証跡を添えて
+   リリース PR を作成または更新する。マージ後、タグを付け直したり参照を改変したりせず
+   `origin/main` からタグに到達できることを確認する。
+
+<a id="report"></a>
+
+## 報告
+
+直前のタグ、対象バージョンと理由、ブランチと PR、CHANGELOG の要旨、バージョンコマンドとタグ、
+検証・パッケージ結果、Marketplace の結果、タグの到達性、ルールセット無変更の確認、
+および残るリスクを報告する。

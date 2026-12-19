@@ -1,263 +1,246 @@
-# SDD Validation Policy
+<!-- markdownlint-disable MD033 -->
 
-This file owns validation coverage, Correction Loop, independent review and
-qlty requirements. Approval/state gates belong to the
-[core SDD contract](README.md#lifecycle-and-approval-gates); evidence validity
-and reuse belong to the [Evidence Contract](evidence.md#evidence-contract).
+# SDD 検証ポリシー
 
-## Risk-Based Validation And Review
+<a id="sdd-validation-policy"></a>
 
-Purpose: demonstrate that the actual product and analysis impact is covered,
-without unrelated full-product checks or duplicate evaluation. Tier selection
-depends on impact, not filenames alone. Checks cover material risks. Intake and
-planning need discovery facts and validation of their documentation changes;
-they do not require implementation baseline/final scans for proposed code.
+本書は検証の網羅性、修正ループ、独立レビュー、qlty の要件を担う。
+承認・状態ゲートは [SDD 基本契約](README.md#lifecycle-and-approval-gates)、
+証跡の有効性と再利用は [証跡の契約](evidence.md#evidence-contract) が担う。
 
-Assess only risks relevant to the changed surface: failure modes, errors and
-fallbacks; JP1/AJS semantics and compatibility; large, malformed and edge input;
-desktop/web behavior, VS Code compatibility and Node assumptions; architecture
-and telemetry privacy; qlty/complexity, performance, dependencies and
-readability; user-document and README/CHANGELOG impact. Apply the Solution
-Shape contract for material design decisions. These categories do not require
-unrelated investigation and do not waive any required boundary, compatibility,
-privacy, architecture, or host checks below.
+<a id="risk-based-validation-and-review"></a>
 
-### Correction Loop For Deterministic Failures
+## リスクに基づく検証とレビュー
 
-Deterministic check failure is not itself a Replanning trigger. For a slice
-of an approved, committed plan, `implementer` diagnoses the failure against
-the existing approved contract: `SPECS.md`, `TASKS.md`, use cases, acceptance,
-architecture rules, and validation requirements. Preserve the failed command,
-diagnostics, and affected paths; determine whether production, tests, fixtures,
-harness, or generated outputs violate that contract before editing.
+目的は無関係な製品全体の検査や重複した評価を行わず、実際の製品と分析への影響が
+網羅されていることを示すことである。検証階層はファイル名だけでなく影響によって選択する。
+検査は重要なリスクを対象とする。受付と計画には調査の事実と文書変更の検証が必要であり、
+提案段階のコードに実装の基点・最終検査は必要ない。
 
-Correction is authorized only within explicitly approved product,
-validation-support, or durable-document paths, with unchanged approved
-acceptance, intended observable behavior, public contracts, JP1/AJS and VS Code
-compatibility, Solution Shape, dependency direction, and required validation
-coverage. Size, a test-only change, or an automated suggestion does not
-establish authorization.
-Restoring actual implementation behavior to an already-approved observable
-contract is a correction, not a new behavior decision. Changing that approved
-contract requires Replanning.
+変更面に関連するリスクのみを評価する。障害モード、エラーとフォールバック、
+JP1/AJS の意味と互換性、大量・不正・境界入力、Desktop・Web の動作、
+VS Code 互換性と Node の前提、アーキテクチャとテレメトリーのプライバシー、
+qlty と複雑性、性能、依存関係、可読性、利用者向け文書・README・CHANGELOG への影響が対象となる。
+重要な設計判断では Solution Shape の契約を適用する。
+これらの分類から無関係な調査を要求したり、以下の必須の境界、互換性、プライバシー、
+アーキテクチャ、ホスト検査を免除したりしない。
 
-- Lint, formatting, whitespace, import order, and type/build errors may be
-  corrected when the existing contract uniquely determines the fix.
-- Architecture violations may be corrected when existing rules determine the
-  owner, layer, and dependency direction without a new abstraction decision.
-- Fix production when it violates the approved observable behavior. Fix
-  tests, fixtures, assertions, aliases, mocks, or harness when their expected
-  behavior or configuration violates that contract, retaining meaningful
-  valid, error, edge, privacy, and compatibility coverage.
-- Compare snapshot/golden differences with the approved expected behavior;
-  never automatically accept outputs. Regenerate inconsistent artifacts only
-  using the established procedure with unchanged source, settings, contracts,
-  and approved paths.
-- Classify pre-existing, environment-dependent, and flaky failures with
-  baseline evidence; do not silently count an unavailable or failed required
-  check as passed.
+<a id="correction-loop-for-deterministic-failures"></a>
 
-Do not delete or skip tests, remove or weaken assertions, relax coverage, or
-make expected outputs follow incorrect production merely to obtain green
-checks. If the expected behavior is ambiguous, the correct fix needs an
-unapproved path, or scope, contract, ownership, design, dependency,
-compatibility, validation requirements/coverage/strategy, or approval needs a
-new decision, stop before editing and return a decision request to Main.
-Main routes a material decision delta for affected-scope Replanning,
-independent plan review, and new Human Approval.
+### 決定的な失敗に対する修正ループ
 
-Correction continues with the active implementer, without a new role dispatch
-or Replanning for deterministic failure alone. Iteration covers the nearest
-affected check and relevant boundary tests under Evidence Contract freshness.
-Run applicable final qlty/build/required desktop-web
-coverage after the final substantive patch stabilizes, not on each attempt.
-After stabilization, satisfy the
-approved final validation set, including required tests, qlty, architecture,
-and desktop/web checks, and record the final snapshot identity and evidence.
+決定的な検査の失敗そのものは再計画の契機ではない。
+承認・コミット済み計画のスライスについて `implementer` は既存の承認契約に照らして失敗を診断する。
+対象は `SPECS.md`、`TASKS.md`、ユースケース、受入条件、アーキテクチャ規則、検証要件である。
+失敗したコマンド、診断、影響するパスを保持し、製品、テスト、フィクスチャ、
+ハーネス、生成出力のどこが契約に違反するかを編集前に判断する。
 
-Run this loop within `IMPLEMENTING`, without review, approval, or commit at
-each attempt. The independent `implementation-reviewer` reviews the entire
-final patch and its rationale. Review Findings classified as `correction`
-return through Main to `implementer` in `IMPLEMENTED` pending revision,
-followed by correction, affected validation, and independent re-review.
-`decision-required` Findings return to Main for the missing decision and
-Replanning when required. These classifications are not lifecycle states.
-Completion remains subject to the core lifecycle gates.
+修正が許されるのは、明示的に承認された製品、検証支援、恒久文書のパス内で、
+承認済み受入条件、期待する観測可能な動作、公開契約、JP1/AJS と VS Code の互換性、
+Solution Shape、依存方向、必須検証の網羅性が変更されない場合に限る。
+変更の規模、テストのみの変更、自動提案は承認の根拠にならない。
+実際の実装動作を承認済みの観測可能な契約に戻す操作は修正である。
+その承認済み契約を変更する場合は再計画が必要となる。
 
-If required GitHub CI/checks or applicable Cloud gates report a failure after
-the slice completion commit or PR publication, Main routes it to the owning
-implementer with the failure evidence and affected PR head. A deterministic
-correction within the approved boundary follows this loop: run affected
-validation, obtain independent review of the complete corrected patch and
-explicit scoped Completion Approval, then have Main make a focused additional
-commit on the same layer branch and update the same PR. Do not amend the prior
-commit, force-push, weaken required checks, or reset unrelated slice gates.
-Verify required checks and applicable Cloud gates for the exact new PR head
-before dependent work; pending, failed, missing, and old-head results block it.
-Expected skips count only when actual repository rules accept them. Reuse
-unchanged evidence only under the Evidence Contract. For existing dependent
-layers, their evidence and review owners determine whether base/content changes
-invalidate prior evidence and which affected PR heads and gates need refresh. A
-new decision or unapproved path follows the stop and Replanning route above.
+- 既存契約が修正内容を一意に決める場合は lint、整形、空白、インポート順、
+  型・ビルドのエラーを修正できる。
+- 新たな抽象化の判断を要さず、既存規則によって責務、レイヤー、依存方向が決まる場合は
+  アーキテクチャ違反を修正できる。
+- 製品が承認済みの観測可能な動作に違反する場合は製品を修正する。
+  テスト、フィクスチャ、アサーション、エイリアス、モック、ハーネスの期待動作や設定が
+  契約に違反する場合はそれらを修正し、有意義な正常、エラー、境界、プライバシー、
+  互換性の網羅性を保持する。
+- スナップショット・ゴールデンとの差分を承認済みの期待動作と比較し、出力を自動承認しない。
+  生成物が不整合な場合はソース、設定、契約、承認済みパスを変えずに既存手順でのみ再生成する。
+- 既存、環境依存、不安定な失敗を基点証跡に基づいて分類する。
+  利用不能または失敗した必須検査を暗黙に合格として扱わない。
 
-### Test Organization and Repair
+検査の合格だけを目的としたテストの削除・スキップ、アサーションの削除・弱体化、
+網羅性の緩和、誤った製品動作に期待出力を合わせる編集は禁止する。
+期待する動作が曖昧、正しい修正に未承認パスが必要、または範囲、契約、責務、設計、
+依存関係、互換性、検証要件・網羅性・戦略、承認に新たな判断が必要な場合は編集前に停止し、
+判断依頼を Main に戻す。Main は重要な判断の差分を影響範囲の再計画、独立計画レビュー、
+新たな Human Approval に移す。
 
-Apply the test pyramid. Test each observable contract once at the lowest
-meaningful layer. Add a case only for a distinct uncovered contract or material
-risk, and record the justification. Keep distinct valid, error, edge, privacy,
-compatibility, architecture, and declared-configuration coverage. Remove
-redundant assertions, implementation-text mirrors, unjustified permutations,
-and orphaned test support. Avoid fixed ratios or quotas.
+決定的な失敗だけを理由とした新しい役割委譲や再計画は行わず、現在の implementer が修正を継続する。
+反復では証跡契約の鮮度規則に従い、最も近い影響を受ける検査と関連する境界テストを対象とする。
+該当する最終 qlty・ビルド・必須 Desktop・Web 検査は実質的な最終パッチが安定した後に実行し、
+試行のたびに繰り返さない。安定後は承認済みの最終検証集合を満たす。
+必須テスト、qlty、アーキテクチャ、Desktop・Web の検査を含め、最終スナップショットの識別情報と
+証跡を記録する。
 
-Run tests with deterministic runners and assertions. Never use model inference
-to evaluate results or determine pass/fail. Independent SDD review still
-assesses behavior, coverage, scope, and evidence.
+このループは試行ごとのレビュー、承認、コミットを行わず、`IMPLEMENTING` の中で実行する。
+独立した `implementation-reviewer` が最終パッチ全体と根拠をレビューする。
+`correction` に分類されたレビュー指摘は Main 経由で `implementer` に戻し、
+`IMPLEMENTED` の状態で修正を待つ。修正、影響する検証、独立再レビューを続ける。
+`decision-required` の指摘は不足する判断と必要な再計画のため Main に戻す。
+これらの分類はライフサイクル状態には該当しない。
+完了は基本ライフサイクルのゲートに従う。
 
-Test common behavior once. Split desktop and web suites only when a genuine host
-capability, different behavior, or adapter boundary requires it. Keep necessary
-host smoke checks, shared-contract and build compatibility, and the zero-exception
-architecture gate. After cleanup, repair retained tests against their contracts.
-Failures are not deletion evidence. A production mismatch with an existing
-approved contract follows the Correction Loop; changing that contract requires
-scope or design review. Test removal or coverage changes require their own
-approved boundary and are not incidental corrections.
+スライスの完了コミットまたは PR 公開後に、必須 GitHub CI・検査または該当する
+Cloud ゲートが失敗した場合、Main は失敗証跡と影響する PR 先端を示し、
+責務を持つ implementer に戻す。承認境界内の決定的な修正は本ループに従う。
+影響する検証を行い、修正済みパッチ全体の独立レビューと明示的な範囲付き Completion Approval を取得し、
+Main が同じ層のブランチで追加のコミットを作成して同じ PR を更新する。
+直前のコミットの amend、force-push、必須検査の弱体化、無関係なスライスゲートのリセットは禁止する。
+依存作業前に正確な新 PR 先端について必須検査と該当する Cloud ゲートを確認する。
+保留、失敗、欠落、旧先端の結果は依存作業を阻止する。
+予定されたスキップを認めるのは実際のリポジトリ規則が受け入れる場合のみとする。
+変更のない証跡は証跡契約に従う場合のみ再利用する。
+既存の依存層については証跡とレビューの責務を持つ担当者が、基点・内容の変更によって
+既存証跡が無効になるか、影響するどの PR 先端とゲートの更新が必要かを判断する。
+新たな判断または未承認パスが必要な場合は停止し、上記の再計画手順に戻る。
 
-### Validation By Changed Surface
+<a id="test-organization-and-repair"></a>
 
-- **SDD coordination/specification docs only:** for feature intake, plans,
-  replans, `SPECS.md`, `TASKS.md`, `TRACEABILITY.md`, and their templates, run
-  Markdown lint covering every changed Markdown path, including paths outside
-  package-script defaults; validate local links
-  and document structure, and run `rtk git diff --check`. Inspect scope,
-  traceability, state transitions, and approval provenance as applicable.
-  Full-repository qlty baseline/final scans and the aggregate are not required
-  for this surface.
-- **SDD policy, agent instructions and PR operating documents only:** lint
-  every changed Markdown path; parse changed TOML/configuration syntax; validate
-  relative links, anchors and document structure; inspect Role Authority,
-  routing, lifecycle, approval, stop conditions, Correction Loop and Stack
-  Merge through representative static scenarios; run `rtk git diff --check`.
-  Stack rules need consistent slice/review boundaries, human merge scope,
-  GitHub gates and pending/partial/completed results. Unexercised native
-  operations alone require no additional operational validation. Full product
-  qlty baseline/final comparisons and aggregate are not required when product code,
-  analyzed inputs, qlty configuration, dependencies and product build/test
-  execution conditions are unaffected. No local product build is required.
-- **CI/analysis configuration, commands, coverage or dependencies:** validate
-  the changed execution conditions and affected product checks. Record old/new
-  comparability, analyzed coverage and effects on existing findings; do not
-  weaken quality gates or omit affected inputs. Material changes to qlty inputs,
-  configuration or selection require its Quality Contract; a documentation-only
-  description cannot hide an execution-condition change.
-- **Isolated code:** run relevant tests and the same qlty observations and final
-  aggregate; build when compilation, bundling, packaging, or final confidence
-  requires it.
-- **Parser, shared contract, extension host, entry point, generated artifact,
-  or configuration:** add the relevant desktop or web tests and build
-  evidence.
+### テストの構成と修正
 
-CI/CD runs non-UI host, build, type, and architecture checks. Run necessary UI
-tests locally, primarily with deterministic DOM and accessibility assertions.
-Visual checks are for development only and are excluded from CI/CD and required
-SDD evidence. Use automated host runners for required desktop and web coverage.
-If required coverage cannot be obtained from the available tests, record it as
-Missing and route the coverage gap through Main.
+テストピラミッドを適用する。観測可能な各契約は意味のある最下層で一度テストする。
+異なる未検証の契約や重要なリスクに限ってケースを追加し、その根拠を記録する。
+異なる正常、エラー、境界、プライバシー、互換性、アーキテクチャ、宣言された設定の網羅性を維持する。
+冗長なアサーション、実装テキストの写し、根拠のない組み合わせ、孤立したテスト支援を削除する。
+固定の比率や件数枠を設けない。
 
-Combine requirements for mixed surfaces. Each check is Pass only with valid
-successful evidence, Not Applicable only with a changed-impact reason, Missing
-when required evidence is unavailable, or Failed when it failed. Missing/Failed
-required checks block readiness except for the explicit qlty aggregate decision
-in the [Quality Contract](#quality-contract); neither is Not Applicable. Apply
-this selection before validation without an extra review or completed cost
-measurement as a prerequisite. Ordinary independent reviews and human gates
-remain required. GitHub Required Checks, code scanning and branch rules are
-separate current-head gates: a local tier never authorizes bypassing them. The
-repository `Verify` workflow may run product checks for paths outside its
-docs-only allowlist; its classification does not determine local validation.
-Architecture or product-contract documents with material product impact require
-the affected product coverage, even when no code file changes.
+テストは決定的なランナーとアサーションによって実行する。
+モデルの推論で結果の評価や合否の判定を行わない。
+SDD 独立レビューでは引き続き動作、網羅性、範囲、証跡を評価する。
 
-For code slices, apply the [Quality Contract](#quality-contract).
-Treat identity or direction that cannot be mapped reliably as advisory;
-unchanged unrelated findings stay out of scope. Metric movement is a review
-signal only when no mapped adverse finding exists.
+共通の動作は一度テストする。実際のホスト機能、動作の違い、アダプター境界が必要とする
+場合のみ Desktop と Web のスイートを分ける。
+必要なホストのスモーク検査、共通契約とビルドの互換性、例外ゼロのアーキテクチャゲートを維持する。
+整理後は残すテストを契約に照らして修正する。失敗は削除の根拠とならない。
+製品が既存の承認済み契約から逸脱している場合は修正ループに従い、
+契約を変更する場合は範囲や設計のレビューを要する。
+テストの削除と網羅性の変更には固有の承認境界が必要であり、付随的に修正しない。
 
-### qlty Evidence Format
+<a id="validation-by-changed-surface"></a>
 
-#### Quality Contract
+### 変更面ごとの検証
 
-The owning producer records mechanical facts under the Evidence Contract;
-those facts neither approve work nor replace semantic review. When the
-validation tier requires qlty, use `0.645.0` or newer and complete official
-SARIF 2.1.0 output for both `check` and `smells` in baseline and final snapshots.
-Both snapshots require the same full-repository selection, tool version and
-configuration, nonzero analyzed-path inventories/counts for both commands,
-snapshot identities, command logs/status, all four SARIF references, and the
-final aggregate result. Evidence identity and reuse follow
-[the Evidence Contract](evidence.md#identity-and-required-facts).
+- **SDD 調整・仕様文書のみ:** 機能受付、計画、再計画、`SPECS.md`、`TASKS.md`、
+  `TRACEABILITY.md`、それらのテンプレートについて、パッケージスクリプトの既定範囲外も含む
+  全変更 Markdown パスを Markdown lint する。ローカルリンクと文書構造を検証し、
+  `rtk git diff --check` を実行する。該当する範囲、追跡性、状態遷移、承認来歴を確認する。
+  リポジトリ全体の qlty 基点・最終検査と集約検査は不要である。
+- **SDD ポリシー、エージェントの指示、PR の運用文書のみ:** 全変更 Markdown パスを lint し、
+  変更された TOML・設定の構文を解析する。相対リンク、アンカー、文書構造を検証する。
+  役割の権限、委譲判断、ライフサイクル、承認、停止条件、修正ループ、スタックのマージを
+  代表的な静的シナリオで確認し、`rtk git diff --check` を実行する。
+  スタック規則は一貫したスライス・レビュー境界、人によるマージ範囲、GitHub ゲート、
+  保留・部分完了・完了の結果を必要とする。
+  実行していない標準操作だけを理由に追加の運用検証を要求しない。
+  製品コード、分析対象入力、qlty 設定、依存関係、製品ビルド・テストの実行条件への
+  影響がない場合、製品全体の qlty の基点・最終比較と集約検査、ローカル製品ビルドは不要である。
+- **CI・分析設定、コマンド、網羅性、依存関係:** 変更された実行条件と
+  影響する製品検査を検証する。新旧の比較可能性、分析網羅性、既存指摘への影響を記録する。
+  品質ゲートを弱めたり、影響する入力を省略したりしない。
+  qlty の入力、設定、選択範囲の重要な変更には品質契約を適用する。
+  文書変更のみという記述で実行条件の変更を隠さない。
+- **独立したコード:** 関連するテストと同じ qlty の観測・最終集約を実行する。
+  コンパイル、バンドル、パッケージ、または最終的な確信のために必要ならビルドする。
+- **パーサー、共通契約、拡張機能ホスト、エントリーポイント、生成物、設定:**
+  関連する Desktop または Web のテストとビルド証跡を追加する。
 
-Match baseline paths against final paths; findings on added final paths are
-new findings. Zero analyzed files, missing/malformed SARIF, incomplete scans,
-version/configuration/selection mismatch, or missing results cannot pass.
-A nonzero `check` exit caused by findings from a completed scan is a
-finding-triggered status: retain the raw status and complete SARIF and evaluate
-the findings. A command that cannot start or complete cannot pass.
-Compare official SARIF records; do not create a repository-specific parser or
-textual-output comparator. Any new SARIF finding is NG regardless of severity.
-Compare reliably mapped findings using explicit severity ordering, measured
-values, and whether higher or lower is worse; any mapped adverse movement is NG.
-The final `rtk pnpm run qlty` aggregate must pass. If it fails solely because
-of unchanged baseline findings, Main may ask for an explicit human decision
-for the exact findings and approval gate. Retain the failed result and its
-evidence even if the exception is approved. New or worsened findings,
-unavailable or incomplete scans, and required GitHub or Cloud checks are
-ineligible. Current-head Qlty Cloud must pass before Feature Exit.
+CI/CD では非 UI のホスト、ビルド、型、アーキテクチャ検査を実行する。
+必要な UI テストは主として決定的な DOM とアクセシビリティのアサーションによりローカルで実行する。
+目視検査は開発専用であり、CI/CD と必須 SDD 証跡から除外する。
+必須の Desktop と Web の網羅性には自動ホストランナーを使用する。
+利用可能なテストで必須網羅性を確保できない場合、Missing と記録して Main 経由で不足を扱う。
 
-#### Execution Procedure
+複合的な変更面では要件を組み合わせる。
+各検査は有効で成功した証跡がある場合にのみ Pass、変更影響に基づく理由があれば Not Applicable、
+必須の証跡が利用不能な場合は Missing、失敗した場合は Failed とする。
+必須検査の Missing・Failed は [品質契約](#quality-contract) の明示的な qlty 集約検査に関する
+判断の例外を除き、準備完了を阻止する。どちらも Not Applicable とみなさない。
+検証の前にこの選択を行い、追加レビューやコスト測定の完了を前提としない。
+通常の独立レビューと人による承認ゲートは引き続き必要である。
+GitHub Required Checks、コードスキャン、ブランチ規則は独立した現行先端のゲートであり、
+ローカル検証階層から迂回権限を得られない。
+リポジトリの `Verify` ワークフローは文書専用許可リスト外のパスでも製品検査を実施し得る。
+Verify の分類によってローカル検証を決めない。
+アーキテクチャ・製品契約の文書に重要な製品影響がある場合、コードファイルに変更がなくても
+影響する製品の網羅性を要する。
 
-Run both observations in the existing checkout. Reuse matching baseline
-evidence under the Evidence Contract, or capture the baseline at the slice's
-approved base before applying the slice changes. Use the same commands for the
-baseline and the final working-tree content:
+コードのスライスには [品質契約](#quality-contract) を適用する。
+確実な対応付けができない識別情報や方向は参考とし、変更されていない無関係の指摘は範囲外とする。
+対応付けられた悪化指摘がない場合、指標の変動はレビューの参考信号としてのみ扱う。
+
+<a id="qlty-evidence-format"></a>
+
+### qlty の証跡形式
+
+<a id="quality-contract"></a>
+
+#### 品質契約
+
+責務を持つ作成者は証跡契約に従って機械的な事実を記録する。
+これらの事実によって作業を承認したり、意味的なレビューを代替したりしない。
+検証階層が qlty を要求する場合は `0.645.0` 以降を使用し、
+基点と最終スナップショットの双方について `check` と `smells` の完全な公式 SARIF 2.1.0 出力を使用する。
+両方のスナップショットで同じ全リポジトリ選択、ツールバージョン、設定、
+両コマンドについてゼロではない分析パスの一覧・件数、スナップショット識別情報、
+コマンドログ・状態、全四 SARIF 参照、最終集約結果を必要とする。
+証跡の識別情報と再利用は [証跡の契約](evidence.md#identity-and-required-facts) に従う。
+
+基点パスと最終パスを対応付ける。追加された最終パスの指摘は新規指摘である。
+分析ファイル数ゼロ、SARIF の欠落・不正、検査の未完了、
+バージョン・設定・選択範囲の不一致、結果の欠落は合格にできない。
+完了した検査の指摘が原因で `check` が非ゼロ終了した場合は指摘に起因する状態である。
+生の状態と完全な SARIF を保持し、指摘を評価する。
+開始または完了できないコマンドは合格にできない。
+公式 SARIF 記録を比較する。リポジトリ固有のパーサーやテキスト出力比較器を作成しない。
+新規 SARIF 指摘は重大度を問わず NG とする。
+確実に対応付けた指摘は明示的な重大度の順序、測定値、高低のどちらが悪化かで比較し、
+対応付けられた悪化はすべて NG とする。
+最終の `rtk pnpm run qlty` の集約検査は合格を必要とする。
+変更されていない基点の指摘のみが原因で失敗する場合、Main は正確な指摘と承認ゲートについて
+明示的な人による判断を求められる。例外が承認された場合にも失敗結果と証跡を保持する。
+新規・悪化した指摘、利用不能・不完全な検査、必須 GitHub または Cloud 検査は例外対象外とする。
+Feature Exit の前に現行先端の Qlty Cloud が合格している必要がある。
+
+<a id="execution-procedure"></a>
+
+#### 実行手順
+
+既存チェックアウトで両方の観測を行う。
+証跡契約に従って一致する基点証跡を再利用するか、スライス変更前に承認済み基点で取得する。
+基点と最終作業ツリーの内容で同じコマンドを使用する。
 
 ```sh
 rtk pnpm exec qlty check --all --sarif --no-fix
 rtk pnpm exec qlty smells --all --sarif --no-snippets
 ```
 
-Save each complete SARIF file, command output and exit status. Record the
-version, analyzed-path inventory/count per command and snapshot, configuration
-hash, snapshot revisions and commands required by the Quality Contract.
-Keep qlty cache and output outside inspected inputs. Run `rtk pnpm run qlty`
-on the slice's final working tree before capturing the final observations. The
-aggregate runs formatting. Run it explicitly, outside compile and test hooks.
-Check its write scope before running it and review
-the resulting diff against the approved paths. Preserve unrelated changes. If
-formatting would affect an unapproved path, route the issue through Main before
-proceeding. If any inspected input changes after an observation, refresh only
-the affected evidence under the Evidence Contract.
+各完全な SARIF ファイル、コマンド出力、終了状態を保存する。
+品質契約が要求するバージョン、各コマンドとスナップショットの分析パス一覧・件数、
+設定ハッシュ、スナップショットリビジョン、コマンドを記録する。
+qlty のキャッシュと出力は検査対象入力の外に置く。
+最終観測を取得する前に、スライスの最終作業ツリーで `rtk pnpm run qlty` を実行する。
+集約検査は整形を実行する。コンパイル・テストのフック外で明示的に実行する。
+実行前に書き込み範囲を確認し、実行結果の差分を承認済みパスと照合する。
+無関係な変更を維持する。整形が未承認パスに影響する場合は、進める前に Main 経由で扱う。
+観測後に検査対象入力が変更された場合は、証跡契約に従い影響する証跡のみを更新する。
 
-### Independent Review
+<a id="independent-review"></a>
 
-An independent review verdict is Ready only when no actionable Finding remains.
+### 独立レビュー
 
-The plan review is the pre-approval scope gate. The independent
-`implementation-reviewer` makes the integrated review of scope, acceptance,
-quality, and production readiness after validation. Add a second independent
-review only for a relevant high-risk surface (parser, shared contracts, host,
-entry points, generated artifacts or material configuration) or a concrete
-semantic concern; record the reason and reuse the same valid evidence. Minor
-formatting or deterministic Findings alone do not require another reviewer.
-Independent re-review of the complete corrected final patch remains mandatory.
-For native stacks, review the layer diff using the exact predecessor base and
-layer head, preserving lower-layer review records. Changed semantic layer diffs
-or concrete integration concerns need affected independent review. Unchanged
-layers retain valid review under actual GitHub rules/status. Check identity
-and CI validity belong to
-[evidence freshness](evidence.md#freshness-and-invalidation).
-Feature Exit is an aggregate review of current-head global gates (including
-Qlty Cloud) and missing/stale cross-slice coverage, not another per-slice
-review. A concrete integration
-concern may require a targeted check with its reason recorded. New durable-doc
-changes need their own changed-surface validation. Exit output and closure
-patch requirements belong to the [core policy](README.md#feature-exit-review-output).
+対応が必要な Finding が一つも残っていない場合のみ、独立レビュー判定を Ready とする。
+
+計画レビューは承認前の範囲ゲートである。
+独立した `implementation-reviewer` は検証後に範囲、受入条件、品質、本番利用への準備状況を
+統合的にレビューする。関連する高リスク面（パーサー、共通契約、ホスト、エントリーポイント、
+生成物、重要な設定）または具体的な意味的懸念がある場合のみ、
+二人目の独立レビューを追加して理由を記録し、同じ有効な証跡を再利用する。
+軽微な整形や決定的な Findings のみでは別のレビュー担当者を必要としない。
+修正済み最終パッチ全体の独立再レビューは必須である。
+標準スタックでは、正確な直前の基点と層の先端を使用して層の差分をレビューし、
+下層のレビュー記録を保持する。層の意味的な差分が変更された場合や具体的な統合上の懸念が
+ある場合は、影響する独立レビューを必要とする。
+変更されていない層は実際の GitHub 規則・状態に従って有効なレビューを保持する。
+検査識別情報と CI の有効性は [証跡の鮮度](evidence.md#freshness-and-invalidation) が担う。
+Feature Exit は現行先端の全体ゲート（Qlty Cloud を含む）と、欠落・鮮度切れのスライス間網羅性を
+総合的にレビューする。各スライスのレビューを繰り返さない。
+具体的な統合上の懸念がある場合、理由を記録して対象限定の検査を行うことがある。
+新たな恒久文書の変更には、その変更面の検証を要する。
+Feature Exit の出力と終了パッチ要件は [基本ポリシー](README.md#feature-exit-review-output) が担う。

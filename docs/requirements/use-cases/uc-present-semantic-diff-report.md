@@ -1,164 +1,159 @@
-# UC: Present Semantic Diff Report
+<!-- markdownlint-disable MD033 -->
 
-## Goal
+# UC: 意味差分レポートの表示
 
-Present a semantic comparison as a reviewable Summary, Full, Audit, or JSON
-output, show its rationale and limitations, and let the user copy or save it
-explicitly.
+<a id="uc-present-semantic-diff-report"></a>
 
-## Trigger
+<a id="goal"></a>
 
-- semantic comparison completes and a user-facing output is requested
-- the user selects an output mode from the available report modes
-- the user requests copying or saving from the displayed output
+## 目的
 
-## Inputs
+意味比較をレビュー可能な Summary、Full、Audit、JSON 出力として表示し、
+根拠と制限を示す。利用者が明示的にコピーまたは保存できるようにする。
 
-- one immutable host-neutral semantic comparison result and its canonical
-  summary
-- identity decisions, confirmation-required items, unsupported
-  information, and comparison constraints from that result
-- report language derived from the host display language
-- the selected output mode: Summary, Full, Audit, or JSON
+<a id="trigger"></a>
 
-## Outputs
+## 発生契機
 
-- localized Summary, Full, or Audit Markdown suitable for pull requests,
-  change-control records, and release approval material
-- deterministic locale-neutral JSON suitable for review automation
-- displayed output surface in VS Code with mode-specific metadata
-- copied Markdown or saved output only after an explicit user action
+- 意味比較が完了し利用者向けの出力を要求される。
+- 利用者が利用可能なレポートモードから出力モードを選択する。
+- 利用者が表示された出力のコピーまたは保存を要求する。
 
-## Rules
+<a id="inputs"></a>
 
-- Markdown preserves enough typed evidence and rationale to review identity
-  decisions, changes, confirmation-required items, unsupported data, and
-  limitations
-- identity decisions are rendered from their typed evidence: exact outcomes
-  show the exact key; fingerprint, added, and removed outcomes show the
-  localized rule and strategy together with the raw strategy ID, unit type,
-  canonical field presence/values, and deterministic field order; candidates
-  show every before/after reference without selecting a target
-- report headings, labels, summaries, rationale,
-  confirmation wording, limitation notes, and empty states use the selected
-  report language
-- semantic identifiers, paths, parameter keys, and raw JP1/AJS values are not
-  translated
-- raw identity values and references remain unchanged apart from Markdown
-  escaping; missing decision references preserve the change and omit only the
-  unavailable evidence
-- presentation consumes identity decisions without recomputing matching rules,
-  and identity evidence is not logged or sent through telemetry
-- unsupported report languages fall back to English
-- Summary is a compact overview with zero-inclusive change and unsupported
-  counts, confirmation and limitation counts and status;
-  it does not enumerate every detail
-- Full is the default human-readable mode and preserves the detailed Markdown
-  report, including empty, unsupported, and limitation states
-- Audit includes the available structured evidence, reason codes, constraints,
-  raw values, and limitations, and does not claim unavailable runtime or
-  external-state evidence was verified
-- JSON uses schema version 2, stable codes and raw values,
-  explicit null/empty fields, and deterministic ordering independent of
-  language, host, or source insertion order
-- all modes consume the same immutable comparison result and canonical summary;
-  selecting or rendering a mode does not rerun comparison or re-aggregate data
-- when a Semantic Diff Explorer session is active, its Output action uses this
-  same immutable result and the shared four-mode picker; the Explorer does not
-  create a second comparison or report context
-- the Explorer's filter, tree, and Output actions remain keyboard-operable;
-  confirmation-required filtering preserves the session and announces an
-  explicit empty result when no matching item remains
-- report presentation does not change semantic comparison meaning
-- completing comparison displays the report before any copy action
-- completion never overwrites the clipboard implicitly
-- copying Markdown is an explicit user action from the displayed report
-- JSON is not treated as Markdown and is never copied by the Markdown copy
-  action
-- saving output is an explicit action with a user-selected destination; a
-  cancelled save or host failure does not change or discard the displayed
-  result
-- standard VS Code editor, document, command, and menu surfaces are preferred
-  while they satisfy the report workflow
-- desktop and web hosts consume the same semantic report data through
-  host-appropriate presentation adapters
+## 入力
 
-## Behavioral Scenarios
+- 一つの不変なホスト非依存の意味比較結果と標準形の要約
+- 当該結果の識別判断、要確認項目、未対応情報、比較制約
+- ホストの表示言語に由来するレポート言語
+- 選択した出力モード: Summary、Full、Audit、JSON
+
+<a id="outputs"></a>
+
+## 出力
+
+- PR、変更管理記録、リリース承認資料に適したローカライズ済みの Summary、Full、Audit の Markdown
+- レビュー自動化に適した決定的なロケール非依存の JSON
+- モード固有のメタデータを持つ VS Code 上の出力表示面
+- 利用者が明示的に操作した後にのみコピーされた Markdown または保存された出力
+
+<a id="rules"></a>
+
+## 規則
+
+- Markdown は識別判断、変更、要確認項目、未対応データ、制限をレビューするために
+  十分な型付けされた証跡と根拠を保持する。
+- 識別判断は型付けされた証跡から描画する。完全一致結果では完全一致キーを表示する。
+  フィンガープリント、追加、削除の結果ではローカライズ済みの規則・方式とともに、
+  生の方式 ID、ユニット種別、標準形のフィールドの有無と値、決定的なフィールド順序を表示する。
+  候補は対象を自動選択せずすべての変更前・変更後参照を表示する。
+- レポート見出し、ラベル、要約、根拠、確認文言、制限注記、空状態は選択したレポート言語を使用する。
+- 意味上の識別子、パス、パラメーターキー、生の JP1/AJS 値は翻訳しない。
+- 生の識別値と参照は Markdown のエスケープを除き変更しない。
+  判断の参照が欠落する場合は変更を保持し、利用不能な証跡のみを除外する。
+- Presentation は照合規則を再計算せず識別判断を利用し、識別証跡をログやテレメトリーに送信しない。
+- 未対応のレポート言語では英語にフォールバックする。
+- Summary はゼロを含む変更・未対応件数、確認・制限件数、状態を示す簡潔な概要とする。
+  全詳細を列挙しない。
+- Full は人向けの既定モードであり、空状態、未対応状態、制限状態を含む詳細な Markdown レポートを保持する。
+- Audit は利用可能な構造化証跡、理由コード、制約、生の値、制限を含める。
+  利用不能な実行時・外部状態の証跡を検証済みと主張しない。
+- JSON はスキーマバージョン 2、安定したコードと生の値、明示的な null・空フィールド、
+  言語、ホスト、ソース挿入順に依存しない決定的な順序を使用する。
+- 全モードが同じ不変な比較結果と標準形の要約を利用する。
+  モードの選択や描画は比較を再実行したりデータを再集計したりしない。
+- Semantic Diff Explorer のセッションが作業中の場合、その Output 操作は同じ不変結果と
+  共通の四モードの選択機能を使用する。Explorer は二つ目の比較またはレポートコンテキストを作成しない。
+- Explorer のフィルター、ツリー、Output の操作をキーボードで実行できる。
+  要確認フィルターはセッションを維持し、一致項目がなくなった場合は明示的な空結果を通知する。
+- レポートの表示は意味比較の意味を変更しない。
+- 比較完了時はコピー操作の前にレポートを表示する。
+- 完了時に暗黙的にクリップボードを上書きしない。
+- Markdown のコピーは表示されたレポートからの利用者による明示的な操作とする。
+- JSON を Markdown として扱わず、Markdown コピーの操作でコピーしない。
+- 出力保存は利用者が選択した保存先への明示的な操作とする。
+  保存のキャンセルやホスト障害では表示中の結果を変更または破棄しない。
+- レポートの作業手順を満たせる間は VS Code 標準のエディター、文書、
+  コマンド、メニューの操作面を優先する。
+- Desktop と Web のホストは各ホストに適した Presentation のアダプターを通じて
+  同じ意味レポートデータを利用する。
+
+<a id="behavioral-scenarios"></a>
+
+## 動作シナリオ
 
 ```gherkin
-Feature: Present semantic diff report
+Feature: 意味差分レポートの表示
 
-Scenario: A selected mode reuses one comparison result
-  Given one successful semantic comparison result is available
-  When the user selects Summary, Full, Audit, or JSON
-  Then the selected output represents the same changes and decisions
-  And comparison and summary aggregation are not rerun
+Scenario: 選択モードが一つの比較結果を再利用する
+  Given 一つの成功した意味比較結果が利用可能
+  When 利用者が Summary、Full、Audit、JSON のいずれかを選択する
+  Then 選択した出力が同じ変更と判断を表す
+  And 比較と要約集計を再実行しない
 
-Scenario: Explorer output preserves the comparison session
-  Given a successful comparison is open in the Semantic Diff Explorer
-  When the reviewer chooses Summary, Full, Audit, or JSON from Output
-  Then the selected report is rendered from the Explorer's comparison session
-  And the report opens without an implicit clipboard write
+Scenario: Explorer の出力が比較セッションを維持する
+  Given 成功した比較を Semantic Diff Explorer で開いている
+  When レビュー担当者が Output から Summary、Full、Audit、JSON のいずれかを選択する
+  Then 選択したレポートを Explorer の比較セッションから描画する
+  And 暗黙的なクリップボードへの書き込みなしにレポートを開く
 
-Scenario: Summary provides a compact review overview
-  Given a comparison contains changes, confirmation items, and limitations
-  When Summary output is selected
-  Then counts and status are displayed without enumerating every detail
+Scenario: Summary が簡潔なレビュー概要を提供する
+  Given 比較に変更、要確認項目、制限が含まれる
+  When Summary 出力を選択する
+  Then 全詳細を列挙せず件数と状態を表示する
 
-Scenario: Audit preserves available decision evidence
-  Given a comparison contains identity evidence, constraints, and limitations
-  When Audit output is selected
-  Then those structured facts are included
-  And unavailable runtime or external-state evidence is not described as verified
+Scenario: Audit が利用可能な判断証跡を維持する
+  Given 比較に識別証跡、制約、制限が含まれる
+  When Audit 出力を選択する
+  Then これらの構造化事実を含める
+  And 利用不能な実行時・外部状態の証跡を検証済みとして記述しない
 
-Scenario: JSON remains locale-neutral
-  Given the same structured result is rendered on different hosts or languages
-  When JSON output is selected
-  Then its identifiers, reason codes, raw values, and bytes are unchanged
+Scenario: JSON はロケールに依存しない
+  Given 異なるホストまたは言語で同じ構造化結果を描画する
+  When JSON 出力を選択する
+  Then 識別子、理由コード、生の値、バイト列は変わらない
 
-Scenario: Report is displayed before explicit copy
-  Given semantic diff results have been rendered as Markdown
-  When report generation completes
-  Then the report is displayed in VS Code
-  And the clipboard remains unchanged
-  When the user requests Markdown copy from the report
-  Then the displayed Markdown is copied to the clipboard
+Scenario: 明示的なコピーの前にレポートを表示する
+  Given 意味差分結果を Markdown として描画した
+  When レポート生成が完了する
+  Then レポートを VS Code に表示する
+  And クリップボードは変化しない
+  When 利用者がレポートから Markdown のコピーを要求する
+  Then 表示された Markdown をクリップボードにコピーする
 
-Scenario: Japanese display language produces a Japanese report
-  Given the host display language is Japanese
-  When the semantic diff report is generated
-  Then headings, labels, changes, rationale, limitations, confirmation items,
-    and empty states are in Japanese
-  And identifiers, paths, parameter keys, and raw JP1/AJS values are unchanged
+Scenario: 日本語の表示言語では日本語レポートを生成する
+  Given ホスト表示言語が日本語である
+  When 意味差分レポートを生成する
+  Then 見出し、ラベル、変更、根拠、制限、要確認項目、空状態は日本語となる
+  And 識別子、パス、パラメーターキー、生の JP1/AJS 値は変わらない
 
-Scenario: Unsupported report language falls back to English
-  Given the host display language has no supported report localization
-  When the semantic diff report is generated
-  Then report wording uses English
+Scenario: 未対応レポート言語では英語にフォールバックする
+  Given ホスト表示言語に対応するレポートのローカライズがない
+  When 意味差分レポートを生成する
+  Then レポート文言は英語となる
 
-Scenario: Unsupported areas remain visible
-  Given semantic diff results contain unsupported information
-  When the report is generated
-  Then each affected area and its reason are included
+Scenario: 未対応領域は表示されたままとなる
+  Given 意味差分結果に未対応情報が含まれる
+  When レポートを生成する
+  Then 各影響領域とその理由を含める
 
-Scenario: Empty comparison remains explicit
-  Given semantic diff finds no semantic changes
-  When the report is generated
-  Then the localized empty state states that no semantic changes were found
+Scenario: 空の比較結果を明示する
+  Given 意味差分が意味変更を検出しない
+  When レポートを生成する
+  Then ローカライズされた空状態が意味変更がなかったことを説明する
 ```
 
-## Acceptance Notes
+<a id="acceptance-notes"></a>
 
-- report localization remains a presentation concern and does not alter
-  comparison data
-- copy behavior remains discoverable without making clipboard mutation an
-  implicit side effect
+## 受入時の注記
 
-## Risks Or Edge Cases
+- レポートのローカライズは Presentation の関心事とし、比較データを変更しない。
+- コピー操作を見つけやすいままにし、クリップボード変更を暗黙的な副作用にしない。
 
-- omitting rationale or limitations can make a technically correct report
-  unsafe for review decisions
-- raw identifiers or values can be corrupted if they are passed through
-  translation
-- host-specific display or clipboard failure must not change the semantic
-  comparison result
+<a id="risks-or-edge-cases"></a>
+
+## リスクまたは境界ケース
+
+- 根拠や制限を省略すると、技術的に正しいレポートでもレビュー判断が安全でなくなる可能性がある。
+- 生の識別子や値を翻訳すると破損する可能性がある。
+- ホスト固有の表示やクリップボードの失敗によって意味比較結果を変更しない。

@@ -1,151 +1,144 @@
-# SDD Evidence Policy
+<!-- markdownlint-disable MD033 -->
 
-Purpose: retain authentic, traceable evidence once and reuse it while its
-inputs and coverage remain valid. This file owns evidence production,
-consumption, identity, freshness and reuse. Lifecycle/approval gates belong to the
-[core SDD contract](README.md#lifecycle-and-approval-gates); required check
-coverage and qlty format belong to [validation policy](validation.md).
+# SDD 証跡ポリシー
 
-## Evidence Contract
+<a id="sdd-evidence-policy"></a>
 
-Evidence is a reusable artifact with one owner, not a separate operation or
-delegation. Keep `TASKS.md` as a decision index: validation identity, result,
-coverage, artifact reference, missing facts or invalidation reason, and gate
-references. Keep mechanical detail in a retained evidence artifact or sidecar
-outside inspected inputs: producer/version, path manifests,
-configuration/dependency/ tool identities, command exits, analyzed-path
-inventories, SARIF references, raw outputs, and execution observations. Link
-that artifact from `TASKS.md`; do not duplicate its manifest in each slice.
-Keep outputs/caches outside inspected inputs. Records must be readable by the
-next role; missing artifacts are unavailable evidence, never a pass. Preserve
-them through review, approval, commit, and Feature Exit. Carry the compact
-acceptance, validation, review, approval, and commit references for all
-completed slices until closure; remove superseded narrative, not necessary
-gate proof. At closure, keep approvals, validation results, evidence references
-and merge results in the feature PRs. Ensure linked raw artifacts remain
-accessible after the selected feature folder is removed. Do not build a
-collector service, custom SARIF parser, or
-comparator. Agents receive only identity, verdict, failure reason, affected
-paths/diffs, actionable Findings and accessible artifact references. Keep full
-SARIF, logs and manifests as artifacts; consumers open only necessary evidence
-for a missing fact or concrete concern, without injecting entire artifacts.
+目的は真正で追跡可能な証跡を一度保持し、その入力と網羅性が有効な間は再利用することにある。
+本書は証跡の作成、利用、識別情報、鮮度、再利用を担う。
+ライフサイクル・承認ゲートは [SDD 基本契約](README.md#lifecycle-and-approval-gates)、
+必須検査の網羅性と qlty の形式は [検証ポリシー](validation.md) が担う。
+
+<a id="evidence-contract"></a>
+
+## 証跡の契約
+
+証跡は一人の責務を持つ再利用可能な成果物であり、別個の操作や委譲を必要としない。
+`TASKS.md` は検証の識別情報、結果、網羅性、成果物の参照先、
+不足する事実または無効化理由、ゲートの参照先からなる判断索引とする。
+機械的な詳細は検査対象入力の外で保持する証跡成果物または付属ファイルに置く。
+具体的には作成者・バージョン、パスマニフェスト、設定・依存関係・ツールの識別情報、
+コマンドの終了状態、分析パス一覧、SARIF 参照、生の出力、実行時の観測を含む。
+`TASKS.md` から成果物にリンクし、マニフェストを各スライスに複製しない。
+出力とキャッシュは検査対象入力の外に置く。記録は次の役割から読める必要があり、
+欠落した成果物は利用不能な証跡として扱い、合格としない。
+レビュー、承認、コミット、Feature Exit を通して証跡を維持する。
+全完了スライスについて、受入条件、検証、レビュー、承認、コミットの簡潔な参照を終了まで保持する。
+不要となった説明を削除し、必要なゲートの裏付けは保持する。
+終了時には承認、検証結果、証跡の参照、マージ結果を機能 PR に保持する。
+リンクされた生の成果物は選択機能フォルダーの削除後も利用可能にする。
+収集サービス、独自 SARIF パーサー、比較器を構築しない。
+エージェントが受け取るのは識別情報、判定、失敗理由、影響するパス・差分、実行可能な Findings、
+アクセス可能な成果物の参照に限る。完全な SARIF、ログ、マニフェストは成果物として保持し、
+利用者は不足する事実や具体的な懸念について必要な証跡だけを開く。全成果物を注入しない。
 
 <!-- markdownlint-disable MD013 MD060 -->
 
-| Record                   | Producer                                          | Consumers / purpose                                                                                        |
-| ------------------------ | ------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
-| Discovery facts          | Intake/planner for the references actually needed | Planner and plan-reviewer: scope, affected symbols/tests, boundaries and risks                             |
-| Documentation validation | Role changing the documentation                   | Reviewer and next role: validate that changed documentation surface                                        |
-| Slice validation         | Implementer, one baseline/final set per slice     | Implementation-reviewer: semantic review; feature-closer: aggregate completeness                           |
-| Review findings          | Independent reviewer                              | Main and author: verdict, precise Findings, reviewed patch identity, affected revalidation                 |
-| Feature Exit handoff     | Feature-closer                                    | Main and committer: cross-slice completeness, durable ownership, risks and current-head gates for the PR record |
+| 記録                    | 作成者                                      | 利用者・用途                                                                                   |
+| ----------------------- | ------------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| 調査による事実          | 受付担当・planner が実際に必要な参照を調査  | planner と plan-reviewer: 範囲、影響するシンボル・テスト、境界、リスク                         |
+| 文書の検証              | 文書を変更する役割                          | レビュー担当者と次の役割: 文書の変更面を検証                                                   |
+| スライスの検証          | implementer。スライスごとに基点・最終の一組 | implementation-reviewer: 意味的なレビュー、feature-closer: 総合的な完全性                      |
+| レビュー指摘            | 独立レビュー担当者                          | Main と作成者: 判定、正確な Findings、レビュー済みパッチ識別情報、影響する再検証               |
+| Feature Exit の引き継ぎ | feature-closer                              | Main とコミット担当者: PR 記録用のスライス間の完全性、恒久知識の責務、リスク、現行先端のゲート |
 
 <!-- markdownlint-enable MD013 MD060 -->
 
-### Identity And Required Facts
+<a id="identity-and-required-facts"></a>
 
-Each validation record identifies:
+### 識別情報と必要な事実
 
-- Record version, feature/slice, producer, base revision and exact final
-  revision or working-tree content identity; approved path set; changed paths
-  with rename detection, untracked paths, and out-of-scope or ambiguous paths.
-- Inputs and coverage for each check, command/arguments, tool versions,
-  configuration/dependency hashes, required command set, exit status,
-  Pass/Not Applicable/Missing/Failed state under validation policy, and
-  raw-output reference. Record the architecture
-  dependency test separately from semantic architecture judgments.
-- When the validation tier requires qlty: all identities and artifacts required
-  by the [Qlty Quality Contract](validation.md#quality-contract), recorded via
-  its [Execution Procedure](validation.md#execution-procedure).
-- When relevant: `engines.vscode` before/after; touched desktop/web/bootstrap/
-  parser/configuration surfaces; Node-import scan and unresolved cases; changed
-  layers/exports/imports and abstraction candidates; traceability mapping.
-  These are mechanical signals, not Solution Shape or approval verdicts.
-- For native stacks: PR URL/order, trunk, predecessor base/head commit and
-  content identities, reviewed layer diff, top integration head, closure commit,
-  current-head CI/review/rules references and actual merge result identities.
-  Keep these facts in existing gate/evidence records and carry the closure
-  references into the PRs. For applicable CodeQL checks, record how the
-  analyzed revision maps to the exact PR head.
-- Missing/ambiguous facts and execution exceptions. Human approval provenance
-  and review judgments remain separate gate records.
+各検証記録は次を明示する。
 
-A commit hash alone cannot identify uncommitted validation inputs. For a
-working tree, record a reproducible content manifest/hash covering inspected
-tracked and untracked inputs, deletions and renames, check configuration and
-dependency inputs. For full-repository qlty scans this is the full analyzed
-repository surface, not just approved paths. Identify any unrelated changes
-included in a snapshot; never silently mix another slice into its baseline or
-final evidence. Ignored generated inputs used by a check must also be covered.
+- 記録バージョン、機能・スライス、作成者、基点リビジョン、正確な最終リビジョンまたは
+  作業ツリーの内容識別情報、承認済みパス集合、リネーム検出を含む変更パス、
+  未追跡パス、範囲外または曖昧なパス。
+- 各検査の入力と網羅性、コマンド・引数、ツールのバージョン、設定・依存関係ハッシュ、
+  必要なコマンド集合、終了状態、検証ポリシーに従う Pass・Not Applicable・Missing・Failed の状態、
+  生の出力の参照。アーキテクチャ依存テストと意味的なアーキテクチャ判断を個別に記録する。
+- 検証階層が qlty を要求する場合、[qlty の品質契約](validation.md#quality-contract) が
+  要求するすべての識別情報と成果物を [実行手順](validation.md#execution-procedure) に従って記録する。
+- 該当する場合は変更前後の `engines.vscode`、変更した Desktop・Web・Bootstrap・パーサー・
+  設定の変更面、Node インポートの検査と未解決ケース、変更したレイヤー・エクスポート・インポート、
+  抽象化候補、追跡性の対応。これらは機械的な事実であり、Solution Shape や承認の判定ではない。
+- 標準スタックでは PR URL・順序、trunk、直前の基点・先端コミットと内容識別情報、
+  レビュー済み層の差分、最上層の統合先端、終了コミット、
+  現行先端の CI・レビュー・規則の参照、実際のマージ結果の識別情報。
+  既存ゲート・証跡記録に事実を保持し、終了時の参照を PR に引き継ぐ。
+  適用される CodeQL 検査では、分析したリビジョンと正確な PR 先端との対応を記録する。
+- 不足・曖昧な事実と実行上の例外。人による承認の来歴とレビュー判断は個別のゲート記録として保持する。
 
-Check coverage may differ. Reuse an individual result only when its own inputs,
-configuration, tool version and required command still match; a valid targeted
-test cannot stand in for a required full-repository or host check. Planning
-facts need their reference/base identity and coverage, not a qlty package for
-code that has not been implemented.
+コミットハッシュだけでは未コミットの検証入力を特定できない。
+作業ツリーについては検査対象の追跡・未追跡入力、削除、リネーム、検査設定、
+依存関係入力を網羅する再現可能な内容マニフェスト・ハッシュを記録する。
+リポジトリ全体の qlty 検査では、承認済みパスに限らず分析対象の全リポジトリ面を対象とする。
+スナップショットに含まれる無関係な変更を明示し、基点または最終証跡に
+別のスライスを暗黙的に混在させない。検査に使用する無視対象の生成入力も網羅する。
 
-### Freshness And Invalidation
+検査ごとに網羅性は異なる場合がある。個別結果の再利用は、その検査の入力、設定、
+ツールバージョン、必要なコマンドが一致する場合に限る。
+有効な対象限定テストを必須のリポジトリ全体検査やホスト検査に代用しない。
+計画の事実には参照先・基点の識別情報と網羅性が必要であり、
+未実装コードについて qlty 証跡一式を要求しない。
 
-Evidence is stale for the affected facts only when one of these occurs:
+<a id="freshness-and-invalidation"></a>
 
-1. Inspected content or a relevant dependency/configuration input changes.
-2. The approved path set or required validation commands/coverage change.
-3. A check's comparison-base content or revision input changes; only results
-   depending on that base are invalidated.
-4. A relevant tool version or qlty configuration/selection changes.
-5. A check modifies its inspected snapshot after observations were recorded.
+### 鮮度と無効化
 
-Otherwise matching identity and sufficient facts require reuse. Phase changes,
-new reviewers, returning to Main, human approval, and entering a commit gate
-do not invalidate evidence. Linking a validated content identity to its new
-commit does not require another run. Current-head CI/Cloud gates remain bound
-to their exact commit; a prior commit's status is not a current-head pass.
+証跡は次のいずれかが発生した場合に限り、影響する事実について鮮度を失う。
 
-Keep Git commit/PR head SHA and GitHub CI status distinct from a local check's
-content identity. Lower-layer correction, cascading rebase and predecessor-base
-changes require inspecting the layer diff, comparison base, inspected content,
-configuration and dependency inputs. Reuse local deterministic results only
-when their content identity, tool, configuration, dependency inputs and coverage
-match completely. A changed SHA alone does not invalidate such local results;
-changed base identity invalidates base-dependent results, including full qlty
-baseline/final comparisons. Required GitHub checks must belong to the current
-head (and required merge-group revision when queued); old-SHA CI is never a pass
-for the new head. Semantic review validity belongs to
-[Independent Review](validation.md#independent-review).
-Feature Exit reuses valid slice records and preserves current-head global gates;
-required integration coverage belongs to validation policy.
+1. 検査対象の内容または関連する依存関係・設定入力の変更。
+2. 承認済みパス集合または必要な検証コマンド・網羅性の変更。
+3. 検査の比較基点の内容またはリビジョン入力の変更。この基点に依存する結果のみ無効化する。
+4. 関連するツールバージョン、qlty 設定・選択範囲の変更。
+5. 観測記録後に検査が検査対象スナップショットを変更した場合。
 
-Treat approval/status/evidence/commit annotations as a separate metadata patch.
-Record its exact diff and run targeted non-mutating documentation validation
-and scope inspection; metadata-only annotations do not start another qlty
-baseline/final cycle. Bind existing scans to the immutable substantive snapshot
-they actually inspected, never claim they scanned later annotations. Metadata
-may be excluded from product-check inputs only when recorded explicitly and
-when it cannot affect that check. Any specification, scope, command, risk or
-acceptance change is substantive, never a metadata exception, and invalidates
-affected facts. Review and human approval cover the exact substantive patch
-plus the separately inspected gate metadata.
+それ以外の場合、識別情報が一致し十分な事実があれば再利用する。
+工程の変更、新しいレビュー担当者、Main への復帰、人による承認、コミットゲートへの移行で
+証跡は無効化されない。検証済み内容識別情報を新規コミットに対応付けるだけなら再実行は不要である。
+現行先端の CI・Cloud ゲートは正確なコミットに結び付き、旧コミットの状態は現行先端の合格を示さない。
 
-Missing facts, an identity mismatch, or a specific Finding requiring
-reproduction are the only reasons for a consumer to request refresh or run an
-affected non-mutating check. Record the reason and coverage; rerun only what
-that reason invalidates. Retain a matching baseline; do not recreate it at each
-review. Writes and formatting belong to the producer, not read-only reviewers.
-An unavailable or failed required check blocks readiness. Committers must not
-rerun product validation: changed scope/evidence returns through Main to the
-producer and reviewer before committing. Staged diff checks remain mandatory.
+Git のコミット・PR 先端 SHA、GitHub CI の状態と、ローカル検査の内容識別情報を区別する。
+下層の修正、連鎖的な rebase、直前の基点の変更では、層の差分、比較基点、検査対象内容、
+設定、依存関係入力を確認する。ローカルの決定的な結果は内容識別情報、ツール、設定、
+依存関係入力、網羅性が完全に一致する場合のみ再利用する。SHA の変更だけでは無効化されない。
+基点の識別情報が変わった場合は、qlty の全体の基点・最終比較を含む基点依存の結果を無効化する。
+必須 GitHub 検査は現行先端（キューに入った場合は必須のマージグループリビジョンも）の
+検査結果でなければならない。旧 SHA の CI を新先端の合格としない。
+意味的なレビューの有効性は [独立レビュー](validation.md#independent-review) が担う。
+Feature Exit は有効なスライス記録を再利用し、現行先端の全体ゲートを維持する。
+必要な統合検証の網羅性は検証ポリシーに従う。
 
-### Evidence Reuse Observations
+承認・状態・証跡・コミットの注記は別のメタデータパッチとして扱う。
+正確な差分を記録し、対象限定の非変更型文書検証と範囲確認を行う。
+メタデータのみの注記では新たな qlty の基点・最終検査を開始しない。
+既存検査を実際に検査した不変の実質的スナップショットに対応付け、後から付けた注記を
+検査したと主張しない。メタデータを製品検査入力から除外できるのは、
+その除外を明記し、当該検査に影響しない場合に限る。
+仕様、範囲、コマンド、リスク、受入条件の変更は実質的であり、メタデータ例外の対象外とし、
+影響する事実を無効化する。レビューと人による承認は正確な実質的パッチと、
+別途検査したゲートメタデータを対象とする。
 
-Purpose: expose unnecessary dispatch, context and validation cost without a
-measurement workflow. Existing logs/handoffs may substantiate cost comparisons;
-use comparable scope, risk and configuration and distinguish measured effects
-from design counts. Unavailable facts are `unknown`, never invented reductions.
-No collector or measurement agent is permitted; measurement completion is not
-an implementation or validation-tier prerequisite.
+利用者が更新を依頼したり影響する非変更型検査を実行したりできる理由は、
+事実の不足、識別情報の不一致、または再現を必要とする具体的な Finding に限る。
+理由と網羅性を記録し、その理由で無効になった検査のみを再実行する。
+一致する基点証跡を保持し、レビューのたびに再作成しない。
+書き込みと整形は作成者の責務とし、読み取り専用レビュー担当者は禁止する。
+必須検査が利用不能または失敗の場合は準備状況を承認できない。
+コミット担当者による製品検証の再実行を禁止する。範囲・証跡の変更はコミット前に
+Main 経由で作成者とレビュー担当者に戻す。ステージ済み差分検査は必須である。
 
-Record unexpected reruns, evidence refreshes and extra reviews with the affected
-identity/coverage, reason and result in the existing artifact. Main and all
-child work count toward any reported cost. Routine operations require no new
-counters or collection pass. Feature Exit consumes existing observations;
-measurement never replaces checks, independent review or approval.
+<a id="evidence-reuse-observations"></a>
+
+### 証跡の再利用に関する観測
+
+目的は測定専用の手順を作らず、不要な委譲、コンテキスト、検証のコストを明らかにすることである。
+既存のログ・引き継ぎ記録からコスト比較を裏付けることができる。
+比較可能な範囲、リスク、設定を使用し、測定された効果と設計上の件数を区別する。
+得られない事実は `unknown` とし、削減効果を捏造しない。
+収集エージェントや測定エージェントを使用せず、測定完了を実装や検証階層の前提としない。
+
+予期しない再実行、証跡更新、追加レビューは、影響する識別情報・網羅性、理由、結果とともに
+既存成果物に記録する。報告するコストには Main と全子エージェントの作業を含める。
+通常の操作に新たなカウンターや収集工程を要求しない。
+Feature Exit は既存の観測を利用する。測定によって検査、独立レビュー、承認を代替しない。

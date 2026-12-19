@@ -1,78 +1,89 @@
 # TRACEABILITY: import-definition-via-webapi
 
-This record maps the initial read-only endpoint to the JP1/AJS3 version 13
-manual sections that constrain its contract.
+本記録は最初の読み取り専用エンドポイントを、その契約を制約する
+JP1/AJS3 Version 13 のマニュアルの節に対応付ける。
 
-Normative source: JP1 Version 13 JP1/Automatic Job Management System 3 Command
-Reference, manual 3021-3-L49-20(E), Part 3 API
-(<https://itpfdoc.hitachi.co.jp/manuals/3021/30213L4920e/INDEX.HTM>).
+規範的な根拠: JP1 Version 13 JP1/Automatic Job Management System 3 Command
+Reference、マニュアル 3021-3-L49-20(E)、Part 3 API
+(<https://itpfdoc.hitachi.co.jp/manuals/3021/30213L4920e/INDEX.HTM>)。
 
-## First endpoint
+<!-- markdownlint-disable MD033 -->
 
-- Manual section 7.1.1, Unit list acquisition API; component ID `SC-009`.
-- `GET /ajs/api/v1/objects/statuses?{query}` returns job group, jobnet, and job
-  information for a specified unit and its descendants. It is read-only and
-  can provide definition data for downstream list, flow, CSV, diagnostics,
-  hover, and unit-definition features.
-- Defer section 7.1.2, Unit information acquisition API,
-  `GET /ajs/api/v1/objects/statuses/{unitName}:{execID}?{query}`; it needs an
-  execution ID and is suited to detail retrieval after unit-list import.
+<a id="first-endpoint"></a>
 
-## Manual-to-contract mapping
+## 最初のエンドポイント
+
+- マニュアルの 7.1.1 節「Unit list acquisition API」、コンポーネント ID `SC-009`。
+- `GET /ajs/api/v1/objects/statuses?{query}` は指定ユニットと配下のジョブグループ、
+  ジョブネット、ジョブの情報を返す。読み取り専用であり、下流の一覧、フロー、CSV、
+  診断、ホバー、ユニット定義機能に定義データを提供できる。
+- 7.1.2 節「Unit information acquisition API」、
+  `GET /ajs/api/v1/objects/statuses/{unitName}:{execID}?{query}` は後回しとする。
+  実行 ID を必要とし、ユニット一覧インポート後の詳細取得に適している。
+
+<a id="manual-to-contract-mapping"></a>
+
+## マニュアルから契約への対応
 
 <!-- markdownlint-disable MD013 MD060 -->
 
-| Manual section               | Contract constraint                                                                                                         |
-| ---------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
-| 6.1 API workflow             | Requests pass through JP1/AJS3 Web Console and Manager; authenticate each request.                                          |
-| 6.2 Authentication           | Infrastructure sets `X-AJS-Authorization` from the JP1 user and password; keep credentials out of domain/application logic. |
-| 6.3 Data types               | Model booleans, integers, strings, and ISO 8601 date-times as documented.                                                   |
-| 6.4 Request format           | Preserve `/ajs/api/v1`, headers, query parameters, and UTF-8 JSON.                                                          |
-| 6.5 Response format          | Follow the manual's success and structured error response patterns before repository-specific mapping.                      |
-| 6.6.1 API component list     | Map the first endpoint to unit-list acquisition `SC-009`; write/update APIs stay out of scope.                              |
-| 6.7 Usage notes              | Account for SSL, permissions, argument-byte limits, invalid-request statuses, and Manager connection restrictions.          |
-| 7.1.1 Unit list acquisition  | Cover path, query, statuses, response body, and the `all` limit of 1,000 results.                                           |
-| 7.2.1 Status resource        | Treat each result as a container for definition, status, and release information.                                           |
-| 7.3.1 Unit definition object | Use the definition object for normalized unit identity and definition attributes.                                           |
-| 7.4.2 API constants          | Source `LowerType`, `SearchTargetType`, `MatchMethods`, `UnitType`, `GenerationType`, and status filters from the manual.   |
-| Appendix D                   | Include only unit-information members documented as available from this API/resource.                                       |
+| マニュアルの節               | 契約上の制約                                                                                                                           |
+| ---------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| 6.1 API workflow             | 要求は JP1/AJS3 Web Console と Manager を通過し、各要求を認証する。                                                                    |
+| 6.2 Authentication           | Infrastructure は JP1 ユーザーとパスワードから `X-AJS-Authorization` を設定し、資格情報は Domain と Application のロジックに含めない。 |
+| 6.3 Data types               | マニュアルの記述に従い真偽値、整数、文字列、ISO 8601 の日時をモデル化する。                                                            |
+| 6.4 Request format           | `/ajs/api/v1`、ヘッダー、クエリーパラメーター、UTF-8 JSON を保持する。                                                                 |
+| 6.5 Response format          | リポジトリ固有の対応付けの前に、マニュアルの成功・構造化エラー応答パターンに従う。                                                     |
+| 6.6.1 API component list     | 最初のエンドポイントをユニット一覧取得 `SC-009` に対応付ける。書き込み・更新 API は範囲外とする。                                      |
+| 6.7 Usage notes              | SSL、権限、引数バイト制限、不正要求のステータス、Manager 接続制限を考慮する。                                                          |
+| 7.1.1 Unit list acquisition  | パス、クエリー、ステータス、応答本文、`all` の結果 1,000 件の制限を対象とする。                                                        |
+| 7.2.1 Status resource        | 各結果を定義、状態、リリース情報のコンテナーとして扱う。                                                                               |
+| 7.3.1 Unit definition object | ユニットの正規化された識別情報と定義属性には定義オブジェクトを使用する。                                                               |
+| 7.4.2 API constants          | `LowerType`、`SearchTargetType`、`MatchMethods`、`UnitType`、`GenerationType`、状態フィルターはマニュアルを出典とする。                |
+| Appendix D                   | 当該 API・資源から利用可能と文書化されたユニット情報メンバーのみを含める。                                                             |
 
 <!-- markdownlint-enable MD013 MD060 -->
 
-## Initial request and response
+<a id="initial-request-and-response"></a>
 
-- Required query: `mode`, `manager`, `serviceName`, `location`.
-- Recommended defaults: `searchLowerUnits=YES` and
-  `searchTarget=DEFINITION`; use optional section 7.1.1 parameters only for
-  scoped import tests.
-- Required header: `X-AJS-Authorization`; optional header: `Accept-Language`.
-- Success: `200` with `statuses` and `all`. Request definition-only data by
-  default. Status and release fields may stay in the schema, but application
-  normalization must not require them.
-- Documented errors: `400`, `401`, `403`, `404`, `409`, `412`, `500`.
+## 最初の要求と応答
 
-## Error mapping
+- 必須クエリー: `mode`、`manager`、`serviceName`、`location`。
+- 推奨する既定値: `searchLowerUnits=YES` と `searchTarget=DEFINITION`。
+  7.1.1 節の任意パラメーターは対象限定のインポートテストでのみ使用する。
+- 必須ヘッダー: `X-AJS-Authorization`。任意ヘッダー: `Accept-Language`。
+- 成功: `200` と `statuses`、`all`。既定で定義のみのデータを要求する。
+  状態・リリースフィールドはスキーマに残してよいが、Application の正規化では必須としない。
+- 文書にあるエラー: `400`、`401`、`403`、`404`、`409`、`412`、`500`。
 
-| Manual response     | Import error                                       |
-| ------------------- | -------------------------------------------------- |
-| `401`               | Authentication failure                             |
-| `403`               | Authorization failure                              |
-| `404`               | Unavailable or inaccessible resource               |
-| `412`               | Web Console unavailable                            |
-| `400`, `409`, `500` | Recoverable error; keep safe manual status details |
+<a id="error-mapping"></a>
 
-Network failures, timeouts, cancellation, unsupported web-host access, and
-malformed responses are repository-owned error categories. User-facing errors
-must not expose credentials, authorization headers, server secrets, imported
-definition content, or local file paths.
+## エラーの対応付け
 
-## Compatibility
+<!-- markdownlint-disable MD013 MD060 -->
 
-- Desktop may use VS Code credential retrieval and an infrastructure HTTP
-  adapter.
-- Shared domain/application DTOs must not import `vscode`, Node transport
-  modules, generated OpenAPI clients, or webview code.
-- Browser-hosted import stays unsupported until browser-safe transport and
-  authentication are implemented and tested.
-- Generated mocks and stubs stay outside domain/application code and remain
-  reproducible from OpenAPI source.
+| マニュアルの応答    | インポートエラー                                             |
+| ------------------- | ------------------------------------------------------------ |
+| `401`               | 認証失敗                                                     |
+| `403`               | 認可失敗                                                     |
+| `404`               | 利用不能またはアクセス不能なリソース                         |
+| `412`               | Web Console 利用不能                                         |
+| `400`、`409`、`500` | 回復可能なエラー。安全なマニュアルのステータス詳細を保持する |
+
+<!-- markdownlint-enable MD013 MD060 -->
+
+ネットワーク障害、タイムアウト、キャンセル、Web ホストからの未対応アクセス、
+不正な応答は、リポジトリが管理するエラー分類とする。
+利用者向けエラーに資格情報、認証ヘッダー、サーバーの秘密情報、取り込んだ定義内容、
+ローカルファイルパスを公開しない。
+
+<a id="compatibility"></a>
+
+## 互換性
+
+- Desktop は VS Code の資格情報取得と Infrastructure の HTTP アダプターを使用できる。
+- 共通 Domain・Application DTO は `vscode`、Node 通信モジュール、
+  生成された OpenAPI クライアントや Webview コードをインポートしない。
+- ブラウザーで安全に動作する通信と認証が実装されテストされるまで、
+  ブラウザーホストでのインポートは未対応とする。
+- 生成モックとスタブは Domain・Application コードの外側に置き、OpenAPI ソースから再現可能とする。

@@ -1,10 +1,8 @@
----
 interface:
-  display_name: "Release Extension"
-  short_description: "Prepare and publish VS Code extension releases"
+  display_name: "拡張機能のリリース"
+  short_description: "VS Code 拡張機能のリリース準備と公開"
   default_prompt: >-
-    Use $release-extension to prepare and publish a VS Code extension release.
-    Update and validate CHANGELOG, set and tag the version, validate the
-    package, publish with the approved vsce command, and open or update the
-    release PR. This procedure is outside the SDD lifecycle. Use model Luna
-    with medium reasoning effort.
+    $release-extension を使用して VS Code 拡張機能をリリースする。
+    CHANGELOG の更新と検証、バージョン設定とタグ作成、パッケージ検証、
+    承認済みの vsce コマンドによる公開、リリース PR の作成または更新を行う。
+    この手順は SDD ライフサイクルの対象外である。

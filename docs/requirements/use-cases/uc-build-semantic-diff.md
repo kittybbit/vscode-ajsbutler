@@ -1,177 +1,173 @@
-# UC: Build Semantic Diff
+<!-- markdownlint-disable MD033 -->
 
-## Goal
+# UC: 意味差分の構築
 
-Compare two JP1/AJS3 job-group definitions by JP1/AJS meaning so consumers can
-review structural, execution-condition, wait-condition, and schedule-definition
-changes without relying on raw text differences. Return one host-neutral,
-structured result that presentation adapters can project without changing the
-comparison meaning.
+<a id="uc-build-semantic-diff"></a>
 
-## Trigger
+<a id="goal"></a>
 
-- semantic comparison is requested between a before definition and an after
-  definition for the same review scope
+## 目的
 
-## Inputs
+二つの JP1/AJS3 ジョブグループ定義を JP1/AJS の意味に基づいて比較し、
+利用側が構造、実行条件、待ち合わせ条件、スケジュール定義の変化を生のテキスト差分に
+依存せずに確認できるようにする。比較の意味を変えることなく Presentation アダプターが
+投影できる、単一のホスト非依存の構造化結果を返す。
 
-- before and after JP1/AJS3 job-group definitions
-- normalized jobnet, unit, relation, parameter, and schedule data
+<a id="trigger"></a>
 
-## Outputs
+## 発生契機
 
-- added, removed, and changed jobnets, units, relations, execution attributes,
-  conditions, waits, and schedules
-- confirmed and candidate rename or move matches with typed, deterministic
-  decision evidence and rationale
-- confirmation-required items with target, change, typed reason/detail,
-  related elements, and analysis constraints
-- unsupported attributes, uninterpretable conditions, and their typed
-  reasons/details
-- one host-neutral result containing the comparison facts, identity evidence,
-  and definition changes; localized wording and report sections are not part
-  of its meaning
+- 同じレビュー範囲の変更前と変更後の定義について意味比較を要求される。
 
-## Rules
+<a id="inputs"></a>
 
-- comparison scope is a job group
-- definition-file order differences do not produce semantic changes by
-  themselves
-- compared definitions are not assumed to contain stable persistent identifiers
-- identity matching is deterministic for the same inputs
-- similarity scores alone do not confirm identity
-- multiple possible matches remain candidates rather than being auto-selected
-- job-group (`g`/`mg`) exact identity uses the canonical scope-relative path,
-  or the normalized full path when outside the selected scope, together with
-  the unit type
-- jobnet exact identity uses job-group-relative full path and element type
-- unit exact identity uses parent jobnet full path, unit name, and unit type
-- unit name alone does not confirm identity
-- relation comparison occurs after unit correspondence is determined
-- execution command, file, arguments, host, user, queue, and resource group are
-  compared attributes rather than exact-match identity keys
-- identity fingerprints contain only attributes expected to remain stable for
-  rename or move detection
-- rename or move is confirmed automatically only when one unmatched unit on
-  each side has the same fingerprint and unit type
-- identity strategy selection is explicit and unit-type/form-specific:
-  command-text (`j`/`rj` with `te`), executable-file (`j`/`rj`/`pj`/`rp`/`qj`/`rq`
-  with `sc` and optional `prm`), event-reception (`evwj`/`revwj` selectors),
-  and file-monitor (`flwj`/`rflwj` file and effective condition) strategies
-  are supported; recovery counterparts retain their distinct unit type
-- strategy evidence preserves canonical field presence and values in a
-  deterministic order, including sorted repeated event filters and the
-  effective file-monitor condition default
-- unsupported, missing, duplicate, mixed, or malformed forms use the existing
-  all-parameter fallback representation and do not broaden automatic matches
-  without reference-backed support
-- each unit identity outcome exposes either its exact identity key or its
-  fingerprint strategy, unit type, and canonical fields; ambiguous decisions
-  retain every candidate in deterministic order, while a changed fingerprint
-  remains an addition and a removal
-- repeated job-group names at distinct canonical paths are matched exactly;
-  duplicate canonical path/type keys remain conservative fingerprint
-  candidates rather than being paired by definition order
-- identity decisions are plain, host-neutral data and are not sent through
-  telemetry or logging
-- fingerprint-changing rename or move remains delete and add unless a separate
-  approved feature introduces manual correspondence
-- confirmation-required items are limited to changes that may prevent an
-  expected start, remove or tighten a previously available condition, leave a
-  wait unresolved, remove a timeout, or change an established branch path
-- supported file or event wait-target changes, valid execution-user-type
-  changes on applicable units, and raw JP1 resource-group changes are
-  definition evidence for human review; they do not establish external
-  runtime, account, permission, authorization, or contention failures
-- missing predecessors, missing successors, disconnected relations, and
-  jobnet-start parallelism are not problems by themselves
-- external files, events, host permissions, users, resource groups, resource
-  contention, and execution history are not verified
-- unsupported portions remain explicit in the result
-- parse failure remains distinct from a successful result and cannot be
-  presented as an empty comparison
-- the successful result is presentation-agnostic and can be projected into
-  summary, full, audit, or locale-neutral structured output without rerunning
-  comparison, identity matching, or risk evaluation
-- relation cycles, cyclic waits, and terminal-reachability-only judgments are
-  outside the supported comparison boundary
-- JP1/AJS3 version 13 is normative unless an approved feature records a narrower
-  reference-backed scope
+## 入力
 
-## Behavioral Scenarios
+- 変更前と変更後の JP1/AJS3 ジョブグループ定義
+- 正規化済みジョブネット、ユニット、関連、パラメーター、スケジュールのデータ
+
+<a id="outputs"></a>
+
+## 出力
+
+- 追加、削除、変更されたジョブネット、ユニット、関連、実行属性、条件、待ち合わせ、スケジュール
+- 型付けされた決定的な判断証跡と根拠を伴う、確定済みおよび候補の名前変更・移動の一致
+- 対象、変更、型付けされた理由・詳細、関連要素、分析制約を含む要確認項目
+- 未対応の属性、解釈不能な条件、それらの型付けされた理由・詳細
+- 比較事実、識別証跡、定義変更を含む一つのホスト非依存の結果。
+  ローカライズされた文言とレポートの節はその意味に含めない。
+
+<a id="rules"></a>
+
+## 規則
+
+- 比較範囲はジョブグループとする。
+- 定義ファイルの順序の差異だけでは意味的な変更を発生させない。
+- 比較定義が安定した永続的な識別子を持つと仮定しない。
+- 同じ入力の識別情報の照合は決定的である。
+- 類似度スコアだけでは同一性を確定しない。
+- 複数の照合候補は自動選択せず候補として保持する。
+- ジョブグループ（`g`・`mg`）の完全一致識別情報には、標準形の範囲相対パス、
+  または選択範囲外の場合は正規化済み絶対パスとユニット種別を使用する。
+- ジョブネットの完全一致識別情報はジョブグループ相対の完全パスと要素種別を使用する。
+- ユニットの完全一致識別情報は親ジョブネットの完全パス、ユニット名、ユニット種別を使用する。
+- ユニット名だけでは同一性を確定しない。
+- 関連の比較はユニット対応が定まった後に行う。
+- 実行コマンド、ファイル、引数、ホスト、ユーザー、キュー、リソースグループは比較属性とし、
+  完全一致識別キーに含めない。
+- 識別フィンガープリントには名前変更または移動の検出で安定すると期待される属性だけを含める。
+- 名前変更または移動の自動確定は、両側それぞれの一つの未照合ユニットが
+  同じフィンガープリントとユニット種別を持つ場合に限る。
+- 識別方式は明示的でユニット種別・形式固有とする。
+  コマンドテキスト（`te` を持つ `j`・`rj`）、実行ファイル（`sc` と任意の `prm` を持つ
+  `j`・`rj`・`pj`・`rp`・`qj`・`rq`）、イベント受信（`evwj`・`revwj` の選択子）、
+  ファイル監視（`flwj`・`rflwj` のファイルと実効条件）の方式をサポートする。
+  対応するリカバリー種別は別のユニット種別として維持する。
+- 方式の証跡は標準形のフィールドの有無と値を決定的な順序で保持する。
+  ソート済みの繰り返しイベントフィルターと実効ファイル監視条件の既定値を含む。
+- 未対応、欠落、重複、混在、不正な形式では既存の全パラメーターを用いたフォールバック表現を
+  使用し、リファレンスの根拠なしに自動一致を拡大しない。
+- 各ユニットの識別結果は、完全一致識別キー、またはフィンガープリント方式、
+  ユニット種別、標準形フィールドを公開する。
+  判断が曖昧な場合はすべての候補を決定的な順序で保持し、
+  フィンガープリントが変更された場合は追加と削除として扱う。
+- 異なる標準形パスにある同名ジョブグループは完全一致で照合する。
+  重複する標準形のパス・種別キーは定義順で対にせず、保守的なフィンガープリント候補として扱う。
+- 識別判断は単純なホスト非依存のデータとし、テレメトリーやログで送信しない。
+- フィンガープリントが変わる名前変更や移動は、別の承認済み機能が手動対応を導入しない限り、
+  削除と追加として扱う。
+- 要確認項目は、期待された起動を阻止する可能性がある変更、従来利用可能な条件を削除・厳格化する変更、
+  待ち合わせを未解決のままにする変更、タイムアウトを削除する変更、
+  確立された分岐経路を変更する変更に限定する。
+- 対応済みファイル・イベントの待ち合わせ対象の変更、該当ユニットの有効な実行ユーザー種別の変更、
+  生の JP1 リソースグループの変更は人のレビュー用の定義証跡である。
+  外部の実行時動作、アカウント、権限、認可、競合の失敗を断定しない。
+- 先行要素の欠落、後続要素の欠落、関連の切断、ジョブネットの起動時並列性だけでは問題とみなさない。
+- 外部ファイル、イベント、ホスト権限、ユーザー、リソースグループ、リソース競合、
+  実行履歴は検証しない。
+- 未対応の部分は結果に明示する。
+- 解析失敗は成功結果と区別し、空の比較として表示できない。
+- 成功結果は表示非依存であり、比較、識別照合、リスク評価を再実行せずに、
+  summary、full、audit、ロケール非依存の構造化出力に投影できる。
+- 関連の循環、循環する待ち合わせ、終端への到達可能性のみを用いる判断は
+  対応する比較境界の範囲外である。
+- 承認された機能がリファレンスに基づくより狭い範囲を記録しない限り、
+  JP1/AJS3 Version 13 を規範とする。
+
+<a id="behavioral-scenarios"></a>
+
+## 動作シナリオ
 
 ```gherkin
-Feature: Build semantic diff
+Feature: 意味差分の構築
 
-Scenario: Reordered definitions do not create semantic changes
-  Given two definitions contain the same semantic elements and attributes
-  And only definition-file order differs
-  When semantic diff is built
-  Then the change set contains no semantic changes
+Scenario: 定義の並べ替えでは意味変更が発生しない
+  Given 二つの定義が同じ意味的な要素と属性を含む
+  And 定義ファイルの順序のみが異なる
+  When 意味差分を構築する
+  Then 変更集合に意味変更が含まれない
 
-Scenario: Unit name alone does not establish identity
-  Given a before unit and an after unit share a name under different jobnets
-  When semantic diff is built
-  Then they are not confirmed as the same unit by name alone
+Scenario: ユニット名だけでは同一性を確定しない
+  Given 変更前と変更後のユニットが異なるジョブネット下で同名である
+  When 意味差分を構築する
+  Then 名前だけでは同一ユニットと確定しない
 
-Scenario: One-to-one fingerprint match confirms a rename or move
-  Given one unmatched unit on each side shares a unit type and fingerprint
-  When semantic diff is built
-  Then rename or move is confirmed
-  And the rule, matched attributes, changes, and decision status are included
+Scenario: 一対一フィンガープリント一致で名前変更または移動を確定する
+  Given 両側で未照合の一ユニットずつがユニット種別とフィンガープリントを共有する
+  When 意味差分を構築する
+  Then 名前変更または移動を確定する
+  And 規則、一致した属性、変更、判断状態を含める
 
-Scenario: Multiple fingerprint matches remain candidates
-  Given more than one unmatched candidate shares a fingerprint
-  When semantic diff is built
-  Then no single candidate is automatically selected
-  And the ambiguity rationale is included
+Scenario: 複数のフィンガープリント一致は候補として残す
+  Given 複数の未照合候補がフィンガープリントを共有する
+  When 意味差分を構築する
+  Then 単一の候補を自動選択しない
+  And 曖昧さの根拠を含める
 
-Scenario: Tightened start condition requires confirmation
-  Given a previous relation condition allowed a unit to start
-  And the after definition removes that available path
-  When semantic diff is built
-  Then the result includes a confirmation-required item
-  And it states that runtime history and external conditions are not verified
+Scenario: 厳格化した起動条件は確認を必要とする
+  Given 以前の関連条件ではユニットを起動できた
+  And 変更後の定義ではその利用可能な経路が削除されている
+  When 意味差分を構築する
+  Then 結果に要確認項目を含む
+  And 実行履歴と外部条件が未検証であることを記載する
 
-Scenario: Removed timeout requires confirmation
-  Given a wait has a timeout in the before definition
-  And the after definition removes it
-  When semantic diff is built
-  Then possible unbounded wait is confirmation-required
+Scenario: 削除したタイムアウトは確認を必要とする
+  Given 変更前の定義で待ち合わせにタイムアウトがある
+  And 変更後の定義でそれを削除した
+  When 意味差分を構築する
+  Then 無期限の待ち合わせの可能性が要確認となる
 
-Scenario: External wait target changes require review without a runtime claim
-  Given a supported file or event wait target changes
-  When semantic diff is built
-  Then the result includes a confirmation-required item with the changed
-    target evidence
-  And external files, events, hosts, permissions, and runtime history are
-    stated as unverified
+Scenario: 外部の待ち合わせ対象の変更では実行時の断定をせず確認を求める
+  Given 対応済みのファイルまたはイベントの待ち合わせ対象が変わる
+  When 意味差分を構築する
+  Then 結果に変更された対象の証跡を伴う要確認項目を含める
+  And 外部ファイル、イベント、ホスト、権限、実行履歴が未検証であることを記載する
 
-Scenario: Execution-environment changes are not asserted as failures
-  Given an execution user type or raw JP1 resource group changes
-  When semantic diff is built
-  Then the execution-environment change is included
-  And account, user mapping, target-host facts, authorization, and resource
-    contention are stated as unverified
+Scenario: 実行環境の変更は失敗と断定しない
+  Given 実行ユーザー種別または生の JP1 リソースグループが変わる
+  When 意味差分を構築する
+  Then 実行環境の変更を含める
+  And アカウント、ユーザーマッピング、対象ホストの事実、認可、リソース競合は
+    未検証であることを記載する
 
-Scenario: One result supports multiple report projections
-  Given a successful semantic comparison has produced structured facts
-  When a consumer requests summary, full, audit, or JSON output
-  Then every projection represents the same comparison facts and decisions
-  And the comparison is not rerun
+Scenario: 一つの結果が複数のレポート投影に対応する
+  Given 意味比較が成功して構造化された事実を生成した
+  When 利用側が summary、full、audit、JSON の出力を要求する
+  Then 各投影は同じ比較事実と判断を表す
+  And 比較は再実行しない
 ```
 
-## Acceptance Notes
+<a id="acceptance-notes"></a>
 
-- comparison results remain usable from desktop and web hosts through stable
-  application-facing data
-- future flow highlighting consumes semantic-diff results rather than
-  reimplementing comparison rules
+## 受入時の注記
 
-## Risks Or Edge Cases
+- 比較結果は Application 向けの安定したデータを通じて Desktop と Web ホストから利用できる。
+- 今後のフローの強調表示は比較規則を再実装せず意味差分の結果を利用する。
 
-- fingerprints can over-match or under-match when their fields lack enough
-  JP1/AJS evidence
-- large job groups can expose avoidable repeated-scan performance risks
-- user-facing consumers must not turn definition-only evidence into assertions
-  about runtime failure
+<a id="risks-or-edge-cases"></a>
+
+## リスクまたは境界ケース
+
+- フィンガープリントのフィールドに十分な JP1/AJS の証跡がなければ、過剰一致や一致漏れが起こり得る。
+- 大規模ジョブグループでは回避可能な繰り返し検査による性能リスクが顕在化する可能性がある。
+- 利用者向けの利用側は定義のみの証跡を実行時障害の断定に変換しない。

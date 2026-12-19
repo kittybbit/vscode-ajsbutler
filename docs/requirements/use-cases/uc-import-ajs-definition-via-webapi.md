@@ -1,96 +1,101 @@
-# UC: Import AJS Definition Via WebAPI
+<!-- markdownlint-disable MD033 -->
 
-## Goal
+# UC: WebAPI による AJS 定義のインポート
 
-Load JP1/AJS definition information from a server through the JP1/AJS WebAPI so
-the extension is not limited to local definition files.
+<a id="uc-import-ajs-definition-via-webapi"></a>
 
-## Trigger
+<a id="goal"></a>
 
-- the user runs a read-only import command from VS Code to request server-side
-  JP1/AJS definition data
-- the application needs to load a definition source exposed by the JP1/AJS
-  WebAPI
+## 目的
 
-## Inputs
+JP1/AJS WebAPI を通じてサーバーから JP1/AJS 定義情報を読み込み、
+拡張機能がローカル定義ファイルだけに限定されないようにする。
 
-- target server or connection context
-- API request parameters needed to identify the definition scope to load
-- authentication reference required by the JP1/AJS WebAPI, resolved by
-  infrastructure rather than passed through domain logic
+<a id="trigger"></a>
 
-## Outputs
+## 発生契機
 
-- read-only definition data that downstream parsing, normalization, list, or
-  flow features can consume
-- structured import errors for cancellation, unsupported host, authentication,
-  authorization, network, timeout, unexpected-status, and response-shape
-  failures
+- 利用者が VS Code から読み取り専用インポートコマンドを実行し、
+  サーバー側の JP1/AJS 定義データを要求する。
+- Application が JP1/AJS WebAPI で公開された定義ソースを読み込む必要がある。
 
-## Rules
+<a id="inputs"></a>
 
-- initial scope is read-only import only
-- initial availability is beta until real JP1/AJS3 environment verification and
-  enough user feedback are recorded to make beta exit credible
-- request construction, authentication, response parsing, and error mapping
-  must follow the JP1/AJS3 version 13 API reference unless a documented product
-  or host compatibility constraint requires a narrower first slice
-- a repository-local OpenAPI contract may define the supported subset for
-  generated mocks and stubs, but it must remain traceable to the JP1/AJS3
-  version 13 API reference
-- WebAPI transport, authentication, and endpoint details must remain behind an
-  infrastructure boundary
-- imported definition data should be converted to stable application-facing
-  structures before presentation-specific handling
-- webview modules must not perform WebAPI transport or credential handling
-- browser-hosted execution must not rely on Node-only APIs; if a browser-safe
-  adapter is not available, the import result must report unsupported host
-- server responses must not be exposed directly to list, flow, CSV,
-  diagnostics, hover, or unit-definition presentation code
+## 入力
 
-## Behavioral Scenarios (Gherkin)
+- 対象サーバーまたは接続コンテキスト
+- 読み込む定義の範囲を特定するために必要な API 要求パラメーター
+- JP1/AJS WebAPI が要求する認証参照。Domain のロジックを通さず Infrastructure が解決する。
+
+<a id="outputs"></a>
+
+## 出力
+
+- 下流の解析、正規化、一覧、フローの機能で利用できる読み取り専用の定義データ
+- キャンセル、未対応ホスト、認証、認可、ネットワーク、タイムアウト、予期しないステータス、
+  応答構造の失敗を表す構造化インポートエラー
+
+<a id="rules"></a>
+
+## 規則
+
+- 初期範囲は読み取り専用インポートに限定する。
+- 実際の JP1/AJS3 環境での検証と、ベータ終了を裏付ける十分な利用者フィードバックを
+  記録するまで、初期提供はベータ版とする。
+- 要求の構築、認証、応答の解析、エラーの対応付けは、
+  文書化された製品またはホストの互換性制約がより狭い初期スライスを必要とする場合を除き、
+  JP1/AJS3 Version 13 の API リファレンスに従う。
+- リポジトリ内の OpenAPI 契約は生成されたモックやスタブに対応部分集合を定義できるが、
+  JP1/AJS3 Version 13 の API リファレンスへの追跡性を保持する。
+- WebAPI 通信、認証、エンドポイントの詳細は Infrastructure の境界の内側に保持する。
+- インポートした定義データは表示固有の処理の前に Application 向けの安定した構造に変換する。
+- Webview モジュールで WebAPI の通信や資格情報の取り扱いを行わない。
+- ブラウザーホストでの実行は Node 専用 API に依存しない。
+  ブラウザー対応アダプターが利用できない場合はインポート結果として未対応ホストを報告する。
+- サーバーの応答を一覧、フロー、CSV、診断、ホバー、ユニット定義の Presentation コードに直接公開しない。
+
+<a id="behavioral-scenarios-gherkin"></a>
+
+## 動作シナリオ（Gherkin）
 
 ```gherkin
-Feature: Import AJS definition via WebAPI
+Feature: WebAPI による AJS 定義のインポート
 
-Scenario: Read-only import returns consumable definition data
-  Given a supported JP1/AJS WebAPI connection context
-  And request parameters for a definition scope
-  When read-only import is requested
-  Then definition data is returned through application-facing structures
+Scenario: 読み取り専用インポートが利用可能な定義データを返す
+  Given 対応する JP1/AJS WebAPI の接続コンテキスト
+  And 定義範囲の要求パラメーター
+  When 読み取り専用インポートを要求する
+  Then Application 向けの構造を通じて定義データが返る
 
-Scenario: Unsupported browser host reports a stable error
-  Given browser-hosted execution without a browser-safe WebAPI adapter
-  When read-only import is requested
-  Then the import result reports unsupported host
+Scenario: 未対応のブラウザーホストが安定したエラーを報告する
+  Given ブラウザー対応 WebAPI アダプターのないブラウザーホストでの実行
+  When 読み取り専用インポートを要求する
+  Then インポート結果が未対応ホストを報告する
 
-Scenario: Authentication or transport failure is structured
-  Given a JP1/AJS WebAPI request that fails authentication or transport
-  When read-only import is requested
-  Then a structured import error is returned without leaking secrets
+Scenario: 認証または通信の失敗を構造化する
+  Given 認証または通信に失敗する JP1/AJS WebAPI 要求
+  When 読み取り専用インポートを要求する
+  Then 秘密情報を漏らさず構造化インポートエラーを返す
 ```
 
-## Acceptance Notes
+<a id="acceptance-notes"></a>
 
-- a user can request server-side definition loading without relying on a local
-  exported file as the primary source
-- desktop and web compatibility implications are documented explicitly for the
-  chosen transport approach
-- generated mocks or stubs can exercise supported success and failure paths
-  without requiring a live JP1/AJS3 server for every test run
-- beta labeling makes limited real-environment validation and limited field
-  feedback visible to users
+## 受入時の注記
 
-## Risks Or Edge Cases
+- 利用者はローカルの出力済みファイルを主ソースとして依存せず、
+  サーバー側の定義の読み込みを要求できる。
+- 選択した通信方法による Desktop と Web の互換性への影響は明示的に文書化する。
+- 生成モックまたはスタブは毎回実稼働の JP1/AJS3 サーバーを必要とせず、
+  対応済みの成功経路と失敗経路を検査できる。
+- ベータ表示によって、実環境検証と現場フィードバックが限定的であることを利用者に示す。
 
-- authentication and network constraints can differ sharply between desktop and
-  web hosts
-- API response formats may not match the parser's existing local-file input
-  shape directly
-- read-only import scope can still require careful error handling, timeouts,
-  and partial-data reporting
-- user-facing errors must not leak credentials, raw tokens, file content,
-  definition content, or server-provided secrets
-- generated mocks can hide server-specific behavior differences, so beta exit
-  requires recorded smoke verification against a real JP1/AJS3 environment and
-  user feedback from beta usage
+<a id="risks-or-edge-cases"></a>
+
+## リスクまたは境界ケース
+
+- 認証とネットワーク制約は Desktop と Web のホスト間で大きく異なる場合がある。
+- API の応答形式は既存パーサーのローカルファイル入力構造に直接一致しないことがある。
+- 読み取り専用インポートの範囲でも慎重なエラー処理、タイムアウト、部分データ報告が必要となり得る。
+- 利用者向けエラーは資格情報、生トークン、ファイル内容、定義内容、サーバー提供の秘密情報を漏らさない。
+- 生成モックはサーバー固有の動作差異を隠すことがある。
+  ベータ終了には実際の JP1/AJS3 環境でのスモーク検証記録とベータ利用者のフィードバックが必要となる。

@@ -1,57 +1,73 @@
-# UC: Use Case Name
+<!-- markdownlint-disable MD033 -->
 
-## Goal
+# UC: ユースケース名
 
-<!-- What user or system outcome this use case enables. -->
+<a id="goal"></a>
 
-## Trigger
+## 目的
 
-<!-- What starts the use case. -->
+<!-- 本ユースケースによって可能になる利用者やシステムの成果。 -->
 
-## Inputs
+<a id="trigger"></a>
+
+## 発生契機
+
+<!-- ユースケースを開始するきっかけ。 -->
+
+<a id="inputs"></a>
+
+## 入力
 
 -
 
-## Outputs
+<a id="outputs"></a>
+
+## 出力
 
 -
 
-## Rules
+<a id="rules"></a>
+
+## 規則
 
 <!--
-Invariant constraints, boundaries, must-not statements, compatibility
-requirements, and policy decisions that apply across scenarios.
+シナリオ全体に適用する不変の制約、境界、禁止事項、
+互換性要件、ポリシー上の判断を記す。
 -->
 
 -
 
-## Behavioral Scenarios (Gherkin)
+<a id="behavioral-scenarios-gherkin"></a>
 
-Use scenarios only for behavior contracts that benefit from Given / When /
-Then clarity. Keep one behavior per scenario, use domain language, and avoid
-implementation details or long UI operation scripts.
+## 動作シナリオ（Gherkin）
+
+Given / When / Then で明確にできる動作契約に限ってシナリオを使用する。
+一シナリオにつき一つの動作をドメイン用語で記述する。実装詳細や長い UI 操作手順を避ける。
 
 ```gherkin
-Feature: Flow graph rendering
+Feature: フローグラフの描画
 
-Scenario: Hidden jobs are excluded by filter
-  Given a definition containing hidden jobs
-  When a hidden-job filter is applied
-  Then hidden jobs are not displayed
+Scenario: 非表示ジョブをフィルターで除外する
+  Given 非表示ジョブを含む定義
+  When 非表示ジョブのフィルターを適用する
+  Then 非表示ジョブは描画されない
 ```
 
-## Acceptance Notes
+<a id="acceptance-notes"></a>
+
+## 受入時の注記
 
 <!--
-Supplemental acceptance or validation notes that are not already expressed by
-Behavioral Scenarios, such as fixture strategy, migration caveats, or
-cross-host checks.
+フィクスチャ方針、移行時の留意点、ホスト間の検査など、
+動作シナリオですでに表現されていない補足的な受入・検証上の注記。
 -->
 
 -
 
-## Risks Or Edge Cases
+<a id="risks-or-edge-cases"></a>
 
-<!-- Unresolved hazards, rare inputs, or focused future verification needs. -->
+## リスクまたは境界ケース
+
+<!-- 未解決の危険、まれな入力、今後必要となる限定的な検証。 -->
 
 -

@@ -1,223 +1,228 @@
-# Architecture
+<!-- markdownlint-disable MD033 -->
 
-## Architectural Baseline
+# アーキテクチャ
 
-The repository uses Domain-Driven Design and Clean Architecture boundaries for
-all production code. The architecture dependency test enforces the complete
-rule catalog with zero exceptions.
+<a id="architecture"></a>
 
-Behavior remains compatible across the parser, unit list, flow graph, CSV
-export, unit definition, diagnostics, hover, navigation, WebAPI import,
-semantic diff/report, and telemetry workflows.
+<a id="architectural-baseline"></a>
 
-## Source Layout
+## アーキテクチャの基本構造
+
+リポジトリは全本番コードにドメイン駆動設計とクリーンアーキテクチャの境界を適用する。
+アーキテクチャ依存テストは規則カタログ全体を例外なしで強制する。
+
+パーサー、ユニット一覧、フローグラフ、CSV 出力、ユニット定義、診断、ホバー、
+ナビゲーション、WebAPI インポート、意味差分・レポート、テレメトリーの
+各作業手順で動作の互換性を維持する。
+
+<a id="source-layout"></a>
+
+## ソースの配置
 
 - `src/domain`
-  Owns the normalized JP1/AJS model, values, and reusable business rules.
+  正規化 JP1/AJS モデル、値、再利用可能なビジネス規則を担う。
 - `src/application`
-  Owns host-neutral use cases, ports, DTOs, and view-model projections.
+  ホスト非依存のユースケース、ポート、DTO、ビューモデル投影を担う。
 - `src/infrastructure`
-  Implements parser, WebAPI, localization-resource, and telemetry adapters.
+  パーサー、WebAPI、ローカライズ資源、テレメトリーのアダプターを実装する。
 - `src/presentation/vscode`
-  Maps application results and commands to the VS Code host API.
+  Application の結果とコマンドを VS Code ホスト API に対応付ける。
 - `src/presentation/webview`
-  Renders table and flow DTOs with React and browser-side UI libraries.
+  React とブラウザー側の UI ライブラリーでテーブルやフローの DTO を描画する。
 - `src/bootstrap`
-  Owns extension composition, capability selection, activation, and lifecycle.
+  拡張機能の構成、機能選択、アクティベーション、ライフサイクルを担う。
 - `src/resource`
-  Contains repository-owned static resources.
+  リポジトリが管理する静的資源を格納する。
 - `src/antlr`
-  Contains the parser grammar source.
+  パーサーの文法ソースを格納する。
 - `src/generate/parser`
-  Contains generated ANTLR parser artifacts.
+  生成された ANTLR パーサー成果物を格納する。
 
-`src/extension.ts` is the desktop and browser extension entry point. It
-delegates dependency construction and activation to bootstrap.
+`src/extension.ts` は Desktop とブラウザーの拡張機能の入口であり、
+依存関係の構築とアクティベーションを Bootstrap に委譲する。
 
-## Dependency Rules
+<a id="dependency-rules"></a>
 
-The following rules are mandatory:
+## 依存関係の規則
 
-- Domain does not import application, infrastructure, presentation, bootstrap,
-  VS Code, React, MUI, XyFlow, TanStack, or other host/UI frameworks.
-- Application does not import infrastructure, presentation, or bootstrap.
-- Presentation does not import domain, infrastructure, or bootstrap. It
-  consumes application DTOs, view models, use cases, and neutral contracts.
-- Infrastructure does not import presentation or bootstrap. It may implement
-  application ports and use domain concepts.
-- Concrete infrastructure dependencies are referenced only from infrastructure
-  or bootstrap.
-- Retired unit-wrapper dependencies under `src/domain/models/units` are
-  forbidden.
+次の規則を必須とする。
 
-These rules apply to static imports, type imports, exports, dynamic imports,
-`require`, and import-equals references across all production source roots.
+- Domain は Application、Infrastructure、Presentation、Bootstrap、VS Code、React、
+  MUI、XyFlow、TanStack、その他のホスト・UI フレームワークをインポートしない。
+- Application は Infrastructure、Presentation、Bootstrap をインポートしない。
+- Presentation は Domain、Infrastructure、Bootstrap をインポートせず、
+  Application の DTO、ビューモデル、ユースケース、中立的契約を利用する。
+- Infrastructure は Presentation、Bootstrap をインポートしない。
+  Application のポートを実装し、Domain の概念を利用できる。
+- Infrastructure の具体的な依存関係を参照できるのは Infrastructure または Bootstrap のみである。
+- `src/domain/models/units` 配下で廃止済みのユニットラッパーへの依存を禁止する。
+
+これらの規則は全本番ソースルートの静的インポート、型のインポート、エクスポート、
+動的インポート、`require`、import-equals 参照に適用する。
 
 ## Solution Shape
 
-Give every material decision, invariant, translation, lifecycle, public name,
-contract, dependency, and applicable test one semantic owner and package/layer.
-The owner belongs where the meaning is stable; outer layers translate host,
-transport, framework, and presentation concerns.
+すべての重要な判断、不変条件、変換、ライフサイクル、公開名、契約、依存関係、
+該当するテストについて、意味的な責務を持つ担当とパッケージ・レイヤーを一つ定める。
+意味が安定している場所が責務を担い、外側のレイヤーはホスト、通信、フレームワーク、
+表示に関する関心事を変換する。
 
-A material abstraction is exported, crosses a layer, owns a contract or
-lifecycle, or changes dependency direction or semantic ownership. This includes
-ports, adapters, contract-bearing wrappers, and lifecycle owners. Ordinary
-local helpers and type aliases are excluded, even when exported, unless they
-also cross a layer, own a contract or lifecycle, change dependency direction
-or semantic ownership, or serve as a port, adapter, contract-bearing wrapper,
-or lifecycle owner. Record each material abstraction's responsibility
-and why it earns a boundary. A port earns a boundary through dependency
-inversion and/or a host-neutral contract. An adapter earns one through
-applicable isolation, translation, error normalization, lifecycle,
-compatibility, or test-boundary work. A same-request/same-response wrapper
-earns no boundary without one of these responsibilities or port-contract
-value. Assess retained application factories separately for composition or
-use-case-boundary responsibility.
+重要な抽象化は、公開されるもの、レイヤーをまたぐもの、契約やライフサイクルを担うもの、
+依存方向または意味的な責務を変更するものを指す。ポート、アダプター、
+契約を担うラッパー、ライフサイクル管理者を含む。
+通常のローカルヘルパーと型エイリアスは、エクスポートされている場合でも除外する。
+ただしレイヤーをまたぐ、契約やライフサイクルを担う、依存方向や意味的な責務を変更する、
+ポート、アダプター、契約を担うラッパー、ライフサイクル管理者の役割を果たす場合は対象とする。
+重要な抽象化ごとに責務と境界を設ける理由を記録する。ポートは依存性逆転または
+ホスト非依存の契約、あるいはその両方を担う場合に境界を設ける価値がある。
+アダプターは該当する隔離、変換、エラーの正規化、ライフサイクル、互換性、
+テスト境界の責務を持つ場合に境界を設ける価値がある。
+同じ要求・応答のラッパーは、これらの責務のいずれかまたはポート契約としての価値が必要である。
+保持する Application のファクトリーは構成またはユースケース境界の責務に基づき別途評価する。
 
-Consider only the relevant existing framework, library, platform, or
-established repository capability. Do not survey speculatively. Justify a
-custom gap only when proposing a custom mechanism for work an existing
-capability could do. Keep framework use at the outer boundary and inner layers
-host-neutral.
+関連する既存のフレームワーク、ライブラリー、プラットフォーム、確立済みリポジトリ機能のみを考慮する。
+推測による調査は行わない。既存機能で可能な作業に独自機構を提案する場合のみ、
+独自実装で補う必要性を正当化する。フレームワークの使用を外部境界に限定し、
+内側のレイヤーをホスト非依存にする。
 
-The architecture dependency test automatically verifies only its cataloged
-import, construction, parser, telemetry, and layer rules. Reviewers decide
-semantic ownership, abstraction value, framework sufficiency, custom-gap
-credibility, and qlty finding disposition. Follow the SDD policy's qlty
-comparison and evidence rules; they own the validation procedure.
+アーキテクチャ依存テストはカタログ登録済みのインポート、生成、パーサー、
+テレメトリー、レイヤーの規則のみを自動で検証する。
+意味的な責務、抽象化の価値、フレームワークの十分性、独自実装で補う不足の根拠、
+qlty 指摘の処置はレビュー担当者が判断する。
+SDD ポリシーの qlty 比較と証跡の規則が検証手順を担うため、それに従う。
 
-Stop for Replanning if an approved slice changes its owner or package/layer,
-contract or dependency direction, choice of framework or custom mechanism,
-abstraction or responsibility, affected surface, risk, validation, or approval
-boundary.
+承認済みスライスの責務またはパッケージ・レイヤー、契約または依存方向、
+フレームワークまたは独自機構の選択、抽象化または責任、影響する変更面、
+リスク、検証、承認境界が変化する場合は停止して再計画する。
 
-## Composition
+<a id="composition"></a>
 
-`src/bootstrap/extension/activateExtension.ts` and its bootstrap collaborators
-form the explicit composition root.
+## 構成
 
-- Bootstrap constructs infrastructure adapters and application use cases.
-- VS Code presentation receives already-constructed dependencies.
-- Application factory functions are invoked only from application or bootstrap.
-- Infrastructure classes are constructed only from infrastructure or
-  bootstrap.
-- Capability selection, including desktop-only WebAPI availability, occurs in
-  bootstrap before presentation commands are registered.
-- Activation returns explicit lifecycle ownership; disposables are registered
-  with the extension context.
+`src/bootstrap/extension/activateExtension.ts` とその Bootstrap の協力要素が
+明示的なコンポジションルートを構成する。
 
-The repository does not use a service container.
+- Bootstrap は Infrastructure のアダプターと Application のユースケースを構築する。
+- VS Code の Presentation は構築済みの依存関係を受け取る。
+- Application のファクトリー関数は Application または Bootstrap のみから呼び出す。
+- Infrastructure のクラスは Infrastructure または Bootstrap のみから生成する。
+- Desktop 限定の WebAPI 利用可否を含む機能選択は、Presentation のコマンド登録前に Bootstrap で行う。
+- アクティベーションは明示的なライフサイクル所有権を返し、解放可能な資源を拡張機能の
+  コンテキストに登録する。
 
-## Parser And Model Boundary
+リポジトリではサービスコンテナーを使用しない。
 
-- Generated parser code and the ANTLR runtime are used only under
-  `src/infrastructure/parser`.
-- `AjsRawUnit` is confined to parser infrastructure.
-- Infrastructure normalizes parser-adjacent raw data into `AjsDocument`,
-  `AjsUnit`, and related domain concepts.
-- `AjsParserPort` returns either a normalized document or repository-owned
-  syntax errors.
-- Application, presentation, and bootstrap code do not consume generated
-  parser types or raw parser data.
-- The normalized model is the only production domain model for downstream use
-  cases.
-- Public TypeScript contracts for normalized model values and published lookup
-  collections are readonly, including nested buckets. This constrains consumer
-  writes at compile time; it does not promise runtime freezing or prevent writes
-  through a separately held mutable producer reference. Construction may retain
-  mutable local builders and publish their existing references.
+<a id="parser-and-model-boundary"></a>
 
-JP1/AJS3 version 13 is the normative target for new parameter and command
-semantics. Consumer-specific formatting remains in application projections or
-presentation; only reusable business meaning belongs in domain.
+## パーサーとモデルの境界
 
-## Application And Presentation Boundaries
+- 生成パーサーコードと ANTLR ランタイムは `src/infrastructure/parser` 配下のみで使用する。
+- `AjsRawUnit` はパーサーの Infrastructure 内に限定する。
+- Infrastructure はパーサーに近い生データを `AjsDocument`、`AjsUnit`、
+  関連するドメイン概念に正規化する。
+- `AjsParserPort` は正規化済み文書またはリポジトリが管理する構文エラーを返す。
+- Application、Presentation、Bootstrap のコードは生成パーサー型や生のパーサーデータを利用しない。
+- 下流のユースケースにとって正規化モデルは唯一の本番ドメインモデルである。
+- 正規化モデルの値と公開された検索コレクションの公開 TypeScript 契約は、
+  ネストしたバケットを含め readonly とする。コンパイル時に利用者の書き込みを制約する。
+  実行時の凍結や、作成者が別に保持する可変参照を通じた書き込みを防ぐ保証はない。
+  構築時には可変のローカルビルダーを保持し、その既存参照を公開してよい。
 
-Application owns the host-neutral behavior and data contracts for:
+新しいパラメーターとコマンドの意味における規範的な対象は JP1/AJS3 Version 13 とする。
+利用者固有の整形は Application の投影または Presentation に置く。
+再利用可能なビジネス上の意味のみ Domain が担う。
 
-- unit-list construction and table row projections
-- base and expanded flow-graph DTOs
-- unit-definition DTOs
-- ordered CSV export input
-- syntax diagnostics and parameter hover results
-- stable list/flow navigation identity
-- WebAPI import through an application port
-- host-neutral semantic diff results, canonical summaries, and immutable output
-  contexts
-- validated telemetry events
+<a id="application-and-presentation-boundaries"></a>
 
-Presentation owns host and rendering concerns:
+## Application と Presentation の境界
 
-- VS Code commands, diagnostics, hover Markdown, panels, and document providers
-- save dialogs, clipboard operations, active-editor checks, and message routing
-- React component state, table formatting, graph geometry, viewport behavior,
-  search, selection, and expansion
-- localization and display of application results, including Summary, Full,
-  Audit, and JSON report projections and their mode selection
+Application はホスト非依存の動作と以下のデータ契約を担う。
 
-UI components consume DTOs and view models. They do not parse AJS grammar
-output or import domain objects.
+- ユニット一覧の構築とテーブル行の投影
+- 基本フローグラフ、および展開したフローグラフの DTO
+- ユニット定義 DTO
+- 順序付けた CSV 出力の入力
+- 構文診断とパラメーターホバー結果
+- 安定した一覧・フローのナビゲーション識別情報
+- Application ポート経由の WebAPI インポート
+- ホスト非依存の意味差分結果、標準化された要約、不変の出力コンテキスト
+- 検証済みテレメトリーイベント
 
-## Host And Framework Boundaries
+Presentation はホストと描画の関心事を担う。
 
-- `vscode` imports are limited to `src/extension.ts`, bootstrap,
-  infrastructure, and `src/presentation/vscode`.
-- React, MUI, XyFlow, TanStack, and other UI-framework imports are limited to
-  `src/presentation/webview`.
-- Production source does not import Node built-ins. Host-specific behavior uses
-  injected capabilities or browser-safe adapters.
-- Shared code must remain safe for both the desktop and browser bundles.
+- VS Code コマンド、診断、ホバーの Markdown、パネル、文書プロバイダー
+- 保存ダイアログ、クリップボード操作、アクティブエディターの確認、メッセージの振り分け
+- React コンポーネントの状態、テーブル表示整形、グラフ形状、ビューポート動作、
+  検索、選択、展開
+- Summary、Full、Audit、JSON のレポート投影とそのモード選択を含む、
+  Application 結果のローカライズと表示
 
-## Transport And Serialization
+UI コンポーネントは DTO とビューモデルを使用する。
+AJS 文法の出力を解析したり、ドメインオブジェクトをインポートしたりしない。
 
-- Extension-to-viewer documents and viewer-to-extension events use
-  direction-specific plain DTO contracts.
-- Webview payloads are serializable with standard JSON and do not rely on
-  cyclic object graphs or wrapper reconstruction.
-- Browser message input is validated before presentation callbacks run.
-- Host information is resolved at the outer boundary and sent as plain data.
+<a id="host-and-framework-boundaries"></a>
 
-Changes to shared DTOs, viewer messages, bootstrap, or extension entry points
-require explicit desktop and web validation.
+## ホストとフレームワークの境界
 
-## Telemetry Boundary
+- `vscode` のインポートは `src/extension.ts`、Bootstrap、Infrastructure、
+  `src/presentation/vscode` に限定する。
+- React、MUI、XyFlow、TanStack、その他の UI フレームワークのインポートは
+  `src/presentation/webview` に限定する。
+- 本番ソースは Node 組み込みモジュールをインポートしない。
+  ホスト固有の動作には注入した機能またはブラウザー対応のアダプターを使用する。
+- 共通コードは Desktop とブラウザーのバンドル双方で安全に動作する必要がある。
 
-- Application owns `TelemetryPort`, the event catalog, event builders, and the
-  privacy allowlist.
-- Callers report only validated events and cannot send arbitrary event names or
-  property maps.
-- `@vscode/extension-telemetry` is imported only by
-  `src/infrastructure/telemetry/VscodeTelemetryAdapter.ts`.
-- Infrastructure translates validated events to the SDK and contains reporting
-  and disposal failures.
-- Bootstrap selects the SDK-backed or no-op adapter.
-- Telemetry never includes definition content, file paths, credentials, search
-  text, personal identifiers, or raw errors.
+<a id="transport-and-serialization"></a>
 
-Existing event names and payload meaning are compatibility contracts. New
-collection requires an approved feature with an explicit privacy decision.
+## 通信とシリアライズ
 
-## Compatibility Contracts
+- 拡張機能からビューアーへの文書とビューアーから拡張機能へのイベントには、
+  方向別の単純な DTO 契約を使用する。
+- Webview のペイロードは標準 JSON でシリアライズ可能とし、
+  循環オブジェクトグラフやラッパーの再構築に依存しない。
+- Presentation のコールバックを実行する前にブラウザーのメッセージ入力を検証する。
+- ホスト情報は外側の境界で解決し、単純なデータとして送信する。
 
-- `package.json` `engines.vscode` defines the minimum supported VS Code version.
-- Desktop and browser entry points must remain buildable and testable.
-- Parser and normalized-model changes must preserve supported JP1/AJS
-  definition-file behavior or document an explicitly approved compatibility
-  change.
-- Large, malformed, and encoded input risks remain owned by the relevant use
-  cases and regression suites.
-- Read-only JP1/AJS WebAPI import remains beta until its owning feature records
-  real-environment evidence and enough user feedback.
+共通 DTO、ビューアーメッセージ、Bootstrap、拡張機能の入口を変更する場合は、
+Desktop と Web の明示的な検証を必要とする。
 
-## Change Policy
+<a id="telemetry-boundary"></a>
 
-- Preserve behavior before restructuring.
-- Plan non-trivial work through SDD and implement one approved vertical slice
-  at a time.
-- Add or update the nearest boundary tests when changing parser, application,
-  adapter, presentation, telemetry, or transport contracts.
-- Do not add architecture exceptions. A required rule change is an architecture
-  decision that must be planned, reviewed, and approved.
-- Keep framework, host, transport, and formatting concerns at the outer
-  boundary.
+## テレメトリーの境界
+
+- Application が `TelemetryPort`、イベントカタログ、イベントビルダー、
+  プライバシーの許可リストを担う。
+- 呼び出し元は検証済みイベントのみを送信し、任意のイベント名やプロパティマップを送信できない。
+- `@vscode/extension-telemetry` は
+  `src/infrastructure/telemetry/VscodeTelemetryAdapter.ts` のみがインポートする。
+- Infrastructure は検証済みイベントを SDK 用に変換し、送信や解放時の失敗を封じ込める。
+- Bootstrap は SDK を使用するアダプターまたは何もしないアダプターを選択する。
+- テレメトリーに定義内容、ファイルパス、資格情報、検索テキスト、個人識別子、
+  生のエラーを決して含めない。
+
+既存のイベント名とペイロードの意味は互換性の契約である。
+新しい収集には明示的なプライバシー判断を含む承認済み機能が必要となる。
+
+<a id="compatibility-contracts"></a>
+
+## 互換性の契約
+
+- `package.json` の `engines.vscode` が最小サポート対象の VS Code バージョンを定義する。
+- Desktop とブラウザーのエントリーポイントはビルド・テスト可能である必要がある。
+- パーサーと正規化モデルの変更は、対応する JP1/AJS 定義ファイルの動作を保持するか、
+  明示的に承認された互換性変更を記録する。
+- 大量、不正、エンコードされた入力のリスクは関連するユースケースと回帰スイートが担う。
+- 読み取り専用 JP1/AJS WebAPI インポートは、責務を持つ機能が実環境の証跡と十分な
+  利用者フィードバックを記録するまでベータ版とする。
+
+<a id="change-policy"></a>
+
+## 変更ポリシー
+
+- 構造変更の前に動作を保持する。
+- 非自明な作業は SDD で計画し、一度に一つの承認済み縦断スライスを実装する。
+- パーサー、Application、アダプター、Presentation、テレメトリー、通信の契約を
+  変更する場合には最も近い境界テストを追加または更新する。
+- アーキテクチャの例外を追加しない。必要な規則変更はアーキテクチャ判断として
+  計画、レビュー、承認する。
+- フレームワーク、ホスト、通信、整形の関心事を外側の境界に置く。
