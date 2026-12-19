@@ -4,7 +4,7 @@
 
 - Purpose: establish the CI/local UI boundary for the test pyramid. See the
   [acceptance](SPECS.md#requirements-and-acceptance).
-- Active or approved slice: implement the non-UI CI slice after plan commit.
+- Active slice: commit and publish the independently reviewed non-UI CI slice.
 - Decision context: [test ownership](../../validation.md#test-organization-and-repair),
   [changed-surface policy](../../validation.md#validation-by-changed-surface),
   and [traceability](TRACEABILITY.md).
@@ -15,9 +15,10 @@
 
 ## Current state
 
-- Lifecycle state: PLAN_APPROVED
-- Next decision: commit the planning package, then implement Slice 1.
+- Lifecycle state: SLICE_APPROVED
+- Next decision: publish Slice 1 and verify the exact PR head.
 - Comparison base: `main` at `ba20df6540a4acf509534171aae01a861d8f327f`.
+- Approved plan commit: `89a94a2505444d22ee34693de29b1c4417671339`.
 - Gate evidence: independent review Ready with no findings on plan
   SHA-256 `96d467149607999b1d8adf31def43c7eb305f5663bb0fcb6a800473bdba3abee`.
 
@@ -49,7 +50,7 @@ its own reviewed boundaries.
 
 ## Slice 1. Non-UI CI and explicit local UI
 
-- Lifecycle state: PLANNED
+- Lifecycle state: SLICE_APPROVED
 - Outcome: the existing Verify workflow runs only the non-UI test matrix.
   The build, syntax/type checks, complete architecture catalog, supported
   Desktop/API and browser/API smoke remain. Contributors can run remaining
@@ -106,6 +107,18 @@ its own reviewed boundaries.
     Keep the workflow job and required checks. Clarify step names and
     continue calling `xvfb-run -a pnpm test`. CI does not launch the local
     runner, browser accessibility fixture or packaged workbench.
+- Implemented Solution Shape:
+  - Package scripts own preparation, named fixture selection and test order.
+    The shared Desktop Mocha runner owns setup, cleanup and failure handling.
+    Its two extension-host entries select one positive root each. Existing
+    Mocha globbing, VS Code SDKs and Playwright own discovery and host launches.
+  - The local runner owns packaged Desktop and Web workbench orchestration.
+    Test support owns the Desktop signal protocol and binary probe as separate
+    host boundaries. The core entry runs the native binary probe after the
+    suite. Web keeps the corresponding bundled-host probe.
+  - The repository architecture test owns the raw-parser importer check across
+    both source roots and reuses the existing import reference collector and
+    production dependency catalog.
 - UI ownership decisions:
   - Move complete suites when their tested boundary is rendered
     application behavior. This covers accessibility DOM, Explorer
@@ -204,9 +217,27 @@ its own reviewed boundaries.
     tests in both roots. Use an isolated negative probe for an unapproved
     raw import in a nested UI TSX test. The default run still executes
     the entire architecture catalog.
-- Evidence and gate: pending implementation, exact checks and independent
-  implementation review. The old and new selection evidence belongs in
-  a retained manifest linked here.
+- Evidence and gates:
+  - The [retained manifest](/private/tmp/ajs-test-cleanup-impl.wThEcj/manifest.json)
+    indexes the approved and changed paths, input identities, checks,
+    before/after case lists, launchers and time observations.
+  - The successful [baseline Verify run](https://github.com/kittybbit/vscode-ajsbutler/actions/runs/49116435915)
+    used the same tree as the selected comparison base. Its 1,074 passing
+    Mocha cases include 81 UI cases. The local final default command
+    passed 993 cases from 158 core files and the three required hosts.
+    The local UI command passed 80 cases from 11 files and the packaged
+    Desktop stable, Desktop minimum and Web workbenches. An existing
+    test now covers observable focus behavior in place of one old prop case.
+  - Architecture and isolated entry checks passed. The architecture
+    guard retained the six raw-helper importers and rejected nested
+    aliased raw access and opaque access. Both entries surfaced an
+    isolated injected failure from their selected root.
+  - Full Qlty comparison found no added or worsened findings. The
+    aggregate passed. The manifest records the two unrelated baseline
+    formatting notes and the confirmed nondeterministic duplicate metric.
+  - The manifest records local host timings and earlier retries. The
+    exact-head GitHub Verify and Qlty Cloud remain publication gates.
+    Independent implementation review precedes the completion gate.
 
 ## Follow-on case audit
 

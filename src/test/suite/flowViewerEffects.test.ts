@@ -22,7 +22,6 @@ import { createSemanticDiffExplorerSessionId } from "../../application/semantic-
 import { createSemanticDiffFlowAction } from "../../presentation/vscode/semantic-diff/flow/semanticDiffExplorerFlow";
 import {
   useFlowDocumentSubscription,
-  useFlowViewerOverflow,
   useRevealUnitSubscription,
 } from "../../presentation/webview/editor/ajsFlow/useFlowViewerEffects";
 import { useFlowViewportAdapter } from "../../presentation/webview/editor/ajsFlow/useFlowViewportAdapter";
@@ -215,11 +214,6 @@ const RevealSubscriptionFixture = ({
   onReveal: (request: NavigationRequestDto) => void;
 }) => {
   useRevealUnitSubscription({ handleRevealUnit: onReveal });
-  return null;
-};
-
-const OverflowFixture = () => {
-  useFlowViewerOverflow();
   return null;
 };
 
@@ -446,27 +440,5 @@ suite("Flow viewer effects", () => {
 
     view.unmount();
     assert.strictEqual(bridge.callbacks[REVEAL_UNIT]?.length, 0);
-  });
-
-  test("restores global overflow styles when the viewer unmounts", () => {
-    const root = document.createElement("div");
-    root.id = "root";
-    document.body.append(root);
-    document.documentElement.style.overflow = "auto";
-    document.body.style.overflow = "scroll";
-    root.style.overflow = "clip";
-    root.style.height = "42px";
-
-    const view = render(React.createElement(OverflowFixture));
-    assert.strictEqual(document.documentElement.style.overflow, "hidden");
-    assert.strictEqual(document.body.style.overflow, "hidden");
-    assert.strictEqual(root.style.overflow, "hidden");
-    assert.strictEqual(root.style.height, "100%");
-
-    view.unmount();
-    assert.strictEqual(document.documentElement.style.overflow, "auto");
-    assert.strictEqual(document.body.style.overflow, "scroll");
-    assert.strictEqual(root.style.overflow, "clip");
-    assert.strictEqual(root.style.height, "42px");
   });
 });

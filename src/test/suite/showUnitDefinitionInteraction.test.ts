@@ -1,11 +1,9 @@
 import * as assert from "assert";
-import React from "react";
 import { UnitDefinitionDialogDto } from "../../application/unit-definition/buildUnitDefinition";
 import { toUnitDefinitionByPath } from "../../application/unit-definition/unitDefinitionDocument";
 import type { TableRowView } from "../../presentation/webview/editor/ajsTable/tableViewerData";
 import { handleClickNestedToggle } from "../../presentation/webview/editor/ajsFlow/nodes/Utils";
 import type { FlowNodeData } from "../../presentation/webview/editor/ajsFlow/flowNodePresentationModel";
-import { tableColumnDef } from "../../presentation/webview/editor/ajsTable/tableColumnDef";
 import {
   buildUnitListDetailActions,
   buildUnitListDetailChips,
@@ -23,7 +21,6 @@ import {
   resolveDetailPaneShortcut,
   resolveDetailPaneShortcutForTarget,
 } from "../../presentation/webview/editor/shared/SharedUnitDetailPane";
-import { UnitDefinitionDialog } from "../../presentation/webview/editor/UnitDefinitionDialog";
 
 const dialogData: UnitDefinitionDialogDto = {
   absolutePath: "/root/job1",
@@ -295,16 +292,6 @@ suite("Show Unit Definition interaction", () => {
     );
   });
 
-  test("definition dialog keeps MUI default focus restoration enabled", () => {
-    const dialog = UnitDefinitionDialog({
-      dialogData,
-      onClose: () => undefined,
-    }) as React.ReactElement;
-
-    const props = dialog.props as { disableRestoreFocus?: boolean };
-    assert.strictEqual(props.disableRestoreFocus, undefined);
-  });
-
   test("detail pane handles return and close only outside nested controls", () => {
     const nestedButton = {
       closest: () => ({ tagName: "BUTTON" }),
@@ -339,19 +326,6 @@ suite("Show Unit Definition interaction", () => {
       } as never),
       false,
     );
-  });
-
-  test("table utility column does not expose row-level dialog or flow actions", () => {
-    const utilityColumn = tableColumnDef("en", () => undefined, new Map())[0];
-    const renderCell = utilityColumn.cell as (
-      props: unknown,
-    ) => React.ReactElement;
-    const content = renderCell({
-      row: { index: 0, original: rowView },
-    });
-
-    const props = content.props as { children: React.ReactNode };
-    assert.strictEqual(React.Children.count(props.children), 1);
   });
 
   test("flow nested toggle remains functional without action telemetry", () => {

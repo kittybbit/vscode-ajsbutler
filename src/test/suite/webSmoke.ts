@@ -35,20 +35,6 @@ const activateExtension = async () => {
 const waitFor = async (ms: number): Promise<void> =>
   new Promise((resolve) => setTimeout(resolve, ms));
 
-const waitForCondition = async (
-  condition: () => boolean,
-  timeoutMs = 5000,
-  intervalMs = 100,
-): Promise<void> => {
-  const deadline = Date.now() + timeoutMs;
-  while (!condition()) {
-    if (Date.now() >= deadline) {
-      throw new Error("Timed out waiting for the expected VS Code Web state");
-    }
-    await waitFor(intervalMs);
-  }
-};
-
 const decodeBase64Bytes = (encoded: string): Uint8Array => {
   const alphabet =
     "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
@@ -138,6 +124,7 @@ const verifyBinaryWebviewTransport = async (): Promise<void> => {
 export async function run(): Promise<void> {
   await activateExtension();
   await verifyBinaryWebviewTransport();
+  reportWebScenario("[host-smoke] binary Webview transport passed");
 
   const web12Jobnet: AjsUnit = {
     id: "/web12/jobnet",
@@ -288,6 +275,7 @@ export async function run(): Promise<void> {
       throw new Error(`Expected command to be registered: ${command}`);
     }
   }
+  reportWebScenario("[host-smoke] command registration passed");
 
   let sourceReadCount = 0;
   let reportCount = 0;
@@ -476,6 +464,8 @@ export async function run(): Promise<void> {
     throw new Error("Expected diagnostics for invalid JP1/AJS document");
   }
 
+  reportWebScenario("[host-smoke] diagnostics passed");
+
   const hoverDocument = await vscode.workspace.openTextDocument({
     language: LANGUAGE_ID,
     content: "ty=g;\n",
@@ -489,27 +479,5 @@ export async function run(): Promise<void> {
   if (hovers.length === 0) {
     throw new Error("Expected hover results for parameter symbol");
   }
-
-  const previewDocument = await vscode.workspace.openTextDocument({
-    language: LANGUAGE_ID,
-    content: "unit=root,,jp1admin,;\n{\n  ty=n;\n}\n",
-  });
-  await vscode.window.showTextDocument(previewDocument);
-  await vscode.commands.executeCommand("open.ajsbutler.tableViewer");
-  await vscode.commands.executeCommand("open.ajsbutler.flowViewer");
-
-  const expectedPanelTitle =
-    previewDocument.uri.path.split("/").filter(Boolean).pop() ??
-    previewDocument.uri.scheme;
-  await waitForCondition(
-    () =>
-      vscode.window.tabGroups.activeTabGroup.activeTab?.label ===
-      expectedPanelTitle,
-  );
-  const activeTab = vscode.window.tabGroups.activeTabGroup.activeTab;
-  if (activeTab?.label !== expectedPanelTitle) {
-    throw new Error(
-      `Expected active viewer title ${expectedPanelTitle}, received ${activeTab?.label ?? "none"}`,
-    );
-  }
+  reportWebScenario("[host-smoke] hover passed");
 }

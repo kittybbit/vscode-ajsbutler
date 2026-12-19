@@ -298,10 +298,22 @@ suite("Table shell integration", () => {
       assert.ok(view.getByLabelText("1 / 1"));
     });
 
-    fireEvent.click(
-      view.getByRole("button", { name: "Open definition details" }),
-    );
-    assert.ok(view.getByRole("dialog"));
+    const definitionOpener = view.getByRole("button", {
+      name: "Open definition details",
+    });
+    definitionOpener.focus();
+    assert.equal(document.activeElement, definitionOpener);
+    fireEvent.click(definitionOpener);
+    const dialog = await view.findByRole("dialog");
+    const modal = dialog.closest('[role="presentation"]');
+    assert.ok(modal);
+    await waitFor(() => assert.ok(modal.contains(document.activeElement)));
+
+    fireEvent.click(within(dialog).getByRole("button", { name: "close" }));
+    await waitFor(() => {
+      assert.equal(view.queryByRole("dialog"), null);
+      assert.equal(document.activeElement, definitionOpener);
+    });
   });
 
   test("keeps searches independent between standalone List panels", async () => {

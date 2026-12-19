@@ -137,6 +137,7 @@ export const runFlowImageWebSmoke = async (
   extensionDevelopmentPath: string,
   testRunnerDataDir: string,
 ): Promise<void> => {
+  console.log("[ui-test] launching Chromium Web packaged workbench");
   const server = await open({
     browserType: "none",
     extensionDevelopmentPath,
@@ -164,6 +165,10 @@ export const runFlowImageWebSmoke = async (
     await setLanguageMode(page);
     await runWorkbenchCommand(page, "Open JP1/AJS flow viewer");
     const frame = await waitForWebviewFrame(page, copyButtonLabelCandidates);
+    await page
+      .locator(".tab.active[aria-selected='true']")
+      .getByText(fixtureName, { exact: true })
+      .waitFor({ state: "visible", timeout: 5_000 });
     const expandButton = frame.getByRole("button", {
       name: en["a11y.flow.controls.expandAll"],
       exact: true,

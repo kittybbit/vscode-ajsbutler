@@ -18,9 +18,12 @@ export async function runDesktopTestEntry(
   await runner.run();
 }
 
-export function run(): Promise<void> {
-  return runDesktopTestEntry(
-    () => import("./index"),
+export async function run(): Promise<void> {
+  await runDesktopTestEntry(
+    async () => {
+      const { run } = await import("./index");
+      return { run: () => run("suite") };
+    },
     (message, cause) => {
       if (cause === undefined) {
         console.log(message);
@@ -29,4 +32,9 @@ export function run(): Promise<void> {
       }
     },
   );
+  const { verifyBinaryWebviewTransport } = await import(
+    "../support/desktopWebviewTransport"
+  );
+  await verifyBinaryWebviewTransport();
+  console.log("[desktop-test] binary Webview transport passed");
 }

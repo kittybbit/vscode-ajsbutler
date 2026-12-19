@@ -1,6 +1,7 @@
 import * as assert from "assert";
 import * as fs from "fs";
 import * as path from "path";
+import { globSync } from "glob";
 import {
   architectureRuleIds,
   findArchitectureRuleViolations,
@@ -454,24 +455,36 @@ suite("Architecture dependency rules", () => {
   });
 
   test("keeps raw parser test access confined to the exact approved suites", () => {
-    const suiteDirectory = path.join(repoRoot, "src/test/suite");
-    const rawHelperImporters = fs
-      .readdirSync(suiteDirectory)
-      .filter((file) => file.endsWith(".test.ts"))
-      .filter((file) =>
-        /import\s*\{\s*parseRawAjsForTest\s*\}\s*from\s*"\.\.\/support\/parseAjs";/u.test(
-          fs.readFileSync(path.join(suiteDirectory, file), "utf8"),
-        ),
-      )
-      .sort();
+    const testFiles = globSync("src/test/{suite,ui}/**/*.test.{ts,tsx}", {
+      cwd: repoRoot,
+      nodir: true,
+    }).map((file) => file.split(path.sep).join("/"));
+    const rawHelperImporters = new Set<string>();
+    for (const file of testFiles) {
+      const references = collectImportReferencesFromSource(
+        file,
+        fs.readFileSync(path.join(repoRoot, file), "utf8"),
+      );
+      for (const { resolvedPath, namedSymbols, specifier } of references) {
+        if (
+          resolvedPath?.replace(/\.[jt]s$/u, "") !== "src/test/support/parseAjs"
+        ) {
+          continue;
+        }
+        assert.ok(namedSymbols, `${file}: use named imports from ${specifier}`);
+        if (namedSymbols.includes("parseRawAjsForTest")) {
+          rawHelperImporters.add(file);
+        }
+      }
+    }
 
-    assert.deepStrictEqual(rawHelperImporters, [
-      "normalizeAjsDocument.test.ts",
-      "normalizeRelations.test.ts",
-      "normalizeUnit.test.ts",
-      "normalizeUnitBuilder.test.ts",
-      "normalizeUnitTree.test.ts",
-      "unitParameterLookupHelpers.test.ts",
+    assert.deepStrictEqual([...rawHelperImporters].sort(), [
+      "src/test/suite/normalizeAjsDocument.test.ts",
+      "src/test/suite/normalizeRelations.test.ts",
+      "src/test/suite/normalizeUnit.test.ts",
+      "src/test/suite/normalizeUnitBuilder.test.ts",
+      "src/test/suite/normalizeUnitTree.test.ts",
+      "src/test/suite/unitParameterLookupHelpers.test.ts",
     ]);
   });
 });
