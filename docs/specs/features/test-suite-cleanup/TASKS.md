@@ -288,11 +288,11 @@ its own reviewed boundaries.
     UI tests primarily through deterministic DOM and accessibility
     assertions. Visual checks are development-only and excluded from
     CI/CD and required SDD test evidence.
-  Validate the durable edits under the policy/document changed-surface
-  tier, with Markdown lint, local links, policy consistency and diff
-  checks. The addition describes the implemented CI boundary and test
-  design policy. Reuse existing product evidence where its identity and
-  inputs remain valid.
+    Validate the durable edits under the policy/document changed-surface
+    tier, with Markdown lint, local links, policy consistency and diff
+    checks. The addition describes the implemented CI boundary and test
+    design policy. Reuse existing product evidence where its identity and
+    inputs remain valid.
 - Record the outstanding audit in `docs/specs/roadmap.md` at closure if a
   separate feature has yet to take ownership.
 - Planned temporary removal paths after Closure Approval:
