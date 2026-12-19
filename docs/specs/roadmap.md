@@ -17,6 +17,19 @@ entry conditions that make planning each item useful.
 
 ## Verification Follow-ups
 
+### Repository-Wide Test Pyramid Audit
+
+- Owner: Main and the feature owning the next approved cleanup slice.
+- Entry condition: the non-UI CI and local UI boundary is established.
+- Audit the full test and support inventory by observable contract, inputs,
+  and assertions. Remove redundant cases and orphaned support only when
+  retained coverage or a non-contract rationale is recorded. Preserve distinct
+  JP1/AJS, privacy, compatibility, and host behavior.
+- Reassess Phase 4 test overlap when PR #366 resumes. Plan any deletions in
+  their owning feature and retain its independent review and evidence gates.
+- Done when the repository-wide dispositions and before/after pyramid evidence
+  have been independently reviewed and all approved reductions are verified.
+
 ### WebAPI Generated Fixture Reproducibility
 
 - Owner: Existing WebAPI maintainer.

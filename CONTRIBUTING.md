@@ -17,32 +17,33 @@ The repository supports desktop and web extension hosts. Keep shared code browse
 
 The scripts in `package.json` are run with pnpm. Build, development, watch, and test commands cover both Desktop and Web hosts.
 
-| Command                | Purpose                                                                 |
-| ---------------------- | ----------------------------------------------------------------------- |
-| `pnpm run build`       | Clean and create production Desktop and Web bundles.                    |
-| `pnpm run development` | Build development bundles for both hosts.                               |
-| `pnpm run watch`       | Rebuild both hosts while source files change.                           |
-| `pnpm test`            | Build and run stable Desktop, minimum Desktop, and Web suites in order. |
-| `pnpm run lint:md`     | Lint the repository's SDD and requirements Markdown.                    |
-| `pnpm run qlty`        | Format and check the repository with qlty.                              |
+| Command                | Purpose                                                        |
+| ---------------------- | -------------------------------------------------------------- |
+| `pnpm run build`       | Clean and create production Desktop and Web bundles.           |
+| `pnpm run development` | Build development bundles for both hosts.                      |
+| `pnpm run watch`       | Rebuild both hosts while source files change.                  |
+| `pnpm test`            | Run non-UI checks on stable Desktop, minimum Desktop, and Web. |
+| `pnpm run test:ui`     | Run the explicit local UI and accessibility suites.            |
+| `pnpm run lint:md`     | Lint the repository's SDD and requirements Markdown.           |
+| `pnpm run qlty`        | Format and check the repository with qlty.                     |
 
 `pnpm run qlty` includes formatting. Review `git status` and `git diff` after it runs so that unrelated documents are not included accidentally.
 
 ## Desktop, web, and browser checks
 
-The desktop accessibility boundary and web test runner use headless Chromium. Install its browser dependency when a clean environment needs it:
+The Web test runner and local UI checks use headless Chromium. Install its browser dependency when a clean environment needs it:
 
 ```sh
 pnpm exec playwright install chromium-headless-shell
 ```
 
-`pnpm test` builds both production extension bundles, compiles the test runners, builds both browser fixtures in one Webpack invocation, then runs the stable Desktop suite, the VS Code 1.75.0 Desktop smoke suite, and the Web smoke suite. Each stage runs once, and a failure stops the remaining stages. For manual browser-side debugging, use the `Launch Extension(web)` configuration in the [repository launch configuration](https://github.com/kittybbit/vscode-ajsbutler/blob/main/.vscode/launch.json).
+`pnpm test` builds both production extension bundles, compiles the test runners, builds the Web smoke fixture, then runs the stable Desktop core suite, the VS Code 1.75.0 Desktop smoke suite, and the Web smoke suite. A failure stops the remaining stages. `pnpm run test:ui` builds the accessibility fixture and runs the local UI suites and packaged workbench checks. CI does not run these UI checks. For manual browser-side debugging, use the `Launch Extension(web)` configuration in the [repository launch configuration](https://github.com/kittybbit/vscode-ajsbutler/blob/main/.vscode/launch.json).
 
 The Desktop SDK downloads and launches stable VS Code without a manual executable, alias, or define wrapper. Desktop tests need a graphical session; on Linux, run the full recipe under Xvfb with `xvfb-run -a pnpm test`. First-time host and browser downloads need network access.
 
 Desktop output marks host launch, suite-runner loading, initialization, test-file loading, case execution, and completion. Loading errors retain their original cause; failed cases and host failures return a nonzero exit. The full suite initializes compiled TypeScript aliases and development defines before loading test files.
 
-The shared test Webpack configuration builds the Desktop accessibility fixture and Web smoke fixture together. The smoke source exports the host entry directly.
+The shared test Webpack configuration provides separate accessibility and Web smoke fixtures. The smoke source exports the host entry directly.
 
 ## Parser and ANTLR
 

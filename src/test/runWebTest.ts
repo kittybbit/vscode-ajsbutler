@@ -1,6 +1,5 @@
 import * as path from "path";
 import { runTests } from "@vscode/test-web";
-import { runFlowImageWebSmoke } from "./support/flowImageWebSmoke";
 
 async function main() {
   try {
@@ -14,6 +13,9 @@ async function main() {
       ".vscode-test-web",
     );
 
+    console.log(
+      `[web-test] launching Chromium Web extension host: ${extensionTestsPath}`,
+    );
     await runTests({
       browserType: "chromium",
       headless: true,
@@ -24,7 +26,7 @@ async function main() {
       extensionDevelopmentPath,
       extensionTestsPath,
     });
-    await runFlowImageWebSmoke(extensionDevelopmentPath, testRunnerDataDir);
+    console.log("[web-test] host completed successfully");
   } catch (err) {
     console.error(`Failed to run web tests. ${err}`);
     process.exit(1);

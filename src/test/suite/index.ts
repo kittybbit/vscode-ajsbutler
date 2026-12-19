@@ -1,4 +1,3 @@
-/* eslint-disable @typescript-eslint/no-unused-vars */
 import * as path from "path";
 import Mocha from "mocha";
 import { glob } from "glob";
@@ -33,7 +32,7 @@ const testGlobalNames = [
   ...domGlobalNames,
 ] as const;
 
-export function run(): Promise<void> {
+export function run(selection: "suite" | "ui"): Promise<void> {
   const originalDescriptors = new Map<string, PropertyDescriptor | undefined>(
     testGlobalNames.map(
       (name) =>
@@ -203,9 +202,11 @@ export function run(): Promise<void> {
     });
 
     const testsRoot = path.resolve(__dirname, "..");
-    const files = await glob("**/**.test.js", { cwd: testsRoot });
+    const files = await glob(`${selection}/**/*.test.js`, { cwd: testsRoot });
     files.forEach((file) => mocha.addFile(path.resolve(testsRoot, file)));
-    console.log(`[desktop-test] loading ${files.length} test files`);
+    console.log(
+      `[desktop-test] loading ${files.length} test files from ${selection}`,
+    );
     try {
       // Mocha exposes synchronous loading at runtime; its declarations mark it protected.
       (mocha as unknown as { loadFiles(): void }).loadFiles();
