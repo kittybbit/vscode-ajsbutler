@@ -1,39 +1,56 @@
-# Feature Specification: {{Feature name}}
+<!-- markdownlint-disable MD033 -->
 
-## Purpose
+# 機能仕様書: {{Feature name}}
+
+<a id="purpose"></a>
+
+## 目的
 
 {{User or domain outcome and the boundary this feature defines.}}
 
-## Source
+<a id="source"></a>
+
+## 根拠
 
 - {{Relevant use case, roadmap item, or other source}}
 
-## Requirements and acceptance
+<a id="requirements-and-acceptance"></a>
+
+## 要求事項と受入条件
 
 - {{Verifiable requirement or acceptance criterion}}
 
-## Decisions and impact
+<a id="decisions-and-impact"></a>
 
-Record only material ownership, contract, dependency, compatibility, and
-affected-surface decisions. Include alternatives when they change the choice;
-put slice sequencing in `TASKS.md`.
+## 決定事項と影響
+
+責務、契約、依存関係、互換性、影響する変更面について重要な判断のみを記録する。
+選択を左右する代替案があれば記載し、スライスの順序は `TASKS.md` に置く。
 
 - {{Decision and affected behavior, interfaces, tests, or documentation}}
 
-## Compatibility (when relevant)
+<a id="compatibility-when-relevant"></a>
 
-Record only affected JP1/AJS, VS Code `engines.vscode`, desktop/web, or
-API/data-contract constraints.
+## 互換性（該当する場合）
 
-## Behavioral scenarios (optional)
+影響する JP1/AJS、VS Code の `engines.vscode`、Desktop・Web、API またはデータ契約の
+制約のみを記録する。
 
-Add Gherkin only when it clarifies observable behavior, a domain rule, or a
-regression-prone case. Do not repeat acceptance criteria already covered.
+<a id="behavioral-scenarios-optional"></a>
 
-## Non-goals
+## 動作シナリオ（任意）
+
+観測可能な動作、ドメイン規則、回帰しやすいケースを明確にする場合のみ Gherkin を追加する。
+すでに網羅されている受入条件を繰り返さない。
+
+<a id="non-goals"></a>
+
+## 対象外
 
 - {{Scope boundary that prevents a likely misunderstanding}}
 
-## Open questions (if any)
+<a id="open-questions-if-any"></a>
+
+## 未解決の質問（ある場合）
 
 - {{Unresolved decision, if any}}

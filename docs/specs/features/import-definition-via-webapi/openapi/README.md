@@ -1,42 +1,52 @@
-# OpenAPI Contract: import-definition-via-webapi
+<!-- markdownlint-disable MD033 -->
 
-## Purpose
+# OpenAPI 契約: import-definition-via-webapi
 
-This directory contains repository-local OpenAPI contracts for the supported
-subset of the JP1/AJS3 WebAPI used by the read-only import feature.
+<a id="openapi-contract-import-definition-via-webapi"></a>
 
-The OpenAPI files are derived from the JP1 Version 13 JP1/Automatic Job
-Management System 3 Command Reference, manual 3021-3-L49-20(E), Part 3 API.
-They are testable contracts for this repository, not replacements for the
-normative product manual.
+<a id="purpose"></a>
 
-## Layout
+## 目的
 
-- `jp1-ajs3-webapi.v13.openapi.yaml`: source contract for supported JP1/AJS3
-  version 13 WebAPI endpoints
+このディレクトリには読み取り専用インポート機能が利用する、対応済み JP1/AJS3 WebAPI の
+部分集合のリポジトリ内 OpenAPI 契約を格納する。
 
-## Generation Policy
+OpenAPI ファイルは JP1 Version 13 JP1/Automatic Job Management System 3
+Command Reference、マニュアル 3021-3-L49-20(E)、Part 3 API から派生する。
+リポジトリのテスト可能な契約として使用し、製品マニュアルを規範的な根拠として保持する。
 
-- Hand-edit OpenAPI source files in this directory.
-- Do not hand-edit generated mock, client, or stub artifacts.
-- Keep generated runtime or infrastructure artifacts outside `domain` and
-  `application` modules.
-- Prefer generated test artifacts under a test or fixture path, and generated
-  infrastructure artifacts under an infrastructure-specific generated path.
-- Add or update generation scripts when generated artifacts are introduced so
-  the checked-in outputs can be reproduced from the OpenAPI source.
-- Prism-based test fixtures may derive response examples from `sample/`, but
-  generated fixture files should remain outside this source-contract directory.
+<a id="layout"></a>
 
-## Traceability
+## 配置
 
-Each supported endpoint should record the JP1/AJS3 manual section used for:
+- `jp1-ajs3-webapi.v13.openapi.yaml`: 対応する JP1/AJS3 Version 13 の
+  WebAPI エンドポイントのソース契約
 
-- API workflow and authentication
-- request path, method, headers, parameters, and body
-- response status, headers, and body
-- error response mapping
-- API usage notes and host constraints
+<a id="generation-policy"></a>
 
-The first endpoint audit is recorded in
-`docs/specs/features/import-definition-via-webapi/TRACEABILITY.md`.
+## 生成ポリシー
+
+- このディレクトリの OpenAPI ソースファイルを手編集する。
+- 生成されたモック、クライアント、スタブ成果物を手編集しない。
+- 実行時または Infrastructure の生成物は `domain` と `application` モジュールの外に置く。
+- 生成テスト成果物はテストまたはフィクスチャのパス、Infrastructure の成果物は
+  Infrastructure 固有の生成用パスを優先する。
+- 生成物を導入する際には生成スクリプトを追加または更新し、
+  コミットした生成物を OpenAPI ソースから再現できるようにする。
+- Prism ベースのテストフィクスチャは `sample/` から応答例を派生できるが、
+  生成されたフィクスチャファイルは本ソース契約ディレクトリの外に置く。
+
+<a id="traceability"></a>
+
+## 追跡性
+
+対応する各エンドポイントは次の項目に使用した JP1/AJS3 マニュアルの節を記録する。
+
+- API の処理手順と認証
+- 要求のパス、メソッド、ヘッダー、パラメーター、本文
+- 応答のステータス、ヘッダー、本文
+- エラー応答の対応付け
+- API 利用上の注意とホストの制約
+
+最初のエンドポイント監査は
+`docs/specs/features/import-definition-via-webapi/TRACEABILITY.md` に記録している。

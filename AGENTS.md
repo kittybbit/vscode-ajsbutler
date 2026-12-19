@@ -1,167 +1,164 @@
 # AGENTS.md
 
-## Project
+<!-- markdownlint-disable MD033 -->
 
-This VS Code extension views and analyzes JP1/AJS3 definition files on desktop
-and web. Preserve parser, list, flow, CSV export, unit definition, diagnostics,
-hover, navigation, WebAPI import, semantic diff/report, and telemetry behavior.
-Modernize dependencies without changing that behavior.
+<a id="project"></a>
 
-## Compatibility And Architecture
+## プロジェクト
 
-- `package.json` `engines.vscode` is the minimum supported version; do not
-  raise it casually or use unavailable APIs.
-- Shared production code must support desktop and web and must not import Node
-  built-ins. Use injected capabilities or browser-safe adapters.
-- Domain imports no outer layer, VS Code, or UI framework. Application imports
-  no infrastructure, presentation, or bootstrap. Presentation imports no
-  domain, infrastructure, or bootstrap. Infrastructure imports no
-  presentation or bootstrap. Concrete infrastructure dependencies are used
-  only in infrastructure or bootstrap.
-- Generated parser code and ANTLR are consumed only under
-  `src/infrastructure/parser`; `AjsRawUnit` stays there. Do not restore retired
-  wrappers under `src/domain/models/units`.
-- VS Code imports are limited to `src/extension.ts`, bootstrap, infrastructure,
-  and `presentation/vscode`. UI frameworks are limited to
-  `presentation/webview`; components use DTOs and view models, not parser data.
-- The telemetry SDK stays in its infrastructure adapter. Application
-  factories are invoked only by application or bootstrap; infrastructure
-  implementations are constructed only by infrastructure or bootstrap.
-- The architecture dependency test enforces its full import, construction,
-  parser, telemetry, and layer catalog with zero exceptions. See
-  [architecture](docs/specs/architecture.md) for durable ownership and
-  dependency rules.
+本 VS Code 拡張機能は Desktop と Web で JP1/AJS3 の定義ファイルを閲覧・分析する。
+パーサー、一覧、フロー、CSV 出力、ユニット定義、診断、ホバー、ナビゲーション、
+WebAPI インポート、意味差分とレポート、テレメトリーの動作を維持する。
+動作を変えずに依存関係を近代化する。
 
-Production source lives under `src/domain`, `src/application`,
-`src/infrastructure`, `src/presentation`, `src/bootstrap`, and `src/resource`.
+<a id="compatibility-and-architecture"></a>
 
-## SDD Workflow
+## 互換性とアーキテクチャ
 
-- Preserve behavior. Prefer small vertical slices, one use case at a time, and
-  small, reviewable changes. Add or update tests before large structural work.
-- SDD is the only standard for non-trivial changes. `docs/specs/README.md` owns
-  trivial-change criteria, SDD core gates, document roles, approval, and the
-  detailed-policy loading index.
-- Before editing runtime code, tests, generated artifacts, or configuration,
-  require a Human Approved implementation slice in the selected feature's
-  `TASKS.md`. Route any scope, design, impact, or approval-boundary change to
-  Main for Replanning.
-- Deterministic check corrections within existing approval boundaries follow
-  the Correction Loop in `docs/specs/validation.md`, without Replanning.
-- Record `Solution Shape` at planning, implementation, and review. Its
-  definition and stop conditions are in
-  [architecture](docs/specs/architecture.md); the validation and evidence
-  rules are in the SDD policy.
-- Add or update relevant tests for non-trivial changes. Parser, list, flow,
-  CSV, and adapter changes require their boundary tests. Select checks by the
-  changed surface using the SDD validation policy.
-- Treat `engines.vscode` as a compatibility contract. Verify desktop and web
-  whenever shared contracts, bootstrap, or extension entry points change.
-- Keep telemetry privacy-conscious: report only cataloged application events
-  through `TelemetryPort`. Do not expose raw event-name or property-map
-  reporting, or send definition content, paths, or personal identifiers.
-- Before changing durable documentation, keep only reusable current behavior,
-  design, or repository policy that is not duplicated; see the SDD Durable
-  Documentation Gate.
+- `package.json` の `engines.vscode` は最低サポートバージョンである。
+  安易に引き上げず、そのバージョンで利用できない API を使用しない。
+- 共通の本番コードは Desktop と Web に対応し、Node の組み込みモジュールを
+  インポートしない。注入された機能またはブラウザー対応のアダプターを使用する。
+- Domain は外側のレイヤー、VS Code、UI フレームワークをインポートしない。
+  Application は Infrastructure、Presentation、Bootstrap をインポートしない。
+  Presentation は Domain、Infrastructure、Bootstrap をインポートしない。
+  Infrastructure は Presentation、Bootstrap をインポートしない。
+  Infrastructure の具体的な依存は Infrastructure または Bootstrap のみで使用する。
+- 生成パーサーコードと ANTLR は `src/infrastructure/parser` 配下でのみ利用し、
+  `AjsRawUnit` もそこに置く。`src/domain/models/units` 配下の廃止済みラッパーを復活させない。
+- VS Code のインポートは `src/extension.ts`、Bootstrap、Infrastructure、
+  `presentation/vscode` に限定する。UI フレームワークは `presentation/webview` に限定する。
+  コンポーネントには DTO とビューモデルを使用し、パーサーデータを直接渡さない。
+- テレメトリー SDK は Infrastructure のアダプターに置く。
+  Application のファクトリーは Application または Bootstrap のみが呼び出し、
+  Infrastructure の実装は Infrastructure または Bootstrap のみで生成する。
+- アーキテクチャ依存テストは、インポート、生成、パーサー、テレメトリーおよび
+  レイヤーに関する全カタログを例外なしで適用する。
+  恒久的な責務と依存関係の規則は [アーキテクチャ](docs/specs/architecture.md) を参照する。
 
-## Repository Rules
+本番ソースは `src/domain`、`src/application`、`src/infrastructure`、
+`src/presentation`、`src/bootstrap`、`src/resource` に置く。
 
-- Use TypeScript and explicit exported API types. Prefer pure domain and
-  application functions, small functions, and JP1/AJS-aligned names.
-- Keep parsing/domain logic separate from UI formatting.
-- Do not add architecture exceptions, mix parser internals into UI, import
-  `vscode` from domain, rewrite large areas without a migration plan, skip
-  tests for non-trivial architecture work, or remove user-visible behavior
-  unless explicitly requested.
-- Update `CHANGELOG.md` only under the criteria in the SDD policy.
-- Use `rtk` by default for inspection, search, Git, package scripts, tests,
-  builds, type checks, and browser tooling. Use native commands only when no
-  suitable proxy exists, exact raw output is required, or the command is
-  interactive.
-- Use a dedicated feature branch. Reserve `docs/...` for docs-only changes;
-  the Verify docs-only allowlist is `docs/**`, `README.md`,
-  `.codex/**/*.md`, and `.github/**/*.md`. Rename or recreate a docs branch if
-  its scope crosses that allowlist.
-- When finishing work, report changes, checks, compatibility risks, and
-  follow-up work.
+<a id="sdd-workflow"></a>
 
-## AI Agent Routing Guide
+## SDD の手順
 
-`AGENTS.md` owns repository constraints and Main routing. SDD core contracts,
-document roles and the loading index live in
-[`docs/specs/README.md`](docs/specs/README.md); validation details live in
-[`validation.md`](docs/specs/validation.md), evidence details in
-[`evidence.md`](docs/specs/evidence.md). Role
-definitions in `.codex/agents/*.toml` own authority, procedure, allowed input,
-forbidden actions, model/effort, output, and stop conditions. SDD lifecycle
-semantic operations use explicit role delegation; mechanical commit gates
-belong to Main under the core policy. They have no discoverable Skills or
-Skill invocation adapters. `.agent.md` and `.github/copilot-instructions.md`
-are entry points.
+- 動作を維持する。一度に一つのユースケースを対象に、小さな縦断スライスと
+  レビューしやすい変更を優先する。大規模な構造変更の前にテストを追加または更新する。
+- SDD は非自明な変更における唯一の標準である。`docs/specs/README.md` は
+  自明な変更の判断基準、SDD 基本ゲート、文書の責務、承認、詳細ポリシーの読み込み索引を担う。
+- 実行コード、テスト、生成物、設定を変更する前に、選択機能の `TASKS.md` に
+  人による承認済み（Human Approved）の実装スライスを必要とする。
+  範囲、設計、影響、承認境界の変更は Main に戻して再計画（Replanning）する。
+- 既存の承認境界内で決定的な検査の不備を直す場合は、再計画せず
+  `docs/specs/validation.md` の修正ループに従う。
+- 計画、実装、レビューで `Solution Shape` を記録する。その定義と停止条件は
+  [アーキテクチャ](docs/specs/architecture.md)、検証と証跡は SDD ポリシーを参照する。
+- 非自明な変更では関連するテストを追加または更新する。パーサー、一覧、フロー、CSV、
+  アダプターの変更には境界テストが必要である。変更面に応じ、SDD の検証ポリシーに従って
+  検査を選択する。
+- `engines.vscode` を互換性の契約として扱う。共通契約、Bootstrap、拡張機能の
+  エントリーポイントが変更される場合は Desktop と Web を検証する。
+- テレメトリーではプライバシーに配慮し、`TelemetryPort` を通じてカタログに登録された
+  Application のイベントのみを送信する。生のイベント名やプロパティマップを送信する
+  インターフェースを公開せず、定義内容、パス、個人識別子を送信しない。
+- 恒久文書を変更する前に、重複のない再利用可能な現行の動作、設計またはリポジトリポリシーのみに
+  絞る。SDD の恒久文書ゲートを参照する。
 
-Main is the default entrypoint. Discussion, investigation, analysis,
-architecture/design comparison, explanation, troubleshooting, scope
-clarification, brainstorming, informal feedback, summarization, instruction
-preparation, and routing classification stay with Main; an SDD topic alone
-does not activate a role. Trivial changes may also stay with Main when SDD
-criteria permit. Main owns feature selection, coordination, approval evidence, scope/design
-decisions, integration, final validation, and user communication. It may
-inspect enough state to classify work, request Human Approval, and route
-results. Users may name a role for a safe formal operation; safety, approval
-gates, and role ownership take precedence. Main directly executes mechanical
-commit gates under the core policy; it must not perform a delegated semantic
-lifecycle procedure, impersonate or internally assume a role, or edit its
-role-owned artifacts. Each child returns the policy's handoff record to Main
-and must not invoke or spawn another role. Main forwards that record
-and its evidence references without recollecting unchanged facts. Main checks
-the state and human gate, selects the next role, and waits for its result before
-delegating again. Main coordinates stack publication and merge under the
-core policy's native stack contract. Delegate when the user requests
-a formal operation or an
-active workflow requires its next stage; an SDD topic alone is not a trigger.
+<a id="repository-rules"></a>
+
+## リポジトリ規則
+
+- TypeScript と明示的なエクスポート API 型を使用する。純粋な Domain・Application 関数、
+  小さな関数、JP1/AJS の用語に即した名前を優先する。
+- パーサーとドメインのロジックを UI の表示整形から分離する。
+- アーキテクチャの例外追加、UI へのパーサー内部情報の混入、Domain からの `vscode` の
+  インポート、移行計画のない大規模な書き換え、非自明なアーキテクチャ作業でのテスト省略、
+  明示された要求のない利用者向け動作の削除を禁止する。
+- `CHANGELOG.md` は SDD ポリシーの基準に従う場合のみ更新する。
+- 調査、検索、Git、パッケージスクリプト、テスト、ビルド、型検査、ブラウザーツールには
+  原則として `rtk` を使用する。適切なプロキシがない、厳密な生の出力が必要、
+  または対話型コマンドの場合のみネイティブコマンドを使用する。
+- 専用の機能ブランチを使用する。`docs/...` は文書専用の変更に限る。
+  Verify の文書専用許可リストは `docs/**`、`README.md`、
+  `.codex/**/*.md`、`.github/**/*.md` である。
+  変更範囲が許可リストを越える場合、文書ブランチの名前を変更または作り直す。
+- 作業終了時に変更、検査、互換性のリスク、残る作業を報告する。
+
+<a id="ai-agent-routing-guide"></a>
+
+## AI エージェントの委譲ガイド
+
+`AGENTS.md` はリポジトリ制約と Main の委譲判断を担う。SDD の基本契約、
+文書の責務、読み込み索引は [`docs/specs/README.md`](docs/specs/README.md)、
+検証の詳細は [`validation.md`](docs/specs/validation.md)、証跡の詳細は
+[`evidence.md`](docs/specs/evidence.md) に置く。
+`.codex/agents/*.toml` の役割定義は権限、手順、許可される入力、禁止事項、成果、
+停止条件を担う。モデルと推論レベルは実行時の設定に従う。
+SDD のライフサイクルにおける意味的な操作は明示的な役割委譲を使用する。
+機械的なコミットゲートは基本ポリシーに従い Main が担う。それらの操作には
+検出可能なスキルやスキル呼び出し用のアダプターはない。
+`.agent.md` と `.github/copilot-instructions.md` は入口である。
+
+Main が既定の入口となる。議論、調査、分析、アーキテクチャや設計の比較、説明、
+トラブルシューティング、範囲の明確化、発想、非公式なフィードバック、要約、
+指示の準備、委譲判断は Main が担当する。話題が SDD であることだけでは役割を起動しない。
+SDD の基準で許される自明な変更も Main が担当できる。
+Main は機能の選択、調整、承認証跡、範囲・設計の判断、統合、最終検証、利用者との対話を担う。
+作業を分類し、人による承認を依頼し、結果を引き継ぐために必要な状態を確認できる。
+利用者は安全な正式操作の役割を指定できる。安全性、承認ゲート、役割の責務を優先する。
+Main は基本ポリシーの機械的なコミットゲートを直接実行する。委譲すべき意味的な
+ライフサイクル手順の実施、役割を装うこと、内部で役割を兼務すること、
+役割に責務のある成果物の編集を禁止する。各子エージェントはポリシー所定の
+引き継ぎ記録を Main に返し、別の役割を呼び出したり起動したりしない。
+Main は記録と証跡参照を引き継ぎ、変化のない事実を再取得しない。
+状態と人による承認ゲートを確認し、次の役割を選択して結果を待ってから再び委譲する。
+基本ポリシーの標準スタック契約に沿って、スタックの公開とマージを調整する。
+利用者が正式な操作を依頼した場合と、進行中の手順が次の工程を必要とする場合に委譲する。
 
 <!-- markdownlint-disable MD013 MD060 -->
 
-| Operation                                                        | Owner                                                                                                                            |
-| ---------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
-| Feature intake                                                   | `feature-author`                                                                                                                 |
-| Planning or replanning                                           | `planner` in the corresponding mode                                                                                              |
-| Plan review                                                      | Read-only `plan-reviewer`; Main routes Findings to `planner`                                                                     |
-| Approved plan or replan commit                                   | Main; `approval-committer` only for an explicitly delegated gate                                                                 |
-| One approved implementation slice                                | `implementer`                                                                                                                    |
-| Implementation review                                            | Read-only `implementation-reviewer`; Main routes Findings to the producer (`implementer`, or `feature-closer` for closure edits) |
-| Completion commit after `Ready` and explicit Completion Approval | Main; `approval-committer` only for an explicitly delegated gate                                                                 |
-| Feature Exit after all slices are committed                      | `feature-closer`                                                                                                                 |
-| Closure commit after `Close` and explicit Closure Approval       | Main; `approval-committer` only for an explicitly delegated gate                                                                 |
+| 操作                                                     | 担当                                                                                                                                      |
+| -------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| 機能受付                                                 | `feature-author`                                                                                                                          |
+| 計画または再計画                                         | 対応するモードの `planner`                                                                                                                |
+| 計画レビュー                                             | 読み取り専用の `plan-reviewer`。Main が Findings を `planner` に返す                                                                      |
+| 承認済み計画・再計画のコミット                           | Main。明示的に委譲したゲートのみ `approval-committer`                                                                                     |
+| 承認済みの一つのスライスの実装                           | `implementer`                                                                                                                             |
+| 実装レビュー                                             | 読み取り専用の `implementation-reviewer`。Main が Findings を成果物の作成者（`implementer`、終了時の編集の場合は `feature-closer`）に返す |
+| `Ready` と明示的な Completion Approval 後の完了コミット  | Main。明示的に委譲したゲートのみ `approval-committer`                                                                                     |
+| 全スライスのコミット後の Feature Exit                    | `feature-closer`                                                                                                                          |
+| `Close` と明示的な Closure Approval 後の機能終了コミット | Main。明示的に委譲したゲートのみ `approval-committer`                                                                                     |
 
 <!-- markdownlint-enable MD013 MD060 -->
 
-`docs/specs/README.md` defines each operation's prerequisites, approval
-boundary, and commit gate. Release work is outside SDD; use the
-`release-extension` procedure only for extension releases.
+`docs/specs/README.md` が各操作の前提条件、承認境界、コミットゲートを定義する。
+リリース作業は SDD の対象外であり、拡張機能のリリース時にのみ
+`release-extension` の手順を使用する。
 
-Entrypoints:
+入口は以下のとおり。
 
 - Copilot CLI: `.github/copilot-instructions.md`
-- Codex role contracts and procedures: `.codex/agents/*.toml`
-- Release procedure: `.agents/skills/release-extension/SKILL.md`
-- SDD policy: `docs/specs/README.md`
+- Codex の役割契約と手順: `.codex/agents/*.toml`
+- リリース手順: `.agents/skills/release-extension/SKILL.md`
+- SDD ポリシー: `docs/specs/README.md`
 
 <!-- markdownlint-disable MD013 MD060 -->
 
-| Primary | Work                                                                            | Fallback                             |
-| ------- | ------------------------------------------------------------------------------- | ------------------------------------ |
-| Codex   | SDD, repository analysis, architecture, VS Code, webview                        | CLI for complex or systematic search |
-| CLI     | Automation, CI/CD, batch, complex operations after scope and handoffs are clear | Codex                                |
+| 主担当 | 作業                                                                  | 代替                           |
+| ------ | --------------------------------------------------------------------- | ------------------------------ |
+| Codex  | SDD、リポジトリ分析、アーキテクチャ、VS Code、Webview                 | 複雑または体系的な検索には CLI |
+| CLI    | 自動化、CI/CD、バッチ処理、範囲と引き継ぎが明確になった後の複雑な操作 | Codex                          |
 
 <!-- markdownlint-enable MD013 MD060 -->
 
-Use the fallback only for token/session loss, scope expansion, or a capability
-the primary lacks. All agents follow the same repository and SDD rules.
+代替はトークン・セッションの喪失、範囲拡大、主担当にない機能が必要な場合に限る。
+全エージェントが同一のリポジトリ規則と SDD 規則に従う。
 
-## Repository-Specific Guidance
+<a id="repository-specific-guidance"></a>
 
-- Keep the zero-exception architecture test catalog aligned with approved
-  architecture decisions.
-- Keep read-only WebAPI import in beta until its owning feature records
-  real-environment evidence and enough user feedback.
+## リポジトリ固有の指針
+
+- 例外ゼロのアーキテクチャテストカタログを承認されたアーキテクチャ判断に合わせる。
+- 読み取り専用 WebAPI インポートは、機能の責務を持つ文書に実環境の証跡と十分な
+  利用者フィードバックを記録するまでベータ版に維持する。

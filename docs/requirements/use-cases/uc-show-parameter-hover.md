@@ -1,59 +1,75 @@
-# UC: Show Parameter Hover
+<!-- markdownlint-disable MD033 -->
 
-## Goal
+# UC: パラメーターホバーの表示
 
-Show localized JP1/AJS syntax and parameter meaning when the user hovers over a
-recognized token.
+<a id="uc-show-parameter-hover"></a>
 
-## Trigger
+<a id="goal"></a>
 
-- the user requests hover information over a JP1/AJS token
+## 目的
 
-## Inputs
+利用者が認識可能なトークンにカーソルを合わせたとき、
+ローカライズされた JP1/AJS の構文とパラメーターの意味を表示する。
 
-- hovered token and its definition context
-- current editor language
+<a id="trigger"></a>
 
-## Outputs
+## 発生契機
 
-- application-facing hover content containing the symbol and localized syntax
+- 利用者が JP1/AJS トークンのホバー情報を要求する。
 
-## Rules
+<a id="inputs"></a>
 
-- application output remains independent of `vscode.Hover`, `vscode.Range`,
-  `vscode.MarkdownString`, and other VS Code API objects
-- the VS Code adapter maps application hover content into editor objects
-- existing recognized-token syntax content remains unchanged
-- localized content uses the current editor language supplied by the host
-- current hover has no `JP1-PARAM-*` rule-ID dependency and does not return
-  effective values, defaults, ranges, dependencies, or contextual validity
-- desktop and web entry points share the same hover decisions
+## 入力
 
-## Behavioral Scenarios
+- ホバーしたトークンとその定義のコンテキスト
+- 現在のエディター言語
+
+<a id="outputs"></a>
+
+## 出力
+
+- シンボルとローカライズした構文を含む Application 向けのホバー内容
+
+<a id="rules"></a>
+
+## 規則
+
+- Application の出力は `vscode.Hover`、`vscode.Range`、`vscode.MarkdownString`、
+  その他の VS Code API オブジェクトから独立させる。
+- VS Code アダプターが Application のホバー内容をエディターのオブジェクトに対応付ける。
+- 既存の認識可能なトークンの構文内容を維持する。
+- ローカライズした内容はホストが提供する現在のエディター言語を使用する。
+- 現行ホバーは `JP1-PARAM-*` の規則 ID に依存せず、実効値、既定値、範囲、
+  依存関係、文脈上の妥当性を返さない。
+- Desktop と Web のエントリーポイントは同じホバー判断を共有する。
+
+<a id="behavioral-scenarios"></a>
+
+## 動作シナリオ
 
 ```gherkin
-Feature: Show parameter hover
+Feature: パラメーターホバーの表示
 
-Scenario: Recognized parameter returns syntax information
-  Given a JP1/AJS definition with a recognized parameter token
-  When hover information is requested for that token
-  Then application-facing hover content includes the existing syntax information
+Scenario: 認識可能なパラメーターは構文情報を返す
+  Given 認識可能なパラメータートークンを含む JP1/AJS 定義
+  When そのトークンのホバー情報を要求する
+  Then Application 向けのホバー内容に既存の構文情報が含まれる
 
-Scenario: Hover content follows the editor language
-  Given a supported editor language
-  When hover information is requested
-  Then the returned content uses that localization context
+Scenario: ホバー内容はエディター言語に従う
+  Given 対応するエディター言語
+  When ホバー情報を要求する
+  Then 返される内容はそのローカライズコンテキストを使用する
 
-Scenario: Application hover remains host neutral
-  Given hover content for a recognized token
-  When application output is produced
-  Then it does not construct VS Code API objects
+Scenario: Application のホバーはホスト非依存である
+  Given 認識可能なトークンのホバー内容
+  When Application の出力を生成する
+  Then VS Code API オブジェクトは生成しない
 ```
 
-## Risks Or Edge Cases
+<a id="risks-or-edge-cases"></a>
 
-- unknown tokens may have no hover content
-- missing or unsupported localization falls back according to existing host
-  behavior
-- adding semantic hover content in the future requires an explicit dependency
-  on the applicable domain-rule IDs
+## リスクまたは境界ケース
+
+- 未知のトークンにはホバー内容がないことがある。
+- ローカライズの欠落または未対応時は既存のホスト動作に従ってフォールバックする。
+- 将来の意味的なホバー内容の追加では、該当するドメイン規則 ID への明示的な依存が必要となる。

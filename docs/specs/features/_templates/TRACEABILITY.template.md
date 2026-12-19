@@ -1,5 +1,5 @@
-# Requirements Traceability: {{Feature name}}
+# 要求追跡表: {{Feature name}}
 
-| Requirement or source | Slice     | Test or validation |
-| --------------------- | --------- | ------------------ |
-| {{requirement}}       | {{slice}} | {{check}}          |
+| 要求事項または根拠 | スライス  | テストまたは検証 |
+| ------------------ | --------- | ---------------- |
+| {{requirement}}    | {{slice}} | {{check}}        |

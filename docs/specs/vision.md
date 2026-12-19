@@ -1,30 +1,41 @@
-# Vision
+<!-- markdownlint-disable MD033 -->
 
-## Purpose
+# ビジョン
 
-Provide JP1/AJS3 users with a practical, readable, and maintainable VS Code
-extension for understanding job definitions.
+<a id="vision"></a>
 
-## Primary users
+<a id="purpose"></a>
 
-- operations staff
-- managers
-- developers maintaining or extending JP1/AJS definitions
+## 目的
 
-## Product values
+JP1/AJS3 の利用者がジョブ定義を把握するために、実用的で読みやすく、
+保守しやすい VS Code 拡張機能を提供する。
 
-- readability
-- safe analysis
-- fast navigation
-- maintainability
-- cross-environment support (desktop + web)
-- reference-aligned JP1/AJS behavior
-- sustainable dependency freshness
+<a id="primary-users"></a>
 
-## Ongoing Maintenance Policy
+## 主な利用者
 
-- keep dependencies as current as practical
-- allow temporary version freezes only when needed to preserve declared
-  VS Code compatibility, web-extension compatibility, or to avoid verified
-  ecosystem regressions
-- prefer explicit documentation of version-hold reasons over silent drift
+- 運用担当者
+- 管理者
+- JP1/AJS 定義の保守や拡張を行う開発者
+
+<a id="product-values"></a>
+
+## 製品が重視する価値
+
+- 可読性
+- 安全な分析
+- 素早いナビゲーション
+- 保守性
+- 環境をまたぐ対応（Desktop と Web）
+- JP1/AJS のリファレンスに沿った動作
+- 継続的に最新に保てる依存関係
+
+<a id="ongoing-maintenance-policy"></a>
+
+## 継続的な保守方針
+
+- 実用上可能な範囲で依存関係を最新に保つ。
+- 宣言済みの VS Code 互換性や Web 拡張機能の互換性を維持するため、
+  または確認済みのエコシステムの回帰を避けるために必要な場合のみ、一時的なバージョン固定を認める。
+- バージョンが暗黙的に古くなる状態を避け、固定する理由を明示的に記録する。

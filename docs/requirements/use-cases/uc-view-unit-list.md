@@ -1,60 +1,68 @@
-# UC: View Unit List
+<!-- markdownlint-disable MD033 -->
 
-## Goal
+# UC: ユニット一覧の表示
 
-Show a deterministic, navigable list of JP1/AJS units from a local or imported
-definition while keeping parsing and domain interpretation outside the table
-presentation.
+<a id="uc-view-unit-list"></a>
 
-## Trigger
+<a id="goal"></a>
 
-- the user opens or refreshes the JP1/AJS table viewer
+## 目的
 
-## Inputs
+ローカルまたはインポートした定義から、決定的でナビゲーション可能な JP1/AJS ユニットの
+一覧を表示する。解析とドメイン上の解釈はテーブルの表示処理から分離する。
 
-- local or imported JP1/AJS definition content
-- current localization context for user-visible labels and formatting
+<a id="trigger"></a>
 
-## Outputs
+## 発生契機
 
-- visible unit rows with stable identity, hierarchy, order, and unit metadata
-- parse or normalization errors when the definition cannot be listed safely
-- metadata needed for definition display, list-to-flow navigation, and CSV
-  export
+- 利用者が JP1/AJS テーブルビューアーを開くか更新する。
 
-## Rules
+<a id="inputs"></a>
 
-- parsing and normalization stay behind the application boundary
-- list output uses stable application-facing data and does not expose parser,
-  wrapper, webview, or table-framework types
-- the same definition and state produce the same visible units and ordering
-- desktop and web viewers consume the same application-facing list shape
-- filtering, table-framework integration, and purely visual formatting remain
-  presentation responsibilities
-- applying a built-in display profile replaces hideable-column visibility
-  according to its membership. Each profile keeps the unit name, upper unit's
-  complete name, and unit type visible in existing table order; manual group
-  and leaf controls remain available
-- raw parameter evidence remains distinguishable from effective values
-- displayed effective parameter values come from
-  [Interpret JP1 Parameters](../domain-rules/interpret-jp1-parameters.md)
-- for QUEUE and recovery QUEUE jobs (`qj`, `rq`), transfer source and
-  destination values are included in the Unit List projection
-- transfer-operation values are not included in the Unit List projection for
-  QUEUE and recovery QUEUE jobs (`qj`, `rq`)
-- row and field meaning used by CSV export remains stable unless a separate
-  behavior change is approved
-- keyboard interaction can enter, navigate, select within, and leave the
-  virtualized table while preserving a meaningful current cell and stable unit
-  selection
-- sorting, detail inspection, panel closure, and virtualization preserve or
-  restore focus to the selected unit or a defined meaningful fallback
-- focus, selection, search-result, and sort state remain distinguishable
-  without relying only on color, hover, or tooltip content
-- necessary table state and operation outcomes are exposed semantically and
-  follow the current localization context
+## 入力
 
-## Consumed Domain Rules
+- ローカルまたはインポートした JP1/AJS 定義内容
+- 利用者向けラベルや整形のための現行ローカライズコンテキスト
+
+<a id="outputs"></a>
+
+## 出力
+
+- 安定した識別情報、階層、順序、ユニットメタデータを持つ表示するユニット行
+- 定義を安全に一覧化できない場合の解析または正規化エラー
+- 定義表示、一覧からフローへのナビゲーション、CSV 出力に必要なメタデータ
+
+<a id="rules"></a>
+
+## 規則
+
+- 解析と正規化は Application の境界内に置く。
+- 一覧出力は Application 向けの安定したデータを使用し、
+  パーサー、ラッパー、Webview、テーブルフレームワークの型を公開しない。
+- 同一の定義と状態は同じ表示ユニットと順序を生成する。
+- Desktop と Web のビューアーは同じ Application 向けの一覧構造を利用する。
+- フィルタリング、テーブルフレームワークとの統合、純粋に視覚的な整形は Presentation の責務とする。
+- 組み込み表示プロファイルを適用した際は、所属列に従って非表示可能な列の表示状態を置き換える。
+  各プロファイルはユニット名、上位ユニットの完全名、ユニット種別を既存のテーブル順で表示する。
+  手動のグループ・個別列の制御を引き続き利用できる。
+- 生のパラメーター証跡と実効値を区別可能にする。
+- 表示する実効パラメーター値は [JP1 パラメーターの解釈](../domain-rules/interpret-jp1-parameters.md)
+  に従う。
+- QUEUE とリカバリー QUEUE ジョブ（`qj`、`rq`）では、転送元と転送先の値を
+  ユニット一覧の投影に含める。
+- QUEUE とリカバリー QUEUE ジョブ（`qj`、`rq`）の転送操作の値は
+  ユニット一覧の投影に含めない。
+- CSV 出力が使用する行とフィールドの意味は別の動作変更が承認されるまで維持する。
+- キーボード操作によって仮想化されたテーブルに入り、移動し、内部で選択し、
+  有意義な現在セルと安定したユニット選択を維持したままテーブルを離れられる。
+- ソート、詳細の確認、パネルの終了、仮想化によってフォーカスを失わないよう、
+  選択ユニットまたは定義された有意義なフォールバックにフォーカスを維持または復元する。
+- フォーカス、選択、検索結果、ソート状態は色、ホバー、ツールチップ内容だけに依存せず区別できる。
+- 必要なテーブル状態と操作結果は意味的に公開し、現行のローカライズコンテキストに従う。
+
+<a id="consumed-domain-rules"></a>
+
+## 利用するドメイン規則
 
 - `JP1-PARAM-SCHEDULE-START-DATE-001`
 - `JP1-PARAM-SCHEDULE-WC-WT-001`
@@ -63,128 +71,123 @@ presentation.
 - `JP1-PARAM-FILE-MONITOR-DEFAULT-001`
 - `JP1-PARAM-INTERVAL-CONTROL-DEFAULT-001`
 
-## Behavioral Scenarios
+<a id="behavioral-scenarios"></a>
+
+## 動作シナリオ
 
 ```gherkin
-Feature: View unit list
+Feature: ユニット一覧の表示
 
-Scenario: Valid input produces deterministic visible units
-  Given a valid JP1/AJS definition
-  When the unit list is opened
-  Then root and nested units are shown in deterministic order
+Scenario: 妥当な入力から決定的な表示ユニットを生成する
+  Given 妥当な JP1/AJS 定義
+  When ユニット一覧を開く
+  Then ルートおよびネストされたユニットを決定的な順序で表示する
 
-Scenario: Invalid input reports errors without a partial list
-  Given an invalid JP1/AJS definition
-  When the unit list is opened
-  Then parse or normalization errors are returned
-  And a partial list is not presented as a complete result
+Scenario: 不正な入力では部分的な一覧を作らずエラーを報告する
+  Given 不正な JP1/AJS 定義
+  When ユニット一覧を開く
+  Then 解析または正規化エラーが返る
+  And 部分的な一覧を完全な結果として表示しない
 
-Scenario: Representative encodings remain supported
-  Given a representative UTF-8 or Shift_JIS JP1/AJS definition
-  When the unit list is opened
-  Then the expected unit content is shown
+Scenario: 代表的なエンコードの対応を維持する
+  Given 代表的な UTF-8 または Shift_JIS の JP1/AJS 定義
+  When ユニット一覧を開く
+  Then 期待するユニット内容が表示される
 
-Scenario: List rows support related user actions
-  Given a visible unit row
-  When definition, flow-navigation, or CSV behavior needs its metadata
-  Then stable application-facing metadata is available for that action
+Scenario: 一覧の行が関連する利用者アクションを支援する
+  Given 表示ユニット行
+  When 定義、フローナビゲーション、CSV の動作がメタデータを必要とする
+  Then その動作で安定した Application 向けメタデータを利用できる
 
-Scenario: Desktop and web viewers share list behavior
-  Given the same JP1/AJS definition
-  When desktop and web viewers open the unit list
-  Then both can consume the same application-facing result
+Scenario: Desktop と Web のビューアーが一覧動作を共有する
+  Given 同一の JP1/AJS 定義
+  When Desktop と Web のビューアーがユニット一覧を開く
+  Then 双方は同じ Application 向け結果を利用できる
 
-Scenario: Built-in display profiles apply one-shot column presets
-  Given the unit-list display-column controls are open
-  When the user selects one of the six built-in profiles
-  Then hideable columns in the profile become visible
-  And other hideable columns become hidden
-  And the unit name, upper unit's complete name, and unit type remain visible
-    in existing table order
-  And the localized profile prompt is shown again
-  And the profile control remains available for another selection
-  And users can still change individual or grouped columns manually
-  And manual visibility changes do not synchronize the profile control
+Scenario: 組み込み表示プロファイルは列のプリセットを一度適用する
+  Given ユニット一覧の表示列のコントロールが開いている
+  When 利用者が六つの組み込みプロファイルのいずれかを選択する
+  Then プロファイル内の非表示可能な列が表示される
+  And その他の非表示可能な列が非表示になる
+  And ユニット名、上位ユニットの完全名、ユニット種別は既存のテーブル順で表示されたままとなる
+  And ローカライズされたプロファイルの選択案内が再表示される
+  And プロファイル選択コントロールは次の選択に利用できる
+  And 個別またはグループ化された列を手動で引き続き変更できる
+  And 手動で変更した表示状態とプロファイルコントロールは同期しない
 
-Scenario: Profile controls remain available while manual columns scroll
-  Given the display-column controls are shorter than the complete manual
-    column list
-  When the user scrolls through the manual column groups
-  Then the profile selector and bulk visibility actions remain visible
-  And the manual column groups remain reachable
+Scenario: 手動列のスクロール中もプロファイルコントロールを利用できる
+  Given 表示列コントロールの高さが手動列一覧の全体より短い
+  When 利用者が手動列グループをスクロールする
+  Then プロファイルセレクターと一括表示操作は表示された状態を維持する
+  And 手動列グループにも引き続きアクセスできる
 
-Scenario: Effective schedule monitoring values are displayed
-  Given interpreted schedule values under JP1-PARAM-SCHEDULE-WC-WT-001
-  When the unit list displays start-condition monitoring
-  Then it displays the effective count and time returned by that rule
+Scenario: 実効スケジュール監視値を表示する
+  Given JP1-PARAM-SCHEDULE-WC-WT-001 に従って解釈したスケジュール値
+  When ユニット一覧に起動条件の監視項目を表示する
+  Then 当該規則が返す実効回数と時間を表示する
 
-Scenario: Schedule-date projection preserves interpreted fields
-  Given a normalized job group or jobnet with supported, omitted, or
-    uninterpretable `sd` values under JP1-PARAM-SCHEDULE-START-DATE-001
-  When the unit list displays schedule-date fields
-  Then it preserves the existing schedule-date type, year/month, day, order,
-    and raw parameter evidence
-  And it does not present a partial interpretation for an uninterpretable
-    value
+Scenario: スケジュール日付の投影は解釈したフィールドを維持する
+  Given JP1-PARAM-SCHEDULE-START-DATE-001 の対応値、省略値、または解釈不能な `sd` 値を
+    持つ正規化ジョブグループまたはジョブネット
+  When ユニット一覧がスケジュール日付フィールドを表示する
+  Then 既存のスケジュール日付種別、年月、日、順序、生のパラメーター証跡を維持する
+  And 解釈不能な値の部分的な解釈を表示しない
 
-Scenario: Wait timeout-action defaults are displayed
-  Given interpreted wait-job values under JP1-PARAM-WAIT-ETS-DEFAULT-001
-  When the unit list displays the timeout action
-  Then it displays the effective value returned by that rule
+Scenario: 待ちジョブのタイムアウト動作の既定値を表示する
+  Given JP1-PARAM-WAIT-ETS-DEFAULT-001 に従って解釈した待ちジョブの値
+  When ユニット一覧にタイムアウト動作を表示する
+  Then 当該規則が返す実効値を表示する
 
-Scenario: Unit-family defaults are displayed
-  Given interpreted values under JP1-PARAM-EVENT-ARRIVAL-DEFAULT-001,
-    JP1-PARAM-FILE-MONITOR-DEFAULT-001, or
-    JP1-PARAM-INTERVAL-CONTROL-DEFAULT-001
-  When the unit list displays the corresponding fields
-  Then omitted values use the effective JP1/AJS3 version 13 defaults
-  And explicit values remain visible
+Scenario: ユニット種別群の既定値を表示する
+  Given JP1-PARAM-EVENT-ARRIVAL-DEFAULT-001、JP1-PARAM-FILE-MONITOR-DEFAULT-001、
+    または JP1-PARAM-INTERVAL-CONTROL-DEFAULT-001 に従って解釈した値
+  When ユニット一覧に対応するフィールドを表示する
+  Then 省略値は JP1/AJS3 Version 13 の実効既定値を使用する
+  And 明示値は表示されたままとなる
 
-Scenario: QUEUE transfer fields use the supported parameter set
-  Given a QUEUE or recovery QUEUE job with transfer parameters
-  When the unit list displays transfer fields
-  Then transfer source and destination values are displayed
-  And transfer operation values are not displayed
+Scenario: QUEUE の転送項目は対応するパラメーター集合を使用する
+  Given 転送パラメーターを持つ QUEUE またはリカバリー QUEUE ジョブ
+  When ユニット一覧に転送項目を表示する
+  Then 転送元と転送先の値を表示する
+  And 転送操作の値は表示しない
 
-Scenario: Keyboard-only exploration preserves list context
-  Given a unit list with content outside the rendered viewport
-  When a keyboard-only user navigates, sorts, inspects details, and returns
-  Then arrow and page movement changes the provisional grid focus without
-    changing the selected unit
-  And Enter confirms the focused unit and updates the selected unit once
-  And the intended unit and meaningful cell remain selected and focused
-  And the user can leave the table through the normal viewer focus order
+Scenario: キーボードだけの探索は一覧のコンテキストを維持する
+  Given 描画されたビューポートの外に内容があるユニット一覧
+  When キーボードのみの利用者が移動、ソート、詳細確認、復帰を行う
+  Then 矢印とページ移動は選択ユニットを変えず仮のグリッドフォーカスを変更する
+  And Enter はフォーカスされたユニットを確定して選択ユニットを一度更新する
+  And 意図したユニットと有意義なセルの選択とフォーカスを維持する
+  And 利用者は通常のビューアーのフォーカス順でテーブルから離れられる
 
-Scenario: List tree and grid focus handoffs remain predictable
-  Given the unit list tree and grid are visible
-  When the user presses Enter on an enabled tree row
-  Then that unit is selected/revealed and its meaningful grid cell receives
-    focus
-  When the user presses unmodified L from a grid cell or header
-  Then the focused grid unit is committed if it differs from the selected unit
-  And focus moves to the corresponding unit-tree row without a second selection
-    operation
+Scenario: 一覧のツリー・グリッド間のフォーカスの引き渡しは予測可能である
+  Given ユニット一覧のツリーとグリッドが表示されている
+  When 利用者が操作可能なツリー行で Enter を押す
+  Then 当該ユニットを選択・表示し有意義なグリッドセルにフォーカスする
+  When 利用者がグリッドセルまたはヘッダーで修飾キーなしの L を押す
+  Then フォーカスされたグリッドユニットが選択中ユニットと異なる場合は選択を確定する
+  And 二度目の選択操作なしに対応するユニットツリー行にフォーカスを移す
 ```
 
-## Acceptance Notes
+<a id="acceptance-notes"></a>
 
-- definition display, list-to-flow navigation, filtering, and CSV export
-  continue to work from stable application-facing list metadata
-- representative fixtures should cover UTF-8, Shift_JIS, and large definitions
-- keyboard behavior separates provisional grid focus from committed selection;
-  Enter confirms a focused row and explicit focus handoffs commit before
-  leaving the grid
-- keyboard behavior, semantic state, and meaningful focus restoration remain
-  usable in supported desktop and web viewers and in high-contrast themes
-- Enter from the tree and L from the grid use the same focus-handoff model as
-  the flow graph, while grid-specific arrows and H retain their meanings
+## 受入時の注記
 
-## Risks Or Edge Cases
+- 定義表示、一覧からフローへのナビゲーション、フィルタリング、CSV 出力は、
+  Application 向けの安定した一覧メタデータから引き続き動作する。
+- 代表的なフィクスチャは UTF-8、Shift_JIS、大規模な定義を網羅することが望ましい。
+- キーボード動作は仮のグリッドフォーカスと確定した選択を区別する。
+  Enter はフォーカスされた行を確定し、明示的なフォーカス引き渡しはグリッドを離れる前に選択を確定する。
+- キーボード動作、意味的な状態、有意義なフォーカス復元は対応 Desktop・Web ビューアー、
+  ハイコントラストテーマで利用可能な状態を保持する。
+- ツリーからの Enter とグリッドからの L はフローグラフと同じフォーカス引き渡しモデルを使用する。
+  グリッド固有の矢印キーと H は意味を保持する。
 
-- normalization or interpretation drift can change visible values even when
-  the table presentation is unchanged
-- large definitions must remain listable without moving filtering concerns into
-  the use case
-- missing source or parameter evidence must not be invented for display
-- virtualization or sorting can remove the focused element unless a meaningful
-  fallback and stable-identity restoration rule is applied
+<a id="risks-or-edge-cases"></a>
+
+## リスクまたは境界ケース
+
+- 正規化や解釈のずれによって、テーブル表示が変わらなくても表示値が変わる可能性がある。
+- 大規模定義を引き続き一覧表示できるようにし、フィルタリングの関心事をユースケースに移さない。
+- 表示のために欠落したソースやパラメーターの証跡を作り出さない。
+- 有意義なフォールバックと安定識別情報による復元規則がなければ、仮想化やソートによって
+  フォーカス中の要素がなくなり得る。

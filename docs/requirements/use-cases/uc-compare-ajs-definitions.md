@@ -1,80 +1,93 @@
-# UC: Compare AJS Definitions
+<!-- markdownlint-disable MD033 -->
 
-## Goal
+# UC: AJS 定義の比較
 
-Let a reviewer compare the active JP1/AJS3 definition with a selected file or
-the immutable `HEAD` snapshot of its Git repository, then inspect one
-read-only Semantic Diff Explorer session.
+<a id="uc-compare-ajs-definitions"></a>
 
-## Trigger
+<a id="goal"></a>
 
-- the reviewer runs `JP1/AJS: Compare Definition` with a JP1/AJS editor active
+## 目的
 
-## Inputs
+レビュー担当者がアクティブな JP1/AJS3 定義と、選択したファイルまたはその Git リポジトリの
+不変の `HEAD` スナップショットを比較し、単一の読み取り専用 Semantic Diff Explorer のセッションで
+確認できるようにする。
 
-- the active editor buffer as the after definition, including unsaved changes
-- either a selected definition file or the current definition at Git `HEAD`
+<a id="trigger"></a>
 
-## Outputs
+## 発生契機
 
-- one semantic comparison in the read-only Semantic Diff Explorer
-- Summary, Full, Audit, and JSON projections through the Explorer Output action
-- source navigation to the captured before and after snapshots when available
+- レビュー担当者が JP1/AJS エディターをアクティブにして `JP1/AJS: Compare Definition` を実行する。
 
-## Rules
+<a id="inputs"></a>
 
-- the active editor is read once before prompts and remains the after side
-- file comparison uses VS Code's decoded document and remains available when
-  the Git extension is absent or unavailable
-- Git comparison uses the built-in VS Code Git API v1 only, captures the
-  current `HEAD` commit once, and never substitutes index or working-tree data
-- Git resolves the active path first and permits only the documented,
-  unambiguous rename fallback; an unavailable path does not assert that a file
-  is untracked
-- Git `Repository.show` supplies the decoded/textconv before snapshot; binary,
-  unsupported, missing, and oversized sources remain explicit failures
-- source selection is a per-run value and are not persisted
-- a new Semantic Diff Flow action uses a captured source only while the same
-  source identity and URI still resolve to an open document with matching
-  text; a captured non-null document version must also match, while a null
-  version adds no version check
-- a missing capture, missing matching open document, or stale captured source
-  is unavailable for a new Flow action
-- cancellation does not create a comparison, report, Explorer, or partial
-  source session
-- the Explorer is the successful default; copy and save actions remain
-  explicit
-- no definition content, path, ref, or provider exception is sent as
-  telemetry
+## 入力
 
-## Behavioral Scenarios
+- 未保存変更を含むアクティブエディターのバッファー（変更後の定義）
+- 選択された定義ファイルまたは Git `HEAD` の現行定義
+
+<a id="outputs"></a>
+
+## 出力
+
+- 読み取り専用 Semantic Diff Explorer 内の一つの意味比較
+- Explorer の Output 操作による Summary、Full、Audit、JSON の投影
+- 利用可能な場合は取得した変更前・変更後のスナップショットへのソースナビゲーション
+
+<a id="rules"></a>
+
+## 規則
+
+- アクティブエディターを入力要求の前に一度読み込み、変更後の側として保持する。
+- ファイル比較は VS Code がデコードした文書を使用し、Git 拡張機能がない場合や
+  利用不能な場合でも利用できる。
+- Git 比較は組み込み VS Code Git API v1 のみを使用し、現行の `HEAD` コミットを一度取得する。
+  インデックスや作業ツリーのデータを代用しない。
+- Git はアクティブなパスを先に解決し、文書化された曖昧さのないリネームのフォールバックのみを許容する。
+  パスが利用不能であることだけでファイルを未追跡と断定しない。
+- Git の `Repository.show` がデコード済み・textconv を通した変更前スナップショットを提供する。
+  バイナリー、未対応、欠落、サイズ超過のソースは明示的に失敗とする。
+- ソースの選択は実行ごとの値とし、永続化しない。
+- 新規 Semantic Diff Flow 操作は、同一のソース識別情報と URI が引き続き
+  一致するテキストを持つ開いている文書を解決できる場合のみ、取得したソースを使用する。
+  取得済みの文書バージョンが非 null の場合はバージョンも一致する必要がある。
+  null のバージョンではバージョン検査を加えない。
+- 取得データがない、一致する開いた文書がない、取得したソースが古い場合、
+  新規 Flow 操作では利用できない。
+- キャンセルでは比較、レポート、Explorer、部分的なソースセッションを作成しない。
+- 成功時は Explorer を既定とし、コピーと保存は明示的な操作とする。
+- 定義内容、パス、ref、プロバイダーの例外をテレメトリーとして送信しない。
+
+<a id="behavioral-scenarios"></a>
+
+## 動作シナリオ
 
 ```gherkin
-Feature: Compare JP1/AJS definitions
+Feature: JP1/AJS 定義の比較
 
-Scenario: File comparison opens Explorer
-  Given a JP1/AJS definition is active
-  When the reviewer selects a definition file
-  Then one comparison opens in Semantic Diff Explorer
-  And the before and after snapshots remain available for source navigation
+Scenario: ファイル比較は Explorer を開く
+  Given JP1/AJS 定義がアクティブ
+  When レビュー担当者が定義ファイルを選択する
+  Then 一つの比較が Semantic Diff Explorer で開く
+  And 変更前と変更後のスナップショットをソースナビゲーションに利用可能なまま保持する
 
-Scenario: Git HEAD compares a dirty active definition
-  Given the active tracked definition has unsaved or working-tree changes
-  When the reviewer selects Git HEAD
-  Then the before side is the decoded content at the captured HEAD commit
-  And the after side is the current editor buffer
-  And index or working-tree content is not substituted
+Scenario: Git HEAD と変更のあるアクティブな定義を比較する
+  Given アクティブな追跡対象定義に未保存または作業ツリーの変更がある
+  When レビュー担当者が Git HEAD を選択する
+  Then 変更前は取得された HEAD コミットのデコード済み内容となる
+  And 変更後は現行のエディターバッファーとなる
+  And インデックスまたは作業ツリーの内容で置き換えない
 
-Scenario: Git is unavailable
-  Given the built-in Git extension or repository is unavailable
-  When the reviewer selects Git HEAD
-  Then the command reports a localized unavailable result
-  And file comparison remains available on a subsequent run
-
+Scenario: Git が利用できない
+  Given 組み込み Git 拡張機能またはリポジトリが利用不能
+  When レビュー担当者が Git HEAD を選択する
+  Then コマンドはローカライズした利用不能の結果を報告する
+  And ファイル比較は次回の実行でも利用できる
 ```
 
-## Acceptance Notes
+<a id="acceptance-notes"></a>
 
-- Git capability is optional on desktop and web hosts.
-- The command preserves VS Code `^1.75.0` compatibility and does not require a
-  Git executable, Node built-in, or direct `.git` access.
+## 受入時の注記
+
+- Desktop と Web のホストにとって Git 機能は任意である。
+- コマンドは VS Code `^1.75.0` の互換性を維持し、Git 実行ファイル、Node 組み込み、
+  `.git` への直接アクセスを必要としない。

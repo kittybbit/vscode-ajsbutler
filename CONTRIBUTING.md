@@ -1,80 +1,98 @@
-# Contributing to vscode-ajsbutler
+<!-- markdownlint-disable MD013 MD033 -->
 
-<!-- markdownlint-disable MD013 -->
+# vscode-ajsbutler への貢献
 
-This document is the contributor entry point for [JP1/AJS Butler](README.md). Product usage and privacy information belongs in [README.md](README.md) and [README.en.md](README.en.md). The repository rules and lifecycle documents linked below remain the owners of their policies; this file only points to them and records the commands contributors need most often.
+<a id="contributing-to-vscode-ajsbutler"></a>
 
-## Before you start
+本書は [JP1/AJS Butler](README.md) の貢献者向けの入口である。製品の使い方とプライバシー情報は [README.md](README.md) と [README.en.md](README.en.md) が担う。以下で参照するリポジトリ規則とライフサイクル文書が各ポリシーを担い、本書は参照先と頻繁に使用するコマンドを記録する。
 
-- Use Node.js 24.18.0 or later. The extension declares `node >=24.18.0` to meet the Prism CLI requirement.
-- Use pnpm 10.33.0, as declared by the repository `packageManager` field.
-- Install dependencies with `pnpm install`.
-- Run the relevant check before opening a pull request, and inspect the working tree after commands that format files.
+<a id="before-you-start"></a>
 
-The repository supports desktop and web extension hosts. Keep shared code browser-safe and preserve the VS Code engine range in `package.json`.
+## 作業開始前
 
-## Common scripts
+- Node.js 24.18.0 以降を使用する。拡張機能は Prism CLI の要件を満たすため `node >=24.18.0` を宣言している。
+- リポジトリの `packageManager` フィールドで宣言された pnpm 10.33.0 を使用する。
+- `pnpm install` で依存関係をインストールする。
+- PR の作成前に該当する検査を実行し、ファイルを整形するコマンドの後は作業ツリーを確認する。
 
-The scripts in `package.json` are run with pnpm. Build, development, watch, and test commands cover both Desktop and Web hosts.
+リポジトリは Desktop と Web の拡張機能ホストに対応する。共通コードはブラウザーで安全に動作させ、`package.json` の VS Code エンジンの対応範囲を維持する。
 
-| Command                | Purpose                                                        |
-| ---------------------- | -------------------------------------------------------------- |
-| `pnpm run build`       | Clean and create production Desktop and Web bundles.           |
-| `pnpm run development` | Build development bundles for both hosts.                      |
-| `pnpm run watch`       | Rebuild both hosts while source files change.                  |
-| `pnpm test`            | Run non-UI checks on stable Desktop, minimum Desktop, and Web. |
-| `pnpm run test:ui`     | Run the explicit local UI and accessibility suites.            |
-| `pnpm run lint:md`     | Lint the repository's SDD and requirements Markdown.           |
-| `pnpm run qlty`        | Format and check the repository with qlty.                     |
+<a id="common-scripts"></a>
 
-`pnpm run qlty` includes formatting. Review `git status` and `git diff` after it runs so that unrelated documents are not included accidentally.
+## よく使うスクリプト
 
-## Desktop, web, and browser checks
+`package.json` のスクリプトは pnpm で実行する。ビルド、開発、監視、テストのコマンドは Desktop と Web の双方のホストを対象とする。
 
-The Web test runner and local UI checks use headless Chromium. Install its browser dependency when a clean environment needs it:
+| コマンド               | 用途                                                                 |
+| ---------------------- | -------------------------------------------------------------------- |
+| `pnpm run build`       | クリーンアップし、Desktop と Web の本番用バンドルを生成する。        |
+| `pnpm run development` | 両ホストの開発用バンドルを生成する。                                 |
+| `pnpm run watch`       | ソースファイルの変更時に両ホスト向けに再ビルドする。                 |
+| `pnpm test`            | stable Desktop、最小サポート Desktop、Web で非 UI の検査を実行する。 |
+| `pnpm run test:ui`     | 明示的にローカル UI とアクセシビリティのテストスイートを実行する。   |
+| `pnpm run lint:md`     | SDD と要求事項の Markdown を lint する。                             |
+| `pnpm run qlty`        | qlty でリポジトリを整形し検査する。                                  |
+
+`pnpm run qlty` は整形を含む。実行後に `git status` と `git diff` を確認し、無関係な文書を誤って含めないようにする。
+
+<a id="desktop-web-and-browser-checks"></a>
+
+## Desktop、Web、ブラウザーの検査
+
+Web テストランナーとローカル UI の検査にはヘッドレス Chromium を使用する。クリーンな環境で必要な場合はブラウザーの依存関係をインストールする。
 
 ```sh
 pnpm exec playwright install chromium-headless-shell
 ```
 
-`pnpm test` builds both production extension bundles, compiles the test runners, builds the Web smoke fixture, then runs the stable Desktop core suite, the VS Code 1.75.0 Desktop smoke suite, and the Web smoke suite. A failure stops the remaining stages. `pnpm run test:ui` builds the accessibility fixture and runs the local UI suites and packaged workbench checks. CI does not run these UI checks. For manual browser-side debugging, use the `Launch Extension(web)` configuration in the [repository launch configuration](https://github.com/kittybbit/vscode-ajsbutler/blob/main/.vscode/launch.json).
+`pnpm test` は本番用拡張機能バンドルを両方ビルドし、テストランナーをコンパイルして Web スモーク用フィクスチャをビルドする。その後、stable Desktop のコアスイート、VS Code 1.75.0 Desktop のスモークスイート、Web のスモークスイートを実行する。失敗すると以降の工程を中止する。`pnpm run test:ui` はアクセシビリティ用フィクスチャをビルドし、ローカル UI スイートおよびパッケージ化されたワークベンチの検査を実行する。CI ではこれらの UI 検査を実行しない。手動でブラウザー側をデバッグする場合は[リポジトリの起動構成](https://github.com/kittybbit/vscode-ajsbutler/blob/main/.vscode/launch.json)の `Launch Extension(web)` を使用する。
 
-The Desktop SDK downloads and launches stable VS Code without a manual executable, alias, or define wrapper. Desktop tests need a graphical session; on Linux, run the full recipe under Xvfb with `xvfb-run -a pnpm test`. First-time host and browser downloads need network access.
+Desktop SDK は手動で実行ファイル、エイリアス、define ラッパーを指定せずに stable VS Code をダウンロードして起動する。Desktop テストにはグラフィカルセッションが必要であり、Linux では `xvfb-run -a pnpm test` で Xvfb 配下の全手順を実行する。ホストとブラウザーの初回ダウンロードにはネットワーク接続が必要である。
 
-Desktop output marks host launch, suite-runner loading, initialization, test-file loading, case execution, and completion. Loading errors retain their original cause; failed cases and host failures return a nonzero exit. The full suite initializes compiled TypeScript aliases and development defines before loading test files.
+Desktop の出力はホスト起動、スイートランナーの読み込み、初期化、テストファイルの読み込み、ケースの実行と完了を示す。読み込みエラーは元の原因を保持し、ケース失敗やホスト障害は非ゼロの終了コードを返す。全スイートはテストファイルを読み込む前にコンパイル済み TypeScript のエイリアスと開発用 define を初期化する。
 
-The shared test Webpack configuration provides separate accessibility and Web smoke fixtures. The smoke source exports the host entry directly.
+共通のテスト用 Webpack 設定は、アクセシビリティ用と Web スモーク用に個別のフィクスチャを提供する。スモーク用ソースはホストのエントリーを直接エクスポートする。
 
-## Parser and ANTLR
+<a id="parser-and-antlr"></a>
 
-Normal builds and tests consume the committed generated parser files under `src/generate/parser`. When changing a grammar under `src/antlr/`, ANTLR options, or the generator version, run:
+## パーサーと ANTLR
+
+通常のビルドとテストは `src/generate/parser` 配下のコミット済み生成パーサーファイルを使用する。`src/antlr/` 配下の文法、ANTLR オプションまたはジェネレーターのバージョンを変更するときは次を実行する。
 
 ```sh
 pnpm run antlr4ts
 ```
 
-Review generated parser changes together with the grammar change. Do not regenerate parser artifacts for unrelated documentation work.
+生成パーサーの変更を文法の変更と併せてレビューする。無関係な文書作業でパーサー生成物を再生成しない。
 
-The repository contains reusable JP1/AJS definition fixtures under [sample/](https://github.com/kittybbit/vscode-ajsbutler/tree/main/sample). Prefer them over large ad hoc definitions when adding parser, normalization, unit-list, or flow-graph coverage.
+リポジトリの [sample/](https://github.com/kittybbit/vscode-ajsbutler/tree/main/sample) には再利用可能な JP1/AJS 定義のフィクスチャがある。パーサー、正規化、ユニット一覧またはフローグラフのテストを追加する際は、大規模なその場限りの定義より優先する。
 
-## Specification-Driven Development
+<a id="specification-driven-development"></a>
 
-Non-trivial changes follow the repository's Specification-Driven Development process. Read the [SDD policy and document roles](https://github.com/kittybbit/vscode-ajsbutler/blob/main/docs/specs/README.md) before creating or changing feature documents. Durable behavior contracts live in the [requirements use cases](https://github.com/kittybbit/vscode-ajsbutler/tree/main/docs/requirements/use-cases).
+## 仕様駆動開発
 
-The [repository rules in AGENTS.md](https://github.com/kittybbit/vscode-ajsbutler/blob/main/AGENTS.md) define architecture, VS Code compatibility, web support, telemetry, validation, and routing constraints. Do not duplicate those policies in a feature document or README.
+非自明な変更はリポジトリの仕様駆動開発（SDD）の手順に従う。機能文書の作成・変更前に [SDD ポリシーと文書の責務](https://github.com/kittybbit/vscode-ajsbutler/blob/main/docs/specs/README.md) を確認する。恒久的な動作契約は[要求事項のユースケース](https://github.com/kittybbit/vscode-ajsbutler/tree/main/docs/requirements/use-cases)に置く。
 
-## AI Agent guidance
+[AGENTS.md のリポジトリ規則](https://github.com/kittybbit/vscode-ajsbutler/blob/main/AGENTS.md)はアーキテクチャ、VS Code の互換性、Web 対応、テレメトリー、検証、委譲判断の制約を定義する。機能文書や README にこれらのポリシーを重複させない。
 
-AI-assisted repository work follows the same rules as human contributions. The [Copilot instructions](https://github.com/kittybbit/vscode-ajsbutler/blob/main/.github/copilot-instructions.md), [Codex agent definitions](https://github.com/kittybbit/vscode-ajsbutler/tree/main/.codex/agents), and [canonical agent skills](https://github.com/kittybbit/vscode-ajsbutler/tree/main/.agents/skills) provide the entry points for agent-specific procedures. Keep approval gates and scope decisions in the SDD documents owned by the repository process.
+<a id="ai-agent-guidance"></a>
 
-## Debugging and release
+## AI エージェントの利用指針
 
-For extension-host debugging, use the `Launch Extension` or `Launch Extension(web)` configurations in the [repository launch configuration](https://github.com/kittybbit/vscode-ajsbutler/blob/main/.vscode/launch.json). The ANTLR debug configuration is also defined there for grammar work.
+AI を利用したリポジトリ作業も人による貢献と同じ規則に従う。[Copilot の指示](https://github.com/kittybbit/vscode-ajsbutler/blob/main/.github/copilot-instructions.md)、[Codex のエージェント定義](https://github.com/kittybbit/vscode-ajsbutler/tree/main/.codex/agents)、[正式なエージェントスキル](https://github.com/kittybbit/vscode-ajsbutler/tree/main/.agents/skills)は、各エージェントの手順の入口となる。承認ゲートと範囲判断は、リポジトリの運用が責務を定めた SDD 文書に置く。
 
-Release preparation and Marketplace publication follow the [release-extension procedure](https://github.com/kittybbit/vscode-ajsbutler/blob/main/.agents/skills/release-extension/SKILL.md). It covers protected branches, version and tag checks, package inspection, validation, and publication approval. Do not publish a VSIX from an unreviewed working tree.
+<a id="debugging-and-release"></a>
 
-## Pull requests
+## デバッグとリリース
 
-Keep a pull request focused on one behavior or documentation boundary. Describe the user-facing effect, the checks you ran, desktop and web impact, compatibility impact, and any remaining risk. Do not commit generated packages, local credentials, or environment-specific data.
+拡張機能ホストのデバッグには [リポジトリの起動構成](https://github.com/kittybbit/vscode-ajsbutler/blob/main/.vscode/launch.json) にある `Launch Extension` または `Launch Extension(web)` を使用する。文法の作業で使用する ANTLR デバッグ構成もそこに定義している。
 
-<!-- markdownlint-enable MD013 -->
+リリースの準備と Marketplace への公開は [release-extension の手順](https://github.com/kittybbit/vscode-ajsbutler/blob/main/.agents/skills/release-extension/SKILL.md) に従う。保護ブランチ、バージョンとタグの確認、パッケージ検査、検証、公開承認を扱う。未レビューの作業ツリーから VSIX を公開しない。
+
+<a id="pull-requests"></a>
+
+## プルリクエスト
+
+PR は一つの動作または文書の境界に絞る。利用者向けの効果、実行した検査、Desktop と Web への影響、互換性への影響、残るリスクを記載する。生成パッケージ、ローカル認証情報、環境固有のデータをコミットしない。
+
+<!-- markdownlint-enable MD013 MD033 -->

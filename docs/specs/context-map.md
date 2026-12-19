@@ -1,22 +1,32 @@
-# Context Map
+<!-- markdownlint-disable MD033 -->
 
-## Core domain candidates
+# コンテキストマップ
 
-- AJS definition normalization
-- unit extraction
-- dependency interpretation
-- flow graph construction
+<a id="context-map"></a>
 
-## Supporting domains
+<a id="core-domain-candidates"></a>
 
-- CSV export
-- telemetry
-- VS Code command binding
-- webview state transfer
+## コアドメインの候補
 
-## External systems
+- AJS 定義の正規化
+- ユニットの抽出
+- 依存関係の解釈
+- フローグラフの構築
+
+<a id="supporting-domains"></a>
+
+## 支援ドメイン
+
+- CSV 出力
+- テレメトリー
+- VS Code のコマンド結合
+- Webview の状態転送
+
+<a id="external-systems"></a>
+
+## 外部システム
 
 - VS Code API
-- browser/webview runtime
-- ANTLR parser output
-- telemetry extension package
+- ブラウザー・Webview のランタイム
+- ANTLR のパーサー出力
+- テレメトリー拡張パッケージ

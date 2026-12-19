@@ -1,92 +1,92 @@
-# Use Cases
+<!-- markdownlint-disable MD033 -->
 
-This directory stores repository-level use-case requirements.
+# ユースケース
 
-Use this directory when the behavior being described is a stable product or
-application use case that may survive refactors of modules, adapters, or file
-layout.
+<a id="use-cases"></a>
 
-Current user and application use cases are grouped by behavior area:
+このディレクトリはリポジトリ全体のユースケース要求事項を格納する。
 
-Definition acquisition:
+記述する動作が、モジュール、アダプター、ファイル配置をリファクタリングしても
+有効な安定した製品または Application のユースケースである場合に使用する。
 
-- import AJS definition via WebAPI
+現在の利用者・Application のユースケースは動作領域別に分類する。
 
-Viewer and export behavior:
+定義取得
 
-- view unit list
-- build flow graph
-- explore flow graph
-- show unit definition
-- export unit list CSV
-- diagnose AJS definition
-- show parameter hover
-- navigate between unit list and flow graph
+- WebAPI による AJS 定義のインポート
 
-Comparison and reporting:
+ビューアーと出力の動作
 
-- build semantic diff
-- compare AJS definitions
-- present semantic diff report
+- ユニット一覧の表示
+- フローグラフの構築
+- フローグラフの探索
+- ユニット定義の表示
+- ユニット一覧の CSV 出力
+- AJS 定義の診断
+- パラメーターホバーの表示
+- ユニット一覧とフローグラフの間の移動
 
-Shared JP1/AJS meaning belongs in
-[`domain-rules/`](../domain-rules/README.md). Privacy, quality, and operational
-policy belongs in [`cross-cutting/`](../cross-cutting/README.md). Future design
-decisions belong in `docs/specs/roadmap.md` or a focused feature specification,
-not in this directory.
+比較とレポート
 
-Do not use this directory as a task log or implementation notebook.
-That belongs in `docs/specs/`.
+- 意味差分の構築
+- AJS 定義の比較
+- 意味差分レポートの表示
 
-## How To Use It
+共通の JP1/AJS の意味は [`domain-rules/`](../domain-rules/README.md)、
+プライバシー、品質、運用ポリシーは [`cross-cutting/`](../cross-cutting/README.md) に置く。
+将来の設計判断は `docs/specs/roadmap.md` または範囲を限定した機能仕様書に置く。
+タスクログや実装メモは `docs/specs/` に置く。
 
-1. Start from `_template.md`.
-2. Create or update one `uc-*.md` file per use case, using hyphenated
-   filenames such as `uc-explore-flow-graph.md`.
-3. Write the use case in terms of trigger, inputs, outputs, rules, and
-   acceptance notes.
-4. Keep UI framework details, VS Code adapter details, and file-level refactor
-   steps out of the use case unless they are part of the behavior contract.
-5. Use Gherkin scenarios only when they clarify behavior contracts. Keep
-   `Rules` for invariant constraints and remove `Acceptance Notes` that merely
-   repeat the same scenario.
-6. When implementation changes but the behavior contract does not, update
-   `docs/specs/` and leave the use-case file stable.
-7. When the actual behavior contract changes, update the use-case file first,
-   then align feature specs, feature tasks, tests, and code.
+<a id="how-to-use-it"></a>
 
-## Relationship To `docs/specs/`
+## 利用方法
+
+1. `_template.md` から開始する。
+2. ユースケースごとに `uc-explore-flow-graph.md` のようなハイフン区切りの
+   `uc-*.md` ファイルを一つ作成または更新する。
+3. 発生契機、入力、出力、規則、受入時の注記の観点でユースケースを記述する。
+4. UI フレームワーク、VS Code アダプターの詳細、ファイル単位のリファクタリング手順は、
+   動作契約の一部となる場合を除きユースケースに含めない。
+5. Gherkin シナリオは動作契約を明確にする場合のみ使用する。
+   `Rules`（規則）は不変条件に用い、同じシナリオを単に繰り返す `Acceptance Notes`
+   （受入時の注記）は削除する。
+6. 実装を変更しても動作契約が変わらない場合は `docs/specs/` を更新し、
+   ユースケースファイルを維持する。
+7. 実際の動作契約が変わる場合はユースケースファイルを最初に更新し、
+   機能仕様、機能タスク、テスト、コードを整合させる。
+
+<a id="relationship-to-docsspecs"></a>
+
+## `docs/specs/` との関係
 
 - `docs/requirements/use-cases/`
-  Repository-level behavior contract.
+  リポジトリ全体の動作契約。
 - `docs/requirements/domain-rules/`
-  Shared normative JP1/AJS meaning consumed by multiple use cases.
+  複数のユースケースが利用する共通の規範的な JP1/AJS の意味。
 - `docs/requirements/cross-cutting/`
-  Durable quality, privacy, and operational requirements.
+  恒久的な品質、プライバシー、運用の要求事項。
 - `docs/specs/features/<feature>/SPECS.md`
-  Feature-local implementation requirements and boundary decisions.
+  機能固有の実装要件と境界の判断。
 - `docs/specs/features/<feature>/TASKS.md`
-  Feature implementation-slice plan, approval state, validation, risks, and
-  feature exit readiness.
+  機能実装スライスの計画、承認状態、検証、リスク、終了準備。
 - `docs/specs/features/<feature>/TRACEABILITY.md`
-  Mapping from use case or requirement through `SPECS.md`, implementation
-  slice, and test or validation when required.
+  必要な場合のユースケース・要求事項から `SPECS.md`、実装スライス、テスト・検証への対応。
 - `docs/specs/roadmap.md`
-  Unfinished repository-level future work and entry conditions.
+  リポジトリ全体の未完了の将来作業と開始条件。
 
-## Decision Rule
+<a id="decision-rule"></a>
 
-Ask two questions:
+## 判断規則
 
-1. Is this describing user-visible or application-visible behavior that should
-   remain true even if the code structure changes?
-   If yes, it belongs in a use-case file.
-2. Is this describing how the current branch will implement, sequence, or
-   validate the change?
-   If yes, it belongs in the selected feature's `TASKS.md`, not here. Resolve
-   the selected feature using `docs/specs/README.md`; inherited feature folders
-   do not become active by presence alone.
+次の二つの質問で判断する。
 
-If the behavior is shared domain meaning rather than a triggered workflow, it
-belongs in `domain-rules/`. If it constrains multiple workflows as a quality,
-privacy, security, or operational policy, it belongs in `cross-cutting/`.
+1. コード構造が変わっても維持する必要のある、利用者または Application が観測可能な
+   動作を記述しているか。該当する場合はユースケースファイルに置く。
+2. 現在のブランチで変更をどのように実装、順序付け、検証するかを記述しているか。
+   該当する場合は選択機能の `TASKS.md` に置く。
+   対象機能は `docs/specs/README.md` に従って解決し、
+   継承機能フォルダーの存在だけから作業中機能とみなさない。
+
+利用者が開始する作業手順ではなく共通ドメインの意味である場合は `domain-rules/` に置く。
+品質、プライバシー、セキュリティ、運用ポリシーとして複数の作業手順を制約する場合は
+`cross-cutting/` に置く。

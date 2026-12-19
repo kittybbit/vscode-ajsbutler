@@ -1,81 +1,93 @@
-# UC: Show Unit Definition
+<!-- markdownlint-disable MD033 -->
 
-## Goal
+# UC: ユニット定義の表示
 
-Show unit-definition details and command text for a selected JP1/AJS unit
-without coupling the presentation content directly to parser-adjacent wrapper
-objects.
+<a id="uc-show-unit-definition"></a>
 
-## Trigger
+<a id="goal"></a>
 
-- the user selects a unit in the table view and opens definition details from
-  the list detail pane
-- the user clicks the unit-definition action in the flow view
+## 目的
 
-## Inputs
+選択された JP1/AJS ユニットの定義詳細とコマンドテキストを表示し、
+表示内容をパーサーに近いラッパーオブジェクトと直接結合しないようにする。
 
-- selected unit identity
-- normalized unit data needed to render raw parameter text and command text
+<a id="trigger"></a>
 
-## Outputs
+## 発生契機
 
-- presentation DTO containing raw parameter text
-- presentation DTO containing command text derived from the selected unit path
-- structured command builder definitions when supported commands expose
-  user-selectable options
+- 利用者がテーブルビューでユニットを選択し、一覧の詳細ペインから定義詳細を開く。
+- 利用者がフロービューのユニット定義アクションをクリックする。
 
-## Rules
+<a id="inputs"></a>
 
-- the definition presentation input uses stable application-facing data rather
-  than parser-adjacent or presentation-specific objects
-- table and flow views should be able to open the same definition content for
-  the same selected unit
-- platform-specific dialog rendering stays in presentation code
-- supported `ajs` commands follow the shared
-  [Generate AJS Commands](../domain-rules/generate-ajs-commands.md) contract
-  rather than being assembled directly in presentation components
-- command support stays aligned with the JP1/AJS3 version 13 command-reference
-  contract
+## 入力
 
-## Behavioral Scenarios (Gherkin)
+- 選択ユニットの識別情報
+- 生のパラメーターテキストとコマンドテキストの描画に必要な正規化ユニットデータ
+
+<a id="outputs"></a>
+
+## 出力
+
+- 生のパラメーターテキストを含む表示 DTO
+- 選択ユニットのパスに由来するコマンドテキストを含む表示 DTO
+- 対応コマンドが利用者選択可能なオプションを公開する場合は構造化コマンドビルダー定義
+
+<a id="rules"></a>
+
+## 規則
+
+- 定義の表示用入力には Application 向けの安定したデータを使用し、
+  パーサーに近いオブジェクトや表示固有のオブジェクトには依存しない。
+- テーブルとフローのビューは同じ選択ユニットに対し同じ定義内容を開けるようにする。
+- プラットフォーム固有のダイアログ描画は Presentation コードに置く。
+- 対応する `ajs` コマンドは共通の [AJS コマンドの生成](../domain-rules/generate-ajs-commands.md)
+  契約に従い、表示コンポーネントで直接組み立てない。
+- コマンド対応は JP1/AJS3 Version 13 のコマンドリファレンス契約に準拠した状態にする。
+
+<a id="behavioral-scenarios-gherkin"></a>
+
+## 動作シナリオ（Gherkin）
 
 ```gherkin
-Feature: Show unit definition
+Feature: ユニット定義の表示
 
-Scenario: Table and flow views show the same unit definition
-  Given the same selected JP1/AJS unit in table and flow contexts
-  When unit-definition details are requested
-  Then both viewers receive the same raw parameter text
+Scenario: テーブルビューとフロービューは同じユニット定義を表示する
+  Given テーブルとフローの文脈で同一の選択された JP1/AJS ユニット
+  When ユニット定義の詳細を要求する
+  Then 両ビューアーは同じ生のパラメーターテキストを受け取る
 
-Scenario: Table selection opens definition details from the list pane
-  Given a selected JP1/AJS unit in the table view
-  When the selected-unit detail pane is displayed
-  Then the pane exposes an action for application-provided unit-definition content
-  And table row actions do not need to reconstruct parser wrapper objects
+Scenario: テーブル選択によって一覧のペインから定義詳細を開く
+  Given テーブルビューで選択された JP1/AJS ユニット
+  When 選択ユニットの詳細ペインを表示する
+  Then ペインは Application が提供するユニット定義内容へのアクションを提供する
+  And テーブル行のアクションはパーサーのラッパーオブジェクトを再構築する必要がない
 
-Scenario: Command text uses the selected unit path
-  Given a selected JP1/AJS unit with an absolute path
-  When unit-definition details are requested
-  Then command text is derived from that selected unit path
+Scenario: コマンドテキストは選択ユニットのパスを使用する
+  Given 絶対パスを持つ選択された JP1/AJS ユニット
+  When ユニット定義の詳細を要求する
+  Then コマンドテキストは当該選択ユニットのパスから生成される
 
-Scenario: Supported commands expose builder definitions
-  Given a selected JP1/AJS unit with supported command options
-  When unit-definition details are requested
-  Then structured command builder definitions are returned for presentation
-  And command text can be generated from selected builder values
+Scenario: 対応コマンドはビルダー定義を公開する
+  Given 対応コマンドオプションを持つ選択された JP1/AJS ユニット
+  When ユニット定義の詳細を要求する
+  Then 表示用の構造化コマンドビルダー定義が返る
+  And 選択したビルダーの値からコマンドテキストを生成できる
 
-Scenario: Opening definition details preserves flow navigation
-  Given a selected unit in the flow view
-  When unit-definition details are opened
-  Then current flow-navigation behavior is unchanged
+Scenario: 定義詳細を開いてもフローのナビゲーションを維持する
+  Given フロービューで選択されたユニット
+  When ユニット定義の詳細を開く
+  Then 現在のフローナビゲーション動作は変わらない
 ```
 
-## Acceptance Notes
+<a id="acceptance-notes"></a>
 
-- unit-definition presentation content can be extracted without forcing a
-  broader table or flow rewrite
+## 受入時の注記
 
-## Risks Or Edge Cases
+- ユニット定義の表示内容はテーブルやフローの広範な書き換えを強いることなく抽出できる。
 
-- raw parameter text must preserve the current key/value ordering expected by
-  users
+<a id="risks-or-edge-cases"></a>
+
+## リスクまたは境界ケース
+
+- 生のパラメーターテキストは利用者が期待する現在のキー・値の順序を維持する必要がある。

@@ -1,217 +1,213 @@
-# UC: Navigate Between Unit List And Flow Graph
+<!-- markdownlint-disable MD033 -->
 
-## Goal
+# UC: ユニット一覧とフローグラフ間の移動
 
-Let users move between unit list and flow graph, keep search consistent across
-modes, and focus a selected unit's relationships in Flow when available,
-including switching modes in one Unified Viewer panel.
+<a id="uc-navigate-between-unit-list-and-flow-graph"></a>
 
-## Trigger
+<a id="goal"></a>
 
-- the user invokes a jump action from the unit-list for a selected unit
-- the user invokes a jump action from the flow-graph for a selected unit
-- the user switches modes in the Unified Viewer
-- the user searches or navigates between search results
-- the user opens relationship focus from a selected unit in Unified Viewer List
+## 目的
 
-## Inputs
+利用者がユニット一覧とフローグラフ間を移動し、モード間で検索を一貫して保持し、
+利用可能な場合は選択ユニットの関連を Flow で強調できるようにする。
+Unified Viewer の一つのパネル内でのモード切り替えも含む。
 
-- selected unit identity
-- current document or definition context
-- availability of the counterpart viewer and target unit scope
-- current mode and display context when switching in a Unified Viewer panel
-- search query, ordered matches, and current result for the loaded definition
-- the selected unit and current Flow graph availability for relationship focus
+<a id="trigger"></a>
 
-## Outputs
+## 発生契機
 
-- the counterpart viewer opens or focuses the corresponding unit, or the
-  Unified Viewer switches modes in the same panel
-- the current query, ordered results, and current match, or a cleared result
-  state when the loaded definition is unavailable
-- the destination reveals the requested unit when available, or provides an
-  unavailable notice when it cannot
-- relationship focus in Flow for the exact selected List unit when available
+- 利用者がユニット一覧で選択したユニットのジャンプ操作を実行する。
+- 利用者がフローグラフで選択したユニットのジャンプ操作を実行する。
+- 利用者が Unified Viewer のモードを切り替える。
+- 利用者が検索する、または検索結果間を移動する。
+- 利用者が Unified Viewer の List で選択ユニットの関連フォーカスを開く。
 
-## Rules
+<a id="inputs"></a>
 
-- navigation must be based on stable unit identity or path, not transient UI
-  row or graph-node implementation details
-- list and flow viewers should not require direct imports of each other's
-  internal component state
-- desktop and web hosts should be able to use the same application-facing
-  navigation contract
-- navigation may be offered only when the counterpart view exists for the same
-  document context
-- if navigation changes the visible graph bounds or selected row, the target
-  viewer should preserve its normal focus and fit behavior
-- switching between List and Flow in the Unified Viewer should keep each mode's
-  applicable display context for the live panel
-- flow-to-unit-list and unit-list-to-flow navigation should open the counterpart
-  viewer when it is available for the same document but not already open, then
-  reveal the target unit after the viewer is ready
-- when unit-list-to-flow navigation starts from a job group, the target flow
-  viewer should resolve the active flow scope to a descendant root jobnet while
-  still revealing or highlighting the original job group when possible
-- List and Flow search the same loaded definition. Literal search is the
-  default: trim the query and match a case-insensitive substring in unit name,
-  absolute path, comment, or definition parameter value. Regular-expression
-  mode uses ECMAScript pattern source as entered, including case, escapes, and
-  meaningful whitespace, with fixed case-insensitive Unicode (`iu`) matching.
-  Users enter no slash delimiters or separate flags
-- evaluate each unit name, absolute path, comment, and definition parameter
-  value individually against its source text in either mode. Return one result
-  per absolute path in definition pre-order, independent of visible List
-  columns, sort or filters, and current Flow scope
-- the selected mode applies on submission. Changing mode cancels a pending
-  search and clears its submitted results, cursor, and feedback while
-  preserving the input draft
-- a new successful search starts at the first result; next and previous wrap
-  through the same ordered results. Clearing search removes the input, results,
-  and feedback while retaining the selected mode; submitting empty input also
-  clears the search
-- an invalid pattern keeps its input, selected mode, and viewer context while
-  showing localized feedback announced to assistive technology. It clears the
-  match count and current match and disables result navigation; this state is
-  distinct from a valid search with no matches. A later successful submission
-  restores normal result navigation
-- while a regular-expression search is pending, keep the viewer usable so users
-  can edit or clear the input and switch views. Publish or reveal results only
-  for the current search and accepted definition. Superseded searches or
-  definitions cannot publish results or trigger a reveal
-- pattern and field limits or an expired search deadline show localized
-  failure feedback without publishing partial results. An unavailable worker
-  has separate localized feedback. Users can clear, retry, change the pattern,
-  or return to literal search
-- at narrow widths, keep the query field usable and the mode toggle, result
-  count, and actions visible, reachable, and distinct. Keep keyboard operation
-  and visible focus usable, and let Previous and Next activate independently
-  while preserving search navigation behavior
-- the Unified Viewer keeps one query and result cursor across List and Flow
-  mode switches; switching does not advance that cursor. Next and Previous
-  advance it explicitly. Separately opened List and Flow viewers each keep
-  their own search session
-- on an accepted definition refresh, rerun the submitted search without moving
-  focus, retaining the current path when it still matches and otherwise
-  selecting the first remaining result or clearing the cursor. If the loaded
-  definition becomes unavailable, remove results while keeping the input and
-  selected mode
-- when switching modes in the Unified Viewer, reveal the current search result
-  if one exists; otherwise use the selected unit in the active mode. If the
-  destination is available but cannot reveal that target, notify the user and
-  keep mode switching and search navigation usable without focusing a
-  substitute. If the destination mode itself is unavailable, keep the current
-  mode and announce that state
-- navigating to a Flow search result in the active scope centers that unit
-  without changing zoom. A result in another scope uses the existing Flow scope
-  transition to reveal that unit. Editing the query without submitting or
-  navigating to a result does not change Flow scope
-- from a selected unit's details in Unified Viewer List, relationship focus
-  switches to Flow, reveals the exact selected unit, and enables the existing
-  graph relationship emphasis while preserving the search session. If Flow is
-  unavailable or the exact unit cannot be rendered, announce the failure and
-  do not focus another unit
-- ignore a pending relationship-focus request when its document revision is
-  no longer current, Flow is deactivated, or newer navigation supersedes it;
-  enable focus only after the exact graph node is present
+## 入力
 
-## Behavioral Scenarios (Gherkin)
+- 選択ユニットの識別情報
+- 現在の文書または定義コンテキスト
+- 対応ビューアーと対象ユニット範囲の利用可否
+- Unified Viewer パネル内で切り替える場合の現在モードと表示コンテキスト
+- 読み込まれた定義の検索クエリー、順序付けられた一致項目、現在の結果
+- 関連フォーカスのための選択ユニットと現在の Flow グラフの利用可否
+
+<a id="outputs"></a>
+
+## 出力
+
+- 対応ビューアーが該当ユニットを開くまたはフォーカスする。
+  あるいは Unified Viewer が同じパネル内でモードを切り替える。
+- 現在のクエリー、順序付けられた結果、現在の一致項目。
+  または読み込み済み定義が利用不能な場合に結果をクリアした状態
+- 利用可能な場合、移動先が要求ユニットを表示する。表示できない場合は利用不能の通知を提供する。
+- 利用可能な場合、List で正確に選択されたユニットへの Flow の関連フォーカス
+
+<a id="rules"></a>
+
+## 規則
+
+- ナビゲーションは安定したユニット識別情報またはパスを基準とし、
+  一時的な UI 行やグラフノードの実装詳細に依存しない。
+- 一覧とフローのビューアーは互いの内部コンポーネント状態を直接インポートする必要がない。
+- Desktop と Web ホストは同じ Application 向けナビゲーション契約を使用できるようにする。
+- 同じ文書コンテキストに対応ビューが存在する場合にのみナビゲーションを提供できる。
+- ナビゲーションによって表示グラフの境界や選択行が変わる場合、移動先ビューアーは通常の
+  フォーカスと収容動作を維持する。
+- Unified Viewer の List と Flow 間で切り替える場合、作業中パネルの各モードの該当する表示コンテキストを保持する。
+- フローからユニット一覧、ユニット一覧からフローのナビゲーションにおいて、
+  同じ文書で対応ビューアーが利用可能だがまだ開いていない場合は開き、準備完了後に対象ユニットを表示する。
+- ジョブグループからユニット一覧・フロー間の移動を開始した場合、移動先フロービューアーは
+  アクティブなフロー範囲を配下ルートジョブネットに解決し、可能な場合は元のジョブグループを表示または強調する。
+- List と Flow は同じ読み込み済み定義を検索する。リテラル検索が既定であり、クエリーをトリムし、
+  ユニット名、絶対パス、コメント、定義パラメーター値のいずれかで大文字・小文字を区別しない部分一致を行う。
+  正規表現モードは入力された大文字・小文字、エスケープ、有意な空白を含む ECMAScript のパターンソースを
+  そのまま使用し、大文字・小文字を区別しない Unicode（`iu`）固定指定で照合する。
+  利用者はスラッシュ区切りや個別のフラグを入力しない。
+- 両モードとも各ユニット名、絶対パス、コメント、定義パラメーター値を元のテキストと個別に比較する。
+  表示中の List の列、ソート・フィルター、現在の Flow 範囲に依存せず、
+  定義の先行順で絶対パスごとに一結果を返す。
+- 選択モードは検索確定時に適用する。モード変更は保留中の検索をキャンセルし、
+  入力途中の内容を保持する一方で確定済み結果、カーソル、フィードバックをクリアする。
+- 新しい検索が成功すると最初の結果から始まり、次・前は同じ順序の結果を循環する。
+  検索をクリアすると選択モードを保持したまま入力、結果、フィードバックを削除する。
+  空入力の確定でも検索をクリアする。
+- 不正パターンでは入力、選択モード、ビューアーのコンテキストを維持し、
+  支援技術に通知するローカライズされたフィードバックを表示する。
+  一致件数と現在の一致項目をクリアし、結果の移動を無効化する。
+  この状態は有効な検索で一致がない場合と区別する。後続の成功した確定で通常の結果移動を復元する。
+- 正規表現検索の保留中もビューアーを利用可能にして入力の編集・クリアとビュー切り替えを許容する。
+  現行の検索と受理済み定義に関する結果だけを公開・表示する。
+  後続処理によって置き換えられた検索や定義は結果を公開したり表示を発生させたりできない。
+- パターンやフィールドの制限、検索の期限超過では部分結果を公開せずローカライズされた
+  失敗フィードバックを表示する。ワーカーが利用不能の場合は別のローカライズされたフィードバックを用いる。
+  利用者はクリア、再試行、パターン変更、リテラル検索への復帰ができる。
+- 狭い幅でもクエリーフィールドを使用可能にし、モード切り替え、結果件数、操作を見える状態に保ち、
+  到達可能かつ区別可能とする。キーボード操作と視認できるフォーカスを利用可能にし、
+  検索結果の移動動作を維持しながら Previous と Next を独立して実行できるようにする。
+- Unified Viewer は List と Flow の切り替え間で一つのクエリーと結果カーソルを保持し、
+  切り替えによってカーソルを進めない。Next と Previous は明示的に進める。
+  個別に開いた List と Flow はそれぞれの検索セッションを保持する。
+- 定義の更新を受理したらフォーカスを移さず確定済み検索を再実行し、現在のパスが引き続き一致すれば保持し、
+  一致しなければ残る最初の結果を選択するかカーソルをクリアする。
+  読み込み済み定義が利用不能になった場合、入力と選択モードを保持して結果を削除する。
+- Unified Viewer でモードを切り替える際、現在の検索結果があればそれを表示し、
+  ない場合は作業中モードの選択ユニットを使用する。
+  移動先が利用可能でも対象を表示できない場合、利用者に通知し、
+  代替ユニットにフォーカスせずモード切り替えと検索結果移動を利用可能なまま保持する。
+  移動先のモード自体が利用不能の場合は現行モードを保持し、その状態を通知する。
+- アクティブ範囲内の Flow 検索結果への移動はズームを変えずに当該ユニットを中央に配置する。
+  別の範囲の結果は既存の Flow 範囲遷移を使用して該当ユニットを表示する。
+  確定や結果移動なしにクエリーを編集しても Flow 範囲を変えない。
+- Unified Viewer の List の選択ユニット詳細から関連フォーカスを開くと、Flow に切り替え、
+  正確な選択ユニットを表示して既存のグラフ関連強調を有効にし、検索セッションを維持する。
+  Flow が利用不能または正確なユニットを描画できない場合、失敗を通知して別のユニットにフォーカスしない。
+- 文書リビジョンが現行でなくなった場合、Flow が無効化された場合、または新しいナビゲーションに
+  置き換えられた場合は、保留中の関連フォーカス要求を無視する。
+  正確なグラフノードが存在した後のみフォーカスを有効にする。
+
+<a id="behavioral-scenarios-gherkin"></a>
+
+## 動作シナリオ（Gherkin）
 
 ```gherkin
-Feature: Navigate between unit list and flow graph
+Feature: ユニット一覧とフローグラフ間の移動
 
-Scenario: Jump from unit list to matching flow scope
-  Given a selected unit in the unit-list viewer
-  And a flow graph can be built for the same document context
-  When the user invokes jump to flow graph
-  Then the flow graph opens or focuses the matching unit scope
+Scenario: ユニット一覧から一致するフロー範囲にジャンプする
+  Given ユニット一覧ビューアーで選択したユニット
+  And 同じ文書コンテキストのフローグラフを構築できる
+  When 利用者がフローグラフへのジャンプを実行する
+  Then フローグラフが一致するユニット範囲を開くかフォーカスする
 
-Scenario: Jump from a job group to a root-jobnet flow scope
-  Given a selected job group in the unit-list viewer
-  And the job group has a descendant root jobnet
-  When the user invokes jump to flow graph
-  Then the flow graph opens or focuses that root-jobnet scope
-  And the original job group remains the revealed target when possible
+Scenario: ジョブグループからルートジョブネットのフロー範囲にジャンプする
+  Given ユニット一覧ビューアーで選択したジョブグループ
+  And ジョブグループの配下にルートジョブネットがある
+  When 利用者がフローグラフへのジャンプを実行する
+  Then フローグラフが当該ルートジョブネット範囲を開くかフォーカスする
+  And 可能な場合は元のジョブグループを表示対象として保持する
 
-Scenario: Jump from flow graph to matching unit row
-  Given a selected unit in the flow-graph viewer
-  And a unit-list view can be built for the same document context
-  When the user invokes jump to unit list
-  Then the unit-list viewer opens or focuses the matching unit row
+Scenario: フローグラフから一致するユニット行にジャンプする
+  Given フローグラフビューアーで選択したユニット
+  And 同じ文書コンテキストのユニット一覧ビューを構築できる
+  When 利用者がユニット一覧へのジャンプを実行する
+  Then ユニット一覧ビューアーが一致するユニット行を開くかフォーカスする
 
-Scenario: Switch modes in the Unified Viewer
-  Given a JP1/AJS definition is open in the Unified Viewer
-  And a unit is selected in List
-  And no search result is current
-  When the user switches to Flow
-  Then the same panel shows Flow for the same definition
-  And the selected unit is the reveal target when available
-  When the user switches back to List
-  Then List retains its applicable display context
+Scenario: Unified Viewer でモードを切り替える
+  Given Unified Viewer で JP1/AJS 定義を開いている
+  And List でユニットを選択している
+  And 現在の検索結果がない
+  When 利用者が Flow に切り替える
+  Then 同じパネルで同じ定義の Flow を表示する
+  And 利用可能な場合は選択ユニットが表示対象となる
+  When 利用者が List に切り戻す
+  Then List は該当する表示コンテキストを維持する
 
-Scenario: Counterpart viewer is unavailable
-  Given a selected unit in one viewer
-  And the counterpart viewer cannot be opened for that context
-  When the user invokes cross-view navigation
-  Then the current viewer state remains stable
-  And the action fails predictably
+Scenario: 対応ビューアーが利用不能である
+  Given 一方のビューアーで選択したユニット
+  And そのコンテキストで対応ビューアーを開けない
+  When 利用者がビュー間のナビゲーションを実行する
+  Then 現在のビューアー状態を安定したまま維持する
+  And 操作は予測可能な形で失敗する
 
-Scenario: Unified search remains available across modes
-  Given a loaded definition and search results in the Unified Viewer
-  And one result is current
-  When the user switches between List and Flow
-  Then the query, result count, and current match remain unchanged
-  And the destination first tries to reveal the current result
-  And switching modes does not advance the result cursor
-  And separately opened List and Flow viewers keep independent search sessions
+Scenario: Unified Viewer の検索はモード間で利用可能である
+  Given Unified Viewer の読み込み済み定義と検索結果
+  And 一つの結果が現在指定されている
+  When 利用者が List と Flow を切り替える
+  Then クエリー、結果件数、現在の一致項目は変わらない
+  And 移動先はまず現在の結果を表示しようとする
+  And モード切り替えでは結果カーソルを進めない
+  And 個別に開いた List と Flow は独立した検索セッションを保持する
 
-Scenario: Search navigation advances the current result
-  Given multiple results for the current query
-  When the user navigates to the next result
-  Then the current result advances in definition pre-order and wraps at the end
+Scenario: 検索のナビゲーションは現在の結果を進める
+  Given 現在のクエリーに複数の結果がある
+  When 利用者が次の結果に移動する
+  Then 現在の結果は定義の先行順で進み、最後で先頭に戻る
 
-Scenario: Mode switch reports an unavailable target and remains usable
-  Given a destination mode is available but cannot reveal the current target
-  When the user switches modes
-  Then the destination mode opens and reports that the target is unavailable
-  And the query and current search result remain unchanged
-  And the user can continue switching modes and navigating search results
-  And a substitute unit is not focused
+Scenario: モード切り替えで利用不能な対象を報告し利用可能な状態を保つ
+  Given 移動先モードは利用可能だが現在の対象を表示できない
+  When 利用者がモードを切り替える
+  Then 移動先モードを開き対象が利用不能であることを報告する
+  And クエリーと現在の検索結果は変わらない
+  And 利用者はモードの切り替えと検索結果の移動を続けられる
+  And 代替ユニットをフォーカスしない
 
-Scenario: A List filter hides the current search result
-  Given a current search result is excluded by the active List filters
-  And the List mode is available
-  When the user switches from Flow to List
-  Then List opens and reports that the current result cannot be revealed
-  And the query and current result remain unchanged
-  And no substitute unit is focused
-  And the user can continue navigating search results and switching modes
+Scenario: List フィルターが現在の検索結果を非表示にする
+  Given 作業中の List フィルターが現在の検索結果を除外している
+  And List モードは利用可能
+  When 利用者が Flow から List に切り替える
+  Then List を開き現在の結果を表示できないことを報告する
+  And クエリーと現在の結果は変わらない
+  And 代替ユニットをフォーカスしない
+  And 利用者は検索結果の移動とモード切り替えを続けられる
 
-Scenario: Relationship focus opens the exact List selection in Flow
-  Given a selected unit in Unified Viewer List that has a renderable Flow node
-  And a search query is active
-  When the user opens relationship focus from the unit details
-  Then Flow reveals that exact unit and enables its existing relationship focus
-  And the query and current search result remain available
-  And unrelated graph nodes and edges remain visible with weaker emphasis
+Scenario: 関連フォーカスは Flow で正確な List 選択ユニットを開く
+  Given Unified Viewer の List で描画可能な Flow ノードを持つユニットを選択している
+  And 検索クエリーが有効である
+  When 利用者がユニット詳細から関連フォーカスを開く
+  Then Flow は正確なユニットを表示して既存の関連フォーカスを有効にする
+  And クエリーと現在の検索結果は利用可能なままとなる
+  And 無関係なグラフノードとエッジは弱い強調で表示されたままとなる
 
-Scenario: Relationship focus cannot substitute a different Flow unit
-  Given a selected unit in Unified Viewer List that cannot be rendered in Flow
-  When the user opens relationship focus from the unit details
-  Then the viewer reports that relationship focus is unavailable
-  And it does not enable focus on a different unit
+Scenario: 関連フォーカスは別の Flow ユニットで代用できない
+  Given Unified Viewer の List で Flow では描画できないユニットを選択している
+  When 利用者がユニット詳細から関連フォーカスを開く
+  Then ビューアーは関連フォーカスが利用不能であることを報告する
+  And 別のユニットのフォーカスを有効にしない
 ```
 
-## Acceptance Notes
+<a id="acceptance-notes"></a>
 
-- navigation uses stable application-facing identity without reconstructing
-  parser-adjacent or presentation-specific objects
+## 受入時の注記
 
-## Risks Or Edge Cases
+- ナビゲーションはパーサーに近いオブジェクトや表示固有のオブジェクトを再構築せず、
+  Application 向けの安定した識別情報を使用する。
 
-- some units might not have a meaningful flow scope or list row under the same
-  presentation rules
-- navigation semantics can drift if unit identity differs between list and flow
-  DTO mappings
-- a job group with no descendant root jobnet cannot produce a meaningful flow
-  scope without a separate job-group layout behavior decision
+<a id="risks-or-edge-cases"></a>
+
+## リスクまたは境界ケース
+
+- 一部のユニットは同じ表示規則の下で有意義なフロー範囲や一覧行を持たない可能性がある。
+- 一覧とフローの DTO 対応付けでユニット識別情報が異なるとナビゲーションの意味が変わり得る。
+- 配下にルートジョブネットのないジョブグループは、別のジョブグループ配置動作を判断しない限り
+  有意義なフロー範囲を生成できない。

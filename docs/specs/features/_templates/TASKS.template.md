@@ -1,85 +1,99 @@
-# Feature Tasks: {{Feature name}}
+<!-- markdownlint-disable MD033 -->
 
-## Agent Brief
+# 機能タスク: {{Feature name}}
 
-- Purpose: {{intended observable result and slice acceptance reference}}
-- Active or approved slice: {{slice and lifecycle state}}
-- Decision context: {{relevant SPECS/TASKS sections for the approved scope,
+<a id="agent-brief"></a>
+
+## エージェントへの要点
+
+- 目的: {{intended observable result and slice acceptance reference}}
+- 作業中または承認済みのスライス: {{slice and lifecycle state}}
+- 判断の文脈: {{relevant SPECS/TASKS sections for the approved scope,
   behavior contract and reusable evidence; add supporting sections only as needed}}
-- Validate: use the active slice's checks below.
-- Constraints / next decision: {{scope boundary and next gate}}
+- 検証: 以下の作業中スライスの検査を使用する。
+- 制約・次の判断: {{scope boundary and next gate}}
 
-## Current state
+<a id="current-state"></a>
 
-- Lifecycle state: {{state from the SDD Lifecycle State Contract}}
-- Next decision / blocker: {{next gate or missing decision; none if absent}}
-- Gate evidence: {{review verdict and identity, approval and commit references}}
+## 現在の状態
 
-Apply the [Lifecycle State Contract](../../README.md#lifecycle-state-contract).
+- ライフサイクル状態: {{state from the SDD Lifecycle State Contract}}
+- 次の判断・作業不能の理由: {{next gate or missing decision; none if absent}}
+- ゲートの証跡: {{review verdict and identity, approval and commit references}}
 
-## Native Stack References
+[ライフサイクル状態契約](../../README.md#lifecycle-state-contract)を適用する。
 
-- Feature PRs / target: {{ordered slice PR references and target branch}}
-- Final feature identity: {{complete head and closure patch reference}}
-- Feature Exit handoff: {{durable edits, exact feature-document removal paths,
+<a id="native-stack-references"></a>
+
+## 標準スタックの参照
+
+- 機能の PR・対象: {{ordered slice PR references and target branch}}
+- 最終機能の識別情報: {{complete head and closure patch reference}}
+- Feature Exit の引き継ぎ: {{durable edits, exact feature-document removal paths,
   and approval/review/validation references for the top-layer PR}}
 
-Apply [native stacks](../../README.md#github-standard-stacked-pull-requests).
-Keep these as references in the existing plan, not a separate stack state.
-Record closure and merge results in the top-layer PR.
+[標準スタック](../../README.md#github-standard-stacked-pull-requests)を適用する。
+既存計画に参照情報として保持し、スタック用の別の状態を作成しない。
+終了とマージの結果は最上層の PR に記録する。
 
-## Human Approval
+<a id="human-approval"></a>
 
-- Status: Pending | Approved
-- Approved at: {{none or approval result}}
-- Approved scope: {{exact slice boundary}}
-- Approved paths: {{explicit product paths and needed validation-support paths}}
+## 人による承認
 
-Apply [Human Approval](../../README.md#human-approval) and the
-[approval-gated commit policy](../../README.md#approval-gated-commit-policy).
+- 状態: Pending | Approved
+- 承認時点: {{none or approval result}}
+- 承認範囲: {{exact slice boundary}}
+- 承認済みパス: {{explicit product paths and needed validation-support paths}}
 
-## Implementation Slices
+[人による承認](../../README.md#human-approval)と
+[承認付きコミットポリシー](../../README.md#approval-gated-commit-policy)を適用する。
 
-### Slice 1: {{slice name}}
+<a id="implementation-slices"></a>
 
-- Lifecycle state: {{substantiated slice state from the Lifecycle State Contract}}
-- Scope and value: {{cohesive change and user/domain value}}
-- Acceptance: {{observable or reviewable result}}
-- Dependencies / risks / stop conditions: {{only material items}}
-- Stack layer: {{order, PR URL/publication update, target and predecessor
+## 実装スライス
+
+### スライス 1: {{slice name}}
+
+- ライフサイクル状態: {{substantiated slice state from the Lifecycle State Contract}}
+- 範囲と価値: {{cohesive change and user/domain value}}
+- 受入条件: {{observable or reviewable result}}
+- 依存関係・リスク・停止条件: {{only material items}}
+- スタックの層: {{order, PR URL/publication update, target and predecessor
   branches, base and current PR-head identities}}
-- Validation: {{local evidence and exact PR-head GitHub/CI and applicable Cloud
+- 検証: {{local evidence and exact PR-head GitHub/CI and applicable Cloud
   gate results; predecessor readiness reference before dependent work}}
-- Production readiness: {{relevant failure, JP1/AJS, input-size,
+- 本番利用への準備状況: {{relevant failure, JP1/AJS, input-size,
   desktop/web/VS Code, and documentation impact}}
-- Approval boundary: {{concrete product and validation-support paths; excluded work}}
+- 承認境界: {{concrete product and validation-support paths; excluded work}}
 
-#### Validation index
+<a id="validation-index"></a>
 
-- Identity / result: {{validated content reference; Pass, Not Applicable with
+#### 検証の索引
+
+- 識別情報・結果: {{validated content reference; Pass, Not Applicable with
   reason, Missing, or Failed}}
-- Coverage: {{changed surfaces, required checks and coverage; omitted checks
+- 網羅性: {{changed surfaces, required checks and coverage; omitted checks
   with non-applicability reasons, never reported as Pass}}
-- Evidence artifact: {{retained manifest, mechanical detail, and raw outputs}}
-- Review / approval / commit: {{exact patch and gate evidence references;
+- 証跡成果物: {{retained manifest, mechanical detail, and raw outputs}}
+- レビュー・承認・コミット: {{exact patch and gate evidence references;
   sole commit executor under the core policy}}
-- Missing facts / refresh or exception: {{decision-relevant reason/reference;
+- 不足する事実・更新または例外: {{decision-relevant reason/reference;
   omit when absent}}
 
-Apply the [Evidence Contract](../../evidence.md#evidence-contract) and
-[Correction Loop](../../validation.md#correction-loop-for-deterministic-failures).
+[証跡の契約](../../evidence.md#evidence-contract)と
+[修正ループ](../../validation.md#correction-loop-for-deterministic-failures)を適用する。
 
-#### Solution Shape (when material)
+<a id="solution-shape-when-material"></a>
 
-- Owner and package/layer for decisions, contracts, dependencies, and tests:
-- Material abstractions and boundary value; relevant existing capability or
-  custom-gap reason:
-- Public names, contract, dependency direction, and applicable tests:
-- Automatic architecture evidence versus reviewer judgments:
-- Replan trigger check: owner, contract, capability/custom choice, abstraction,
-  affected surface, material risk, validation requirements/coverage/strategy,
-  or approval boundary requiring a new decision:
+#### Solution Shape（重要な場合）
 
-Apply [Solution Shape](../../architecture.md#solution-shape) when material.
-Use one section per independently reviewable slice. Record exit results under
-[Feature Exit Review Output](../../README.md#feature-exit-review-output).
+- 判断・契約・依存関係・テストの所有者とパッケージまたはレイヤー
+- 重要な抽象化と境界の価値、既存の機能、独自実装で補う不足の理由
+- 公開名、契約、依存方向、および該当するテスト
+- 自動アーキテクチャ検査の証跡とレビュー担当者の判断
+- 再計画の契機の確認（責務、契約、既存機能・独自実装の選択、抽象化、変更面、
+  重要なリスク、新たな判断を必要とする検証の要件・網羅性・戦略、承認境界）
+
+重要な場合は [Solution Shape](../../architecture.md#solution-shape) を適用する。
+独立してレビュー可能なスライスごとに一つの節を使用する。終了の結果は
+[Feature Exit レビュー出力](../../README.md#feature-exit-review-output)に従って記録する。
