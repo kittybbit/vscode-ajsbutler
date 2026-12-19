@@ -4,7 +4,7 @@
 
 - Purpose: establish the CI/local UI boundary for the test pyramid. See the
   [acceptance](SPECS.md#requirements-and-acceptance).
-- Active slice: commit and publish the independently reviewed non-UI CI slice.
+- Active scope: review the durable test-policy addition at Feature Exit.
 - Decision context: [test ownership](../../validation.md#test-organization-and-repair),
   [changed-surface policy](../../validation.md#validation-by-changed-surface),
   and [traceability](TRACEABILITY.md).
@@ -15,8 +15,11 @@
 
 ## Current state
 
-- Lifecycle state: SLICE_APPROVED
-- Next decision: publish Slice 1 and verify the exact PR head.
+- Lifecycle state: PLANNED
+- Next decision: independent review of the expanded Feature Exit scope.
+- Slice 1 is published as [PR #367](https://github.com/kittybbit/vscode-ajsbutler/pull/367)
+  at `fa825c973690e3b53b8e2e13acd93370bcc8278e`. Its existing evidence and
+  GitHub gates remain applicable to the corresponding identities.
 - Comparison base: `main` at `ba20df6540a4acf509534171aae01a861d8f327f`.
 - Approved plan commit: `89a94a2505444d22ee34693de29b1c4417671339`.
 - Gate evidence: independent review Ready with no findings on plan
@@ -50,7 +53,7 @@ its own reviewed boundaries.
 
 ## Slice 1. Non-UI CI and explicit local UI
 
-- Lifecycle state: SLICE_APPROVED
+- Lifecycle state: SLICE_COMMITTED
 - Outcome: the existing Verify workflow runs only the non-UI test matrix.
   The build, syntax/type checks, complete architecture catalog, supported
   Desktop/API and browser/API smoke remain. Contributors can run remaining
@@ -269,10 +272,27 @@ its own reviewed boundaries.
   repository-wide audit as unfinished, and preserve the Phase 4 overlap
   follow-up while PR #366 is paused.
 - Planned durable propagation: update `CONTRIBUTING.md` for the default and
-  optional commands, host matrix and Chromium/Xvfb prerequisites. README
-  has no validation host recipe. Existing validation policy already
-  separates test contracts and accepts headless or CI execution, so leave
-  that policy in its existing owner. No user-facing changelog change.
+  optional commands, host matrix and Chromium/Xvfb prerequisites.
+  Update `docs/specs/validation.md` in its existing test organization and
+  validation sections with these concise rules:
+  - Test execution and pass/fail are deterministic runner and assertion
+    results. Model inference or judgment cannot execute or decide a test.
+    Independent SDD review assesses behavior, coverage, scope and evidence.
+  - Apply the test pyramid and minimize the number of tests. Prefer one
+    lowest meaningful layer per contract. Add a case only for a distinct,
+    uncovered observable contract or material risk, with reviewable
+    justification. Remove redundancy and artificial permutations while
+    preserving distinct contracts, without fixed ratios or quotas.
+  - CI/CD runs the non-UI matrix, including distinct Desktop/Web host
+    contracts, build, type and architecture checks. Run necessary local
+    UI tests primarily through deterministic DOM and accessibility
+    assertions. Visual checks are development-only and excluded from
+    CI/CD and required SDD test evidence.
+  Validate the durable edits under the policy/document changed-surface
+  tier, with Markdown lint, local links, policy consistency and diff
+  checks. The addition describes the implemented CI boundary and test
+  design policy. Reuse existing product evidence where its identity and
+  inputs remain valid.
 - Record the outstanding audit in `docs/specs/roadmap.md` at closure if a
   separate feature has yet to take ownership.
 - Planned temporary removal paths after Closure Approval:
