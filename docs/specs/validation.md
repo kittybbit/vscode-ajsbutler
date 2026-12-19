@@ -102,19 +102,22 @@ new decision or unapproved path follows the stop and Replanning route above.
 
 ### Test Organization and Repair
 
-Organize tests around use-case-defined observable behavior, the complete
-architecture rule catalog, and general component/public-contract behavior.
-Retain distinct valid, error, edge, privacy, and compatibility coverage. Remove
-redundant identical assertions, incidental implementation-text mirrors, and
-unjustified synthetic permutations or stress cases; retain purposeful
-architecture and declared-configuration checks. Physically delete excess tests
-and dedicated test support, recording how retained contracts remain covered.
+Apply the test pyramid. Test each observable contract once at the lowest
+meaningful layer. Add a case only for a distinct uncovered contract or material
+risk, and record the justification. Keep distinct valid, error, edge, privacy,
+compatibility, architecture, and declared-configuration coverage. Remove
+redundant assertions, implementation-text mirrors, unjustified permutations,
+and orphaned test support. Avoid fixed ratios or quotas.
+
+Run tests with deterministic runners and assertions. Never use model inference
+to evaluate results or determine pass/fail. Independent SDD review still
+assesses behavior, coverage, scope, and evidence.
 
 Test common behavior once. Split desktop and web suites only when a genuine host
 capability, different behavior, or adapter boundary requires it. Keep necessary
 host smoke checks, shared-contract and build compatibility, and the zero-exception
-architecture gate. After cleanup, repair retained tests against their contracts;
-failures are not deletion evidence. A production mismatch with an existing
+architecture gate. After cleanup, repair retained tests against their contracts.
+Failures are not deletion evidence. A production mismatch with an existing
 approved contract follows the Correction Loop; changing that contract requires
 scope or design review. Test removal or coverage changes require their own
 approved boundary and are not incidental corrections.
@@ -153,11 +156,12 @@ approved boundary and are not incidental corrections.
   or configuration:** add the relevant desktop or web tests and build
   evidence.
 
-Use automated tests for desktop and web validation. Run the applicable test
-suites through headless or CI runners when they need an extension host or
-browser. Do not launch a local GUI or add manual visual checks to SDD
-validation. If required coverage cannot be obtained from the available tests,
-record it as Missing and route the coverage gap through Main.
+CI/CD runs non-UI host, build, type, and architecture checks. Run necessary UI
+tests locally, primarily with deterministic DOM and accessibility assertions.
+Visual checks are for development only and are excluded from CI/CD and required
+SDD evidence. Use automated host runners for required desktop and web coverage.
+If required coverage cannot be obtained from the available tests, record it as
+Missing and route the coverage gap through Main.
 
 Combine requirements for mixed surfaces. Each check is Pass only with valid
 successful evidence, Not Applicable only with a changed-impact reason, Missing
