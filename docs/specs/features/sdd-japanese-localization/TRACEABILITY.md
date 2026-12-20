@@ -24,3 +24,9 @@
   新しい箇条書きまたは正規参照先に対応付けた。
   対応表は `/tmp/ajs-uc-rules-impl/final-mapping.json`、
   検証結果は `/tmp/ajs-uc-rules-impl/manifest.json`。
+
+- 追加スライス 3 はユーザー更新の検証ポリシーと他の全 SDD 文書、
+  役割定義・スキルとの横断整合を対象とする。
+  TASKS の正規責務、着眼点、全対象一覧と静的運用シナリオに対応し、
+  全変更 Markdown の lint、設定の構文、リンク・アンカー・差分、
+  独立レビューで検証する。
