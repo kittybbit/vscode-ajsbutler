@@ -1,44 +1,57 @@
-# UC: Diagnose AJS Definition
+<!-- markdownlint-disable MD033 -->
 
-## Goal
+# UC: AJS 定義の診断
 
-Continuously identify syntax and supported JP1/AJS semantic violations in an
-opened definition and provide precise, host-neutral diagnostic information.
+<a id="uc-diagnose-ajs-definition"></a>
 
-## Trigger
+<a id="goal"></a>
 
-- a JP1/AJS document is opened or changed
+## 目的
 
-## Inputs
+開いた定義の構文違反と対応済み JP1/AJS の意味上の違反を継続的に特定し、
+正確でホスト非依存の診断情報を提供する。
 
-- raw JP1/AJS document text
-- normalized parameter evidence and source positions when syntax is valid
+<a id="trigger"></a>
 
-## Outputs
+## 発生契機
 
-- diagnostic severity, message, and source position in an application-facing
-  form
-- syntax diagnostics for invalid source text
-- semantic diagnostics for supported parameter-rule violations
+- JP1/AJS 文書が開かれるか変更される。
 
-## Rules
+<a id="inputs"></a>
 
-- application output remains independent of `vscode.Diagnostic`,
-  `vscode.Range`, and other VS Code API objects
-- the VS Code adapter maps application diagnostics into editor objects
-- existing parser syntax messages remain unchanged
-- semantic diagnostics preserve normalized parameter and source-position
-  evidence without exposing or rewriting raw parser objects
-- shared JP1/AJS meaning comes from
-  [Interpret JP1 Parameters](../domain-rules/interpret-jp1-parameters.md)
-- each supported semantic diagnostic refers to a stable `JP1-PARAM-*` rule ID
-  from that contract
-- diagnostic lines remain 1-based, columns remain 0-based, and lengths retain
-  the current parameter-key or parser-fallback span until a host adapter maps
-  them to the coordinate convention required by the editor
-- desktop and web entry points share the same diagnostic decisions
+## 入力
 
-## Consumed Domain Rules
+- 生の JP1/AJS 文書テキスト
+- 構文が妥当な場合は正規化されたパラメーターの証跡とソース位置
+
+<a id="outputs"></a>
+
+## 出力
+
+- Application 向けの診断重大度、メッセージ、ソース位置
+- 不正なソーステキストの構文診断
+- 対応済みパラメーター規則違反の意味的な診断
+
+<a id="rules"></a>
+
+## 規則
+
+- Application 出力は `vscode.Diagnostic`、`vscode.Range`、その他の VS Code API
+  オブジェクトから独立させる。
+- VS Code アダプターが Application の診断をエディターのオブジェクトに対応付ける。
+- 既存のパーサー構文メッセージを保持する。
+- 意味的な診断は生のパーサーオブジェクトを公開・書き換えず、正規化パラメーターと
+  ソース位置の証跡を維持する。
+- JP1/AJS の共通の意味は [JP1 パラメーターの解釈](../domain-rules/interpret-jp1-parameters.md)
+  を根拠とする。
+- 対応する各意味診断は、その契約の安定した `JP1-PARAM-*` 規則 ID を参照する。
+- 診断の行は 1 起点、列は 0 起点とし、長さは現在のパラメーターキーまたは
+  パーサーのフォールバック範囲を保持する。ホストアダプターが必要とするエディター座標に変換する。
+- Desktop と Web のエントリーポイントは同じ診断判断を共有する。
+
+<a id="consumed-domain-rules"></a>
+
+## 利用するドメイン規則
 
 - `JP1-PARAM-FILE-MONITOR-CONDITION-001`
 - `JP1-PARAM-FILE-MONITOR-OUTPUT-001`
@@ -66,60 +79,63 @@ opened definition and provide precise, host-neutral diagnostic information.
 - `JP1-PARAM-TRANSFER-FILE-PATH-001`
 - `JP1-PARAM-STRING-MACRO-ALLOWANCE-001`
 
-## Behavioral Scenarios
+<a id="behavioral-scenarios"></a>
+
+## 動作シナリオ
 
 ```gherkin
-Feature: Diagnose AJS definition
+Feature: AJS 定義の診断
 
-Scenario: Invalid syntax produces diagnostics
-  Given a JP1/AJS definition containing invalid syntax
-  When diagnostics are evaluated
-  Then application-facing syntax diagnostics are returned
+Scenario: 不正な構文から診断を生成する
+  Given 不正な構文を含む JP1/AJS 定義
+  When 診断を評価する
+  Then Application 向けの構文診断が返る
 
-Scenario: A supported semantic violation produces a focused diagnostic
-  Given a syntactically valid JP1/AJS definition
-  And a parameter violates a supported JP1-PARAM rule
-  When diagnostics are evaluated
-  Then a diagnostic identifies that semantic violation
-  And normalized parameter and source-position evidence remains available to
-    downstream consumers
+Scenario: 対応済みの意味違反から対象限定の診断を生成する
+  Given 構文が妥当な JP1/AJS 定義
+  And パラメーターが対応済みの JP1-PARAM 規則に違反する
+  When 診断を評価する
+  Then 診断はその意味違反を特定する
+  And 正規化パラメーターとソース位置の証跡は下流の利用側が利用可能な状態に保たれる
 
-Scenario: Allowed explicit forms do not produce false positives
-  Given a macro-variable or regular-expression form allowed by its parameter rule
-  When diagnostics are evaluated
-  Then the value is not rejected merely because it uses that allowed form
+Scenario: 許可された明示形式で誤検知を発生させない
+  Given パラメーター規則により認められたマクロ変数または正規表現の形式
+  When 診断を評価する
+  Then 許可形式を使用していることだけでは値を拒否しない
 
-Scenario: Application diagnostics remain host neutral
-  Given syntax or semantic diagnostics
-  When application output is produced
-  Then it does not construct VS Code API objects
+Scenario: Application の診断はホスト非依存である
+  Given 構文または意味的な診断
+  When Application 出力を生成する
+  Then VS Code API オブジェクトは生成しない
 ```
 
-## Supported Semantic Rule Families
+<a id="supported-semantic-rule-families"></a>
 
-Diagnostics cover the rule IDs listed under `Diagnostic Interpretation Rules`
-in the shared parameter contract and enumerated above, including:
+## 対応する意味規則の種類
 
-- file-monitoring conditions and output dependencies
-- automatic-retry dependencies, ranges, and threshold ordering
-- schedule ranges, weekly-day combinations, and start-date limits
-- JP1 event sending and reception formats, ranges, filters, and dependencies
-- wait and execution-interval values and start-condition restrictions
-- filename-like, host-like, transfer-file, macro-variable, and regular-
-  expression forms
+診断は共通パラメーター契約の「診断解釈の規則」（`Diagnostic Interpretation Rules`）に
+記載され、上記で列挙した規則 ID を対象とする。以下を含む。
 
-## Acceptance Notes
+- ファイル監視の条件と出力の依存関係
+- 自動リトライの依存関係、範囲、しきい値の順序
+- スケジュール範囲、週単位の日の組み合わせ、開始日の制限
+- JP1 イベント送受信の形式、範囲、フィルター、依存関係
+- 待ち合わせ・実行間隔の値と起動条件の制約
+- ファイル名形式、ホスト名形式、転送ファイル、マクロ変数、正規表現の形式
 
-- every violation of a supported diagnostic rule ID is reported without
-  changing normalized parameter or source-position evidence
-- the Use Case does not guarantee diagnostics for every JP1/AJS3 manual rule
-- absence of a diagnostic for an unsupported rule does not establish that the
-  definition is valid under that rule
-- compatible-ISAM-specific diagnostics remain outside the supported scope
+<a id="acceptance-notes"></a>
 
-## Risks Or Edge Cases
+## 受入時の注記
 
-- inaccurate source positions can highlight the wrong parameter
-- large or malformed definitions must not cause a partial result to be
-  presented as complete diagnostics
-- diagnostic text must not become a second normative copy of parameter meaning
+- 対応済み診断規則 ID のすべての違反を、正規化パラメーターやソース位置の証跡を変えずに報告する。
+- 本ユースケースは JP1/AJS3 マニュアルの全規則の診断を保証しない。
+- 未対応規則の診断がない場合も、その規則について定義が妥当とは限らない。
+- 互換 ISAM 固有の診断は対応範囲外とする。
+
+<a id="risks-or-edge-cases"></a>
+
+## リスクまたは境界ケース
+
+- 不正確なソース位置は誤ったパラメーターを強調表示する可能性がある。
+- 大規模または不正な定義について、部分的な結果を完全な診断として表示しない。
+- 診断テキストにパラメーターの意味の規範的な定義を重複させない。

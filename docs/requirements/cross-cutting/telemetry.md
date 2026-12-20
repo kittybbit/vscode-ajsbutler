@@ -1,61 +1,71 @@
-# Cross-Cutting Requirement: Telemetry
+<!-- markdownlint-disable MD033 -->
 
-## Purpose
+# 横断的な要求事項: テレメトリー
 
-Collect only aggregate signals about completed extension use. The event catalog
-is closed; product callers cannot attach arbitrary properties or measurements.
+<a id="cross-cutting-requirement-telemetry"></a>
 
-## Event contract
+<a id="purpose"></a>
+
+## 目的
+
+完了した拡張機能の利用に関する集計用の情報のみを収集する。
+イベントカタログは閉じており、製品の呼び出し元が任意のプロパティや測定値を添付することはできない。
+
+<a id="event-contract"></a>
+
+## イベント契約
 
 <!-- markdownlint-disable MD013 MD060 -->
 
-| Event                     | Properties                  | Trigger and frequency                                                 |
-| ------------------------- | --------------------------- | --------------------------------------------------------------------- |
-| `extension.activated`     | `host`                      | Once after each completed activation                                  |
-| `viewer.open_completed`   | `feature`, `host`, `result` | Once per explicit Table/Flow open, including an existing-panel reveal |
-| `search.executed`         | `feature`                   | Once per committed nonempty Table/Flow search                         |
-| `csv.exported`            | `method`                    | Once after a successful CSV copy or save                              |
-| `webapi_import.completed` | `result`                    | Once at the end of an explicit import                                 |
-| `semantic_diff.completed` | `result`                    | Once at the end of an explicit comparison                             |
-| `semantic_diff.exported`  | `method`                    | Once after a successful Semantic Diff copy or save                    |
+| イベント                  | プロパティ                  | 発生契機と頻度                                                |
+| ------------------------- | --------------------------- | ------------------------------------------------------------- |
+| `extension.activated`     | `host`                      | アクティベーション完了ごとに一度                              |
+| `viewer.open_completed`   | `feature`, `host`, `result` | 既存パネルの表示を含め、明示的な Table・Flow の開始ごとに一度 |
+| `search.executed`         | `feature`                   | 確定した空でない Table・Flow 検索ごとに一度                   |
+| `csv.exported`            | `method`                    | CSV のコピー・保存成功後に一度                                |
+| `webapi_import.completed` | `result`                    | 明示的なインポートの終了時に一度                              |
+| `semantic_diff.completed` | `result`                    | 明示的な比較の終了時に一度                                    |
+| `semantic_diff.exported`  | `method`                    | 意味差分のコピー・保存成功後に一度                            |
 
-| Property  | Allowed values                   |
-| --------- | -------------------------------- |
-| `host`    | `desktop`, `web`                 |
-| `feature` | `table`, `flow`                  |
-| `result`  | `success`, `failed`, `cancelled` |
-| `method`  | `copy`, `save`                   |
+| プロパティ | 許可する値                       |
+| ---------- | -------------------------------- |
+| `host`     | `desktop`, `web`                 |
+| `feature`  | `table`, `flow`                  |
+| `result`   | `success`, `failed`, `cancelled` |
+| `method`   | `copy`, `save`                   |
 
 <!-- markdownlint-enable MD013 MD060 -->
 
-Viewer results are `success` or `failed`. Import and comparison results may
-also be `cancelled`. Events contain only the properties listed for their row.
-No event includes counts, durations, sizes, query text, file details, source
-type, report mode, diagnostic data or error details.
+ビューアーの結果は `success` または `failed` とし、インポートと比較の結果は
+`cancelled` も許す。イベントには当該行に記載されたプロパティのみを含める。
+件数、時間、サイズ、クエリー文、ファイル詳細、ソース種別、レポートモード、
+診断データ、エラー詳細をイベントに含めない。
 
-## Exclusions and behavior
+<a id="exclusions-and-behavior"></a>
 
-- Do not collect job or unit names, comments, definition content, paths, search
-  text, commands, user or organization identifiers, URLs, server names,
-  credentials, prompts, responses, generated content, raw errors or stack traces.
-- Do not report editor diagnostics, hover, viewer close, panel restoration,
-  background refresh, navigation details, selection, filtering, scope changes,
-  expansion, rendering, performance or per-step workflow events.
-- Search reports only a committed operation and its `feature`; edits,
-  keystrokes, result navigation, clear and reset do not add events.
-- CSV and Semantic Diff export events follow a fulfilled clipboard or file
-  write. A cancelled dialog, missing output or failed write produces none.
-- Import and comparison report one terminal result. Their internal steps and
-  output contents are not collected.
-- The telemetry SDK remains in its infrastructure adapter. Telemetry uses the
-  existing VS Code telemetry setting and Noop fallback. Initialization,
-  reporting or disposal failures must not interrupt extension behavior.
-- Desktop and web share the same application event contract. No custom
-  identifiers, additional data acquisition or telemetry-specific persistence
-  are permitted.
+## 除外事項と動作
 
-## Maintenance
+- ジョブ名、ユニット名、コメント、定義内容、パス、検索テキスト、コマンド、
+  利用者・組織の識別子、URL、サーバー名、資格情報、プロンプト、応答、生成内容、
+  生のエラー、スタックトレースを収集しない。
+- エディター診断、ホバー、ビューアー終了、パネル復元、バックグラウンド更新、
+  ナビゲーション詳細、選択、フィルタリング、範囲変更、展開、描画、性能、
+  作業手順の個々の工程に関するイベントを送信しない。
+- 検索は確定した操作とその `feature` のみ送信する。
+  編集、キー入力、検索結果間の移動、クリア、リセットではイベントを追加しない。
+- CSV と意味差分の出力イベントはクリップボードやファイルへの書き込みが成功した後に送信する。
+  ダイアログのキャンセル、出力なし、書き込み失敗ではイベントを発生させない。
+- インポートと比較では終了結果を一度送信する。内部工程と出力内容を収集しない。
+- テレメトリー SDK は Infrastructure のアダプターに置く。
+  既存の VS Code テレメトリー設定と Noop フォールバックを使用する。
+  初期化、送信、解放の失敗が拡張機能の動作を中断してはならない。
+- Desktop と Web は共通の Application イベント契約を使用する。
+  独自識別子、追加データの取得、テレメトリー専用の永続化は禁止する。
 
-Add an event only with an approved feature and an update to this catalog.
-Keep application event construction typed and runtime-validated, keep SDK
-types in infrastructure, and preserve failure isolation and functional tests.
+<a id="maintenance"></a>
+
+## 保守
+
+イベントの追加には承認済み機能と本カタログの更新を必要とする。
+Application のイベント構築は型付けと実行時検証を維持し、SDK の型を Infrastructure に置き、
+失敗の隔離と機能テストを維持する。

@@ -1,221 +1,226 @@
-# SDD Policy
+<!-- markdownlint-disable MD033 -->
 
-SDD makes feature scope, approval, independent review and completion verifiable
-while preserving JP1/AJS behavior, desktop/web compatibility and
-[architecture](architecture.md). This file owns lifecycle and approval;
-validation, evidence and role contracts have the owners linked below.
+# SDD ポリシー
 
-A feature must make its intended JP1/AJS behavior, acceptance, exact approved
-paths and material risks clear enough for independent readiness review.
-The active slice's Agent Brief identifies that outcome and the minimum scope,
-contract and evidence references needed for the next decision. Relevant checks
-must demonstrate acceptance on the reviewed patch; a completed edit or tool
-invocation alone does not establish readiness.
+<a id="sdd-policy"></a>
 
-## Policy Loading And Index
+SDD は JP1/AJS の動作、Desktop・Web の互換性、[アーキテクチャ](architecture.md)を
+維持しながら、機能の範囲、承認、独立レビュー、完了を検証可能にする。
+本書はライフサイクルと承認を担い、検証、証跡、役割の契約は以下の参照先が担う。
 
-Formal SDD operations require substantiated authority, approval provenance,
-exact paths, dependencies and the applicable role's entry conditions before
-edits or staging. This index maps decisions to their authoritative contracts;
-it does not require a fixed reading order or full-policy loading.
+機能は期待する JP1/AJS の動作、受入条件、正確な承認済みパス、重要なリスクを明らかにし、
+準備状況の独立レビューを可能にする。作業中スライスのエージェント向け要点は、
+期待する成果と次の判断に必要な最小限の範囲、契約、証跡参照を示す。
+関連する検査はレビュー対象パッチの受入条件を裏付ける必要がある。
+編集の完了やツールの呼び出しだけで準備済みと判定してはならない。
 
-- **Core:** [Lifecycle and approval](#lifecycle-and-approval-gates),
-  [handoff](#handoff-record), [feature ownership](#selected-feature-ownership),
-  and [document roles](#document-roles).
-- **Validation:** [risk and changed-surface checks](validation.md#risk-based-validation-and-review),
-  [Correction Loop](validation.md#correction-loop-for-deterministic-failures),
-  and [qlty quality contract and execution procedure](validation.md#qlty-evidence-format).
-- **Evidence:** [identity](evidence.md#identity-and-required-facts),
-  [freshness](evidence.md#freshness-and-invalidation), and
-  [reuse observations](evidence.md#evidence-reuse-observations).
-- **Design:** [Solution Shape and impact](#solution-shape-and-impact) and
-  [architecture](architecture.md#solution-shape).
-- **Exit:** [Definition of Done](#feature-definition-of-done),
-  [Feature Exit](#feature-exit-review-output), and
-  [Durable Documentation Gate](#durable-documentation-gate).
+<a id="policy-loading-and-index"></a>
 
-### Role Procedures
+## ポリシーの読み込みと索引
 
-Role authority, required inputs, results and stop conditions are owned by
-[`.codex/agents/`](../../.codex/agents). Role definitions use this index for
-common contracts rather than repeating their rules or reading sequences.
+正式な SDD 操作では編集やステージング前に、裏付けのある権限、承認の来歴、
+正確なパス、依存関係、該当する役割の開始条件が必要である。
+索引は判断とその正式な契約を対応付ける。読み込み順序の固定や全ポリシーの読み込みは不要である。
 
-Lifecycle roles cannot grant human approval, broaden delegated scope or resolve
-unapproved design decisions. Main owns mechanical commit gates by default;
-`approval-committer` executes only an explicitly delegated gate under the
-[Approval-Gated Commit Policy](#approval-gated-commit-policy).
+- **基本:** [ライフサイクルと承認](#lifecycle-and-approval-gates)、
+  [引き継ぎ](#handoff-record)、[機能の所有権](#selected-feature-ownership)、
+  [文書の責務](#document-roles)。
+- **検証:** [リスクと変更面の検査](validation.md#risk-based-validation-and-review)、
+  [修正ループ](validation.md#correction-loop-for-deterministic-failures)、
+  [qlty の品質契約と実行手順](validation.md#qlty-evidence-format)。
+- **証跡:** [識別情報](evidence.md#identity-and-required-facts)、
+  [鮮度](evidence.md#freshness-and-invalidation)、
+  [再利用時の観測](evidence.md#evidence-reuse-observations)。
+- **設計:** [Solution Shape と影響](#solution-shape-and-impact)、
+  [アーキテクチャ](architecture.md#solution-shape)。
+- **機能終了:** [完了の定義](#feature-definition-of-done)、
+  [Feature Exit](#feature-exit-review-output)、[恒久文書ゲート](#durable-documentation-gate)。
 
-### Product Context References
+<a id="role-procedures"></a>
 
-References for product purpose, terminology, boundaries and acceptance:
-[Vision](vision.md), [Glossary](glossary.md), [Context Map](context-map.md),
-[Architecture](architecture.md), [Roadmap](roadmap.md), and
-[Requirements Use Cases](../requirements/use-cases/README.md).
+### 役割の手順
 
-## Trivial Change Criteria
+役割の権限、必要な入力、成果、停止条件は [`.codex/agents/`](../../.codex/agents) が担う。
+役割定義は共通契約の規則や読み込み手順を重複させず、本索引を利用する。
 
-Skip feature creation only when a change affects none of these:
+ライフサイクルの役割には人による承認の付与、委譲範囲の拡大、未承認の設計判断を
+解決する権限はない。通常、機械的なコミットゲートは Main が担う。
+`approval-committer` が実行できる操作は
+[承認付きコミットポリシー](#approval-gated-commit-policy)に基づき明示的に委譲されたゲートに限る。
 
-- runtime behavior, tests, validation expectations, generated artifacts, or
-  configuration
-- desktop, web, VS Code, JP1/AJS, or definition-file compatibility
-- durable documentation responsibility or document roles
+<a id="product-context-references"></a>
 
-Typo fixes, formatting-only cleanup, behavior-neutral comment edits, and
-meaning-preserving link fixes may be trivial. If impact is uncertain, treat
-the change as non-trivial and route intake through `feature-author`.
+### 製品の文脈を把握するための参照先
 
-## Lifecycle And Approval Gates
+製品の目的、用語、境界、受入条件に関する参照先は次のとおり。
 
-For non-trivial work, use a dedicated feature branch (`docs/...` for docs-only
-work), create or select one feature, plan all implementation slices, and have
-the plan independently reviewed. Switch branches in the existing checkout and
-use it for implementation and validation. Do not create disposable worktrees
-or copies of the checkout. Plan-review Findings return to `planner`.
-Replanning is required for a new scope, contract, design, dependency,
-compatibility, validation requirement/coverage/strategy, material impact, or
-approval-boundary decision. A deterministic check failure is not itself a
-Replanning trigger; detailed correction rules belong to
-[validation policy](validation.md#correction-loop-for-deterministic-failures).
+[ビジョン](vision.md)、[用語集](glossary.md)、[コンテキストマップ](context-map.md)、
+[アーキテクチャ](architecture.md)、[ロードマップ](roadmap.md)、
+[要求事項のユースケース](../requirements/use-cases/README.md)。
 
-Human Approval covers the reviewed plan and exact slice scope. After a plan or
-replan review returns `Ready` and Human Approval is explicit, Main
-creates one focused planning commit under the commit policy. Only then may
-`implementer` work on one approved slice. Each completed slice receives an independent
-`implementation-reviewer` review. Findings return through Main under the
-[Correction Loop](validation.md#correction-loop-for-deterministic-failures);
-a new decision as defined above returns through Main for replanning. After
-`Ready`, explicit Completion Approval and that slice's focused commit are
-required. Main immediately publishes or updates its PR; a dependent slice may
-start only after its predecessor's exact-current-head gates pass under the
-native stack contract. Once all slices are complete and committed,
-`feature-closer` performs Feature Exit. Its `Close` result,
-explicit Closure Approval, and focused closure commit are separate gates.
-Merge and final closure follow the
-[native stack contract](#github-standard-stacked-pull-requests).
+<a id="trivial-change-criteria"></a>
 
-Every human approval authorizes only its stated gate and scope. Replanning is
-the route for changing approved scope; do not make a silent change between
-commits. Main coordinates each handoff. Role ownership and routing are defined
-by repository routing. Role contracts live in `.codex/agents/*.toml`; SDD has
-no lifecycle Skills or Skill adapters.
+## 自明な変更の判断基準
 
-### GitHub Standard Stacked Pull Requests
+次のいずれにも影響しない変更に限り、機能作成を省略できる。
 
-Purpose: retain independently reviewable slices and integrate the complete
-feature through GitHub's native stacked pull requests. GitHub's native behavior
-and active repository rules govern publication and merge operations.
+- 実行時の動作、テスト、検証の期待事項、生成物または設定
+- Desktop、Web、VS Code、JP1/AJS、定義ファイルの互換性
+- 恒久文書の責任または文書の責務
 
-Each slice PR has an exact layer diff, acceptance, approved scope, independent
-review and evidence. The feature's final head contains every slice and its
-closure patch. The planning package precedes implementation; dependent slices
-start from committed predecessors. After each approved completion commit, Main
-immediately publishes or updates that slice's PR. The first PR targets `main`;
-each later PR targets its predecessor branch and retains only its layer diff.
-Before creating a dependent branch or starting its work, Main verifies that the
-predecessor PR is at its exact current head and its required GitHub CI/checks
-and applicable Cloud gates pass under actual repository rules. Pending, failed,
-missing, or old-head results block dependent work; expected skips count only
-when actual repository rules accept them. A commit or local validation alone
-does not satisfy this prerequisite. Do not merge lower layers early. Main owns
-publication and merge authority, separately from commit gates. No custom stack
-tooling/state, integration branch or integration-only PR is permitted.
+誤字修正、整形のみの整理、動作に影響しないコメント編集、意味を維持するリンク修正は、
+自明な変更に該当し得る。影響が不明な場合は非自明な変更として扱い、
+`feature-author` に受付を委譲する。
 
-Feature integration requires all slice gates, Feature Exit, the closure commit
-and explicit Human Merge Approval of the final feature identities. Because a
-closure commit changes the top head, Main refreshes affected required GitHub
-checks and applicable Cloud gates for that exact head before merge. Main must
-respect GitHub's actual reviews, required checks and protection rules without
-bypass. Publication, PR approval and Closure Approval do not authorize merge.
-Review and evidence validity follow [validation](validation.md#independent-review)
-and [evidence](evidence.md#freshness-and-invalidation).
+<a id="lifecycle-and-approval-gates"></a>
 
-Completion is the observed merge of every feature PR, with resulting commit
-identities and required check evidence recorded in the PRs. Pending or partial
-integration is not `CLOSED`; record actual results and missing gates. Changed
-merge scope or identities require renewed Human Merge Approval.
+## ライフサイクルと承認ゲート
 
-### Lifecycle State Contract
+非自明な作業では専用の機能ブランチ（文書のみの作業では `docs/...`）を使用し、
+機能を一つ作成または選択し、全実装スライスを計画して独立レビューを受ける。
+既存のチェックアウトでブランチを切り替え、実装と検証に使用する。
+使い捨ての worktree やチェックアウトのコピーを作成しない。
+計画レビューの Findings は `planner` に戻す。
+新たな範囲、契約、設計、依存関係、互換性、検証要件・網羅性・戦略、重要な影響、
+承認境界の判断が必要な場合は再計画する。決定的な検査の失敗だけで再計画を開始しない。
+修正の詳細規則は [検証ポリシー](validation.md#correction-loop-for-deterministic-failures) が担う。
 
-`TASKS.md` records the current feature state and each slice's state until its
-approved removal. Main records the final merge result and `CLOSED` in the
-top-layer PR after verifying that every layer merged.
-For new features, `Lifecycle state` is the sole authoritative state field; review
-verdicts, approvals, and commits are supporting gate evidence, not parallel
-plan or slice status vocabularies. The names below describe gate results, not
-permission inferred from a document field. Main advances a state only from the
-corresponding role result, actual human approval, successful commit, or verified
-GitHub merge results.
-Blocked work retains its last substantiated state and records the missing
-decision.
+人による承認（Human Approval）はレビュー済み計画と正確なスライスの範囲を対象とする。
+計画・再計画レビューで `Ready` が返り、人による承認が明示された後、Main は
+コミットポリシーに従って一つの計画コミットを作成する。その後に限り
+`implementer` が承認済みの一スライスを実装できる。
+完了した各スライスは独立した `implementation-reviewer` がレビューする。
+Findings は [修正ループ](validation.md#correction-loop-for-deterministic-failures) に従い
+Main 経由で戻し、前述の新たな判断は Main 経由で再計画に戻す。
+`Ready` 後に明示的な完了承認（Completion Approval）と当該スライスのコミットが必要である。
+Main は直ちにその PR を公開または更新する。依存するスライスは標準スタック契約に従い、
+直前の PR の正確な現行先端に対するゲートが通過した後にのみ開始できる。
+全スライスが完了してコミットされたら `feature-closer` が Feature Exit を実行する。
+`Close` 判定、明示的な終了承認（Closure Approval）、機能終了コミットはそれぞれ別のゲートである。
+マージと最終的な終了は[標準スタック契約](#github-standard-stacked-pull-requests)に従う。
+
+人による各承認が許可するのは明示されたゲートと範囲のみである。
+承認範囲を変更する場合には再計画を行い、コミット間で暗黙的に変更しない。
+Main が各引き継ぎを調整する。役割の責務と委譲判断はリポジトリの委譲規則、
+役割契約は `.codex/agents/*.toml` に定める。
+SDD にはライフサイクル用の Skills や Skill アダプターが存在しない。
+
+<a id="github-standard-stacked-pull-requests"></a>
+
+### GitHub 標準のスタック PR
+
+目的は独立してレビュー可能なスライスを維持し、GitHub 標準のスタック PR により
+完全な機能を統合することである。公開とマージ操作は GitHub の標準動作と
+実際に有効なリポジトリ規則に従う。
+
+各スライスの PR は正確な層の差分、受入条件、承認範囲、独立レビュー、証跡を持つ。
+機能の最終先端には全スライスと機能終了パッチが含まれる。計画成果物を実装より先に用意し、
+依存スライスはコミット済みの先行スライスから開始する。Main は各承認済み完了コミット後、
+直ちに当該スライスの PR を公開または更新する。
+最初の PR は `main`、以降は直前のブランチを対象とし、当該層の差分のみを維持する。
+Main は依存ブランチを作成またはその作業を開始する前に、直前の PR が正確な現行先端にあり、
+必要な GitHub CI・検査と該当する Cloud ゲートが実際のリポジトリ規則の下で通過していることを確認する。
+保留、失敗、欠落、旧先端の結果は依存作業を阻止する。
+予定されたスキップは実際のリポジトリ規則で認められる場合のみ有効とする。
+コミットやローカル検証だけではこの前提を満たさない。
+下層を先にマージしない。Main はコミットゲートとは別に公開とマージの権限を担う。
+独自のスタック用ツール・状態、統合ブランチ、統合専用の PR は禁止する。
+
+機能の統合には全スライスゲート、Feature Exit、終了コミット、最終機能の識別情報に対する
+明示的な人によるマージ承認（Human Merge Approval）が必要である。
+終了コミットによって最上層の先端が変化するため、Main はマージの前に、
+影響する必須の GitHub 検査と適用される Cloud ゲートをその正確な先端で更新する。
+GitHub の実際のレビュー、必須検査、保護規則を迂回せずに尊重する。
+公開、PR の承認、Closure Approval からマージ権限を推定しない。
+レビューと証跡の有効性は[検証](validation.md#independent-review)と
+[証跡](evidence.md#freshness-and-invalidation)を参照する。
+
+完了は全機能 PR のマージを実際に観測した状態であり、結果のコミット識別情報と
+必須検査の証跡をそれらの PR に記録する。統合が保留または部分的な間は `CLOSED` とせず、
+実際の結果と不足するゲートを記録する。
+マージ範囲または識別情報を変更する場合は Human Merge Approval を再取得する。
+
+<a id="lifecycle-state-contract"></a>
+
+### ライフサイクル状態契約
+
+`TASKS.md` は承認済みの削除まで現行機能状態と各スライス状態を記録する。
+Main は全層のマージを確認した後、最上層の PR に最終マージ結果と `CLOSED` を記録する。
+新規機能では「ライフサイクル状態」（`Lifecycle state`）を唯一の正式な状態フィールドとする。
+レビュー判定、承認、コミットはゲートを裏付ける証跡となり、別個の計画・スライス状態を作らない。
+以下の名前はゲートの結果を表すもので、文書のフィールドから権限を推定しない。
+Main は対応する役割の結果、実際の人による承認、成功したコミット、
+または確認した GitHub マージ結果に基づいてのみ状態を進める。
+作業不能の場合は最後に裏付けられた状態を維持し、不足する判断を記録する。
 
 <!-- markdownlint-disable MD013 MD060 -->
 
-| Input state                                     | Operation and owner                           | Output state / required fact                                                                                          |
-| ----------------------------------------------- | --------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
-| Concrete proposal                               | Intake: `feature-author`                      | `INTAKE`: scoped intake recorded                                                                                      |
-| `INTAKE`                                        | Planning: `planner`                           | `PLANNED`: complete feature plan                                                                                      |
-| `PLANNED`                                       | Independent review: `plan-reviewer`           | `PLAN_READY`: Ready for approval; Findings return to planner                                                          |
-| `PLAN_READY`                                    | Human Approval: human, recorded by Main       | `PLAN_APPROVED`: exact reviewed scope approved                                                                        |
-| `PLAN_APPROVED`                                 | Plan commit: Main                             | `PLAN_COMMITTED`: planning commit on bottom stack branch succeeded                                                    |
-| `PLAN_COMMITTED` or preceding `SLICE_COMMITTED` | One approved slice: `implementer`             | `IMPLEMENTING`, then `IMPLEMENTED`: diff and validation recorded                                                      |
-| `IMPLEMENTED`                                   | Independent review: `implementation-reviewer` | `SLICE_READY`: Ready; Findings return to implementer                                                                  |
-| `SLICE_READY`                                   | Completion Approval: human, recorded by Main  | `SLICE_APPROVED`: exact reviewed completion approved                                                                  |
-| `SLICE_APPROVED`                                | Completion commit and PR publication: Main    | `SLICE_COMMITTED`: approved layer committed and PR published/updated; exact-head gates recorded before dependent work |
-| All slices `SLICE_COMMITTED`                    | Exit entry check: Main                        | `FEATURE_EXIT_READY`: no pending scope/design decision                                                                |
-| `FEATURE_EXIT_READY`                            | Aggregate exit review: `feature-closer`       | `CLOSE_READY`: Close recommendation                                                                                   |
-| `CLOSE_READY` with a changed top-layer patch    | Independent review: `implementation-reviewer` | `CLOSE_READY`: final closure patch Ready; Findings return to closer                                                   |
-| `CLOSE_READY`                                   | Closure Approval: human, recorded by Main     | `CLOSE_APPROVED`: exact reviewed propagation/removal paths approved                                                   |
-| `CLOSE_APPROVED`                                | Closure commit: Main                          | `CLOSE_APPROVED`: final top-head closure commit recorded                                                              |
-| `CLOSE_APPROVED` with closure commit            | Human Merge Approval, then Stack Merge: Main  | `CLOSED`: all layer PRs verified Merged; top-layer PR records resulting identities                                     |
+| 入力状態                                        | 操作と担当                                         | 出力状態・必要な事実                                                                                      |
+| ----------------------------------------------- | -------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
+| 具体的な提案                                    | 受付: `feature-author`                             | `INTAKE`: 範囲を限定した受付を記録                                                                        |
+| `INTAKE`                                        | 計画: `planner`                                    | `PLANNED`: 完全な機能計画                                                                                 |
+| `PLANNED`                                       | 独立レビュー: `plan-reviewer`                      | `PLAN_READY`: Ready for approval、Findings は planner に戻す                                              |
+| `PLAN_READY`                                    | Human Approval: 人が承認し Main が記録             | `PLAN_APPROVED`: 正確なレビュー済み範囲を承認                                                             |
+| `PLAN_APPROVED`                                 | 計画コミット: Main                                 | `PLAN_COMMITTED`: 最下層ブランチで計画コミットが成功                                                      |
+| `PLAN_COMMITTED` または直前の `SLICE_COMMITTED` | 承認済みの一スライス: `implementer`                | `IMPLEMENTING`、その後 `IMPLEMENTED`: 差分と検証を記録                                                    |
+| `IMPLEMENTED`                                   | 独立レビュー: `implementation-reviewer`            | `SLICE_READY`: Ready、Findings は implementer に戻す                                                      |
+| `SLICE_READY`                                   | Completion Approval: 人が承認し Main が記録        | `SLICE_APPROVED`: 正確なレビュー済み完了を承認                                                            |
+| `SLICE_APPROVED`                                | 完了コミットと PR 公開: Main                       | `SLICE_COMMITTED`: 承認済みの層をコミットし PR を公開・更新。依存作業の前に正確な先端に対するゲートを記録 |
+| 全スライスが `SLICE_COMMITTED`                  | 終了開始条件の確認: Main                           | `FEATURE_EXIT_READY`: 範囲・設計の保留判断がない                                                          |
+| `FEATURE_EXIT_READY`                            | 総合終了レビュー: `feature-closer`                 | `CLOSE_READY`: Close を推奨                                                                               |
+| 最上層パッチを変更した `CLOSE_READY`            | 独立レビュー: `implementation-reviewer`            | `CLOSE_READY`: 最終終了パッチが Ready。Findings は closer に戻す                                          |
+| `CLOSE_READY`                                   | Closure Approval: 人が承認し Main が記録           | `CLOSE_APPROVED`: 正確なレビュー済みの反映・削除パスを承認                                                |
+| `CLOSE_APPROVED`                                | 終了コミット: Main                                 | `CLOSE_APPROVED`: 最終的な最上層先端の終了コミットを記録                                                  |
+| 終了コミットを含む `CLOSE_APPROVED`             | Human Merge Approval、続けてスタックのマージ: Main | `CLOSED`: 全層の PR の Merged を確認。最上層の PR に結果の識別情報を記録                                  |
 
 <!-- markdownlint-enable MD013 MD060 -->
 
-`SLICE_COMMITTED` fixes layer content, not integration into `main`. Commit and
-merge facts in the table determine state; there is no separate stack lifecycle.
+`SLICE_COMMITTED` は層の内容を確定させる状態である。`main` への統合は別のゲートで確認する。
+表のコミットとマージの事実が状態を決めるため、独立したスタック用ライフサイクルを作らない。
 
-A new scope/design/approval-boundary decision routes through Main to planner
-in Replanning Mode. The affected plan returns to `PLANNED` for review and new
-approval; preserve completed and unaffected slices. A Finding within an
-approved implementation boundary returns that slice to `IMPLEMENTED` pending
-revision and review, without resetting unrelated gates.
+範囲・設計・承認境界を新たに判断する場合、Main 経由で Replanning モードの planner に戻す。
+影響する計画を `PLANNED` に戻してレビューと新規承認を受け、完了済みで影響のない
+スライスは保持する。承認済み実装境界内の Finding は修正とレビューを待つ
+`IMPLEMENTED` に当該スライスを戻し、無関係なゲートはリセットしない。
 
-Existing features may retain their current status vocabulary. Main maps it to
-these states only using recorded review, human provenance, and commit facts;
-migration does not grant approval or require rewriting inherited plans.
-Legacy mentions of the retired evidence Skill mean the
-[Evidence Contract](evidence.md#evidence-contract), not an instruction to
-discover or invoke a Skill.
+既存機能は現行の状態表記を保持できる。Main は記録済みレビュー、人による承認の来歴、
+コミットの事実を使用してのみ状態を対応付ける。移行によって承認を付与したり、
+継承した計画の書き換えを要求したりしない。
+廃止された証跡 Skill に関する旧記述は [証跡の契約](evidence.md#evidence-contract)を指す。
+Skill の検出や呼び出しを指示するものとして扱わない。
 
-### Handoff Record
+<a id="handoff-record"></a>
 
-Every role returns this compact envelope, adding only role-specific judgments,
-blocking decisions, and material risks needed for the next decision:
+### 引き継ぎ記録
+
+すべての役割は以下の簡潔な形式を返す。追加する内容は役割固有の判断、
+作業を阻止している判断、次の判断に必要な重大リスクに限る。
 
 ```yaml
-feature: selected feature folder
-slice: selected slice (omit outside slice work)
-state_transition: input -> substantiated output
-result: verdict or completed operation
-evidence_refs: discovery, validation, review, or closure records and identities
-changed_paths: exact changed paths (omit when read-only)
+feature: 選択した機能フォルダー
+slice: 選択したスライス（スライス外の作業では省略）
+state_transition: 入力 -> 裏付けのある出力
+result: 判定または完了した操作
+evidence_refs: 調査、検証、レビュー、機能終了の記録と識別情報
+changed_paths: 正確な変更パス（読み取り専用の場合は省略）
 ```
 
-The references identify the exact feature/slice, reviewed plan or layer
-base/head patch, and PR when available. Include actionable Findings, required
-human decisions and material risks, not expanded TASKS/manifests/logs. Add
-`blocking_decisions` when progress needs a missing decision, and
-`recommended_next_role` with a reason only for exceptional routing. Inapplicable
-fields may be omitted; hosts with fixed schemas may retain empty values.
+参照は正確な機能・スライス、レビュー済み計画または層の基点・先端パッチ、
+利用可能な場合は PR を特定する。実行可能な Findings、人による判断が必要な事項、
+重要なリスクを含める。TASKS、マニフェスト、ログを展開しない。
+判断不足によって進めない場合は `blocking_decisions` を追加する。
+例外的な委譲判断の場合にのみ、理由を添えて `recommended_next_role` を追加する。
+該当しないフィールドは省略でき、固定スキーマを持つホストでは空の値を保持してよい。
 
-Main uses this record for routing and gate decisions without recollecting
-unchanged facts. Review adds its verdict and patch identity; commit adds its
-identity and staged-check result. Evidence contents/access and refresh reasons
-belong to the [Evidence Contract](evidence.md#evidence-contract).
+Main は変更のない事実を再取得せず、この記録で委譲とゲートを判断する。
+レビューでは判定とパッチ識別情報、コミットでは識別情報とステージ済み差分の検査結果を追加する。
+証跡の内容、アクセス、更新理由は [証跡の契約](evidence.md#evidence-contract) が担う。
 
-### Human Approval
+<a id="human-approval"></a>
 
-Record approval in the selected feature's `TASKS.md` with:
+### 人による承認
+
+選択機能の `TASKS.md` に以下を記録する。
 
 ```md
 - Status: Pending | Approved
@@ -223,238 +228,252 @@ Record approval in the selected feature's `TASKS.md` with:
 - Approved scope:
 ```
 
-`Approved at` records only the result, such as `none` or `approved in current
-conversation`; do not copy the approval message. Implementation requires
-`Status: Approved`, an approval result, and the human-approved slice boundary.
-An SDD field alone does not prove human approval.
+`Approved at`（承認時点）は `none` や `approved in current conversation` などの結果のみを
+記録し、承認メッセージを複製しない。実装には `Status: Approved`（状態: Approved）、
+承認結果、人が承認したスライス境界が必要となる。
+SDD のフィールドだけでは人による承認の根拠にならない。
 
-Enumerate concrete product paths and foreseeable validation-support paths
-(tests, fixtures, snapshot assets, harness/configuration, and approved generated
-outputs) before approval. Do not use unrestricted wildcards, automatically add
-paths during implementation, or include unrelated feature repairs. A required
-unapproved path returns to Main before editing for an approval-boundary decision.
+承認前に具体的な製品パスと予見できる検証支援パス（テスト、フィクスチャ、スナップショット資産、
+ハーネス・設定、承認対象の生成出力）を列挙する。無制限のワイルドカードを使用せず、
+実装中に自動でパスを追加せず、無関係な機能の修正を含めない。
+必要な未承認パスは編集前に Main に戻し、承認境界を判断する。
 
-Add Completion Approval only after implementation review and Closure Approval
-only after Feature Exit. Human Merge Approval is separate: its scope identifies
-the final feature PRs, order, target branch, base and head identities, merge
-method, closure commit and current GitHub gates. Record it in the feature PRs.
-Closure Approval alone never grants merge authority. Each record contains
-status, exact scope and paths,
-review verdict, approval result, and commit status. Keep the active gate near
-the top of `TASKS.md` and compact references for completed gates through Feature
-Exit. Ordinary corrections keep the existing plan and approval records; do not
-add a gate record for each attempt.
+Completion Approval は実装レビュー後、Closure Approval は Feature Exit 後にのみ追加する。
+Human Merge Approval は別途行い、最終機能 PR、順序、対象ブランチ、基点と先端の識別情報、
+マージ方式、終了コミット、現行の GitHub ゲートを範囲として特定する。機能 PR に記録する。
+Closure Approval のみではマージできない。
+各記録は状態、正確な範囲とパス、レビュー判定、承認結果、コミット状態を含む。
+作業中のゲートは `TASKS.md` の上部に置き、完了したゲートの簡潔な参照を Feature Exit まで保持する。
+通常の修正では既存計画と承認記録を維持し、試行のたびにゲート記録を増やさない。
 
-### Implementation Change Gate
+<a id="implementation-change-gate"></a>
 
-Runtime, test, generated-artifact and configuration edits require explicit
-Human Approval of the exact implementation boundary, recorded in `TASKS.md`.
-The approval request must make the change, affected paths/behavior/features,
-relevant symbols/tests/docs, compatibility risks, required validation and
-material alternatives reviewable. Until approval, only investigation, SDD
-records and approval preparation are authorized; do not claim implementation
-has begun or finished. Questions, discussion, ambiguous agreement and agent
-judgment are not approval.
+### 実装変更ゲート
 
-Unapproved paths or a new boundary decision stop edits and return through Main
-for Replanning and approval. Existing-boundary repairs follow the
-[Correction Loop](validation.md#correction-loop-for-deterministic-failures).
+実行コード、テスト、生成物、設定の編集には、正確な実装境界に対する明示的な
+Human Approval を `TASKS.md` に記録する必要がある。
+承認依頼は変更内容、影響するパス・動作・機能、関連するシンボル・テスト・文書、
+互換性リスク、必要な検証、重要な代替案をレビュー可能にする。
+承認前に許可されるのは調査、SDD 記録、承認準備のみである。
+実装を開始・完了したと主張しない。質問、議論、曖昧な同意、エージェントの判断は承認に該当しない。
 
-### Approval-Gated Commit Policy
+未承認パスまたは境界の新たな判断が必要な場合は編集を中止し、Main 経由で再計画と承認に戻す。
+既存境界内の修正は [修正ループ](validation.md#correction-loop-for-deterministic-failures) に従う。
 
-Purpose: one authorized commit of the exact reviewed work, without a
-mechanical agent dispatch on the normal path. Main is the sole executor unless
-it explicitly delegates that gate to `approval-committer`. Delegated results
-are consumed once, not reexecuted by Main. This authority applies to plans
-explicitly Human Approved under this policy; inherited approved authorities
-remain unchanged until the human approves a change. No other lifecycle role
-stages or commits; semantic review and Feature Exit remain independent.
+<a id="approval-gated-commit-policy"></a>
 
-A commit is eligible only when gate-specific human provenance, the matching
-independent verdict, reviewed base/patch identity, approved paths, fresh required
-validation and staged diff agree. The existing index must contain no unrelated
-work; only exact approved paths may be staged. Broad staging, another slice,
-unexpected paths, substantive post-review changes or failed staged diff checks
-stop the commit. Reviewed content plus separately validated gate metadata must
-match the staged identity. Missing, ambiguous, failed or stale facts return
-through Main to the owning producer/reviewer; a status field or instruction to
-continue cannot supply gate approval.
+### 承認付きコミットポリシー
 
-One focused commit records the executor, commit identity, staged-check result
-and approval/review/evidence references. Closure removal is limited to its
-approved selected-feature paths. No amend, reset, discard, force-push or evidence
-editing may manufacture authorization. Evidence acceptance has one owner in
-[evidence policy](evidence.md); publication/merge follow the native stack contract.
+目的は正確なレビュー済み作業について、通常の手順で機械的なエージェント委譲を挟まず、
+許可されたコミットを一つ実行することにある。
+コミットの実行者は唯一 Main とし、明示的に当該ゲートを `approval-committer` に委譲した
+場合はこの限りではない。委譲結果は一度だけ使用し、Main が再実行しない。
+この権限は本ポリシーで明示的に Human Approved となった計画に適用する。
+継承した承認済み権限は、人が変更を承認するまでそのままとする。
+他のライフサイクルの役割はステージングやコミットを行わず、意味的なレビューと
+Feature Exit は独立を維持する。
+
+コミットが可能となる条件は、ゲート固有の人による承認の来歴、対応する独立レビュー判定、
+レビュー済み基点・パッチ識別情報、承認済みパス、鮮度のある必須検証と
+ステージ済み差分が一致することである。
+既存のインデックスに無関係な作業が含まれていてはならず、正確な承認済みパスだけをステージできる。
+広範なステージング、他スライス、予期しないパス、レビュー後の実質的な変更、
+ステージ済み差分検査の失敗はコミットを阻止する。
+レビュー済みの内容と別に検証したゲートメタデータが、ステージ済み識別情報と一致する必要がある。
+不足、曖昧さ、失敗、期限切れの事実は Main 経由で責務を持つ作成者・レビュー担当者に戻す。
+状態フィールドや続行指示だけでゲートの承認を成立させない。
+
+一つのコミットに実行者、コミット識別情報、ステージ済み差分検査結果、
+承認・レビュー・証跡の参照を記録する。
+終了時の削除は選択機能の承認済みパスに限定する。
+amend、reset、discard、force-push、証跡の編集によって権限を作り出してはならない。
+証跡の受容は [証跡ポリシー](evidence.md) が担う。公開・マージは標準スタック契約に従う。
 
 <!-- markdownlint-disable MD013 MD060 -->
 
-| Gate           | Required result                                                                              | Commit contents                                                                 |
-| -------------- | -------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------- |
-| Plan or replan | Plan review `Ready` and Human Approval `Approved`                                            | Approved planning package and approval evidence                                 |
-| Completion     | Implementation review `Ready` and Completion Approval `Approved`                             | Exact completed slice and its evidence                                          |
-| Closure        | Feature Exit `Close`, required closure-patch review `Ready`, and Closure Approval `Approved` | Approved durable updates, closure evidence, and selected feature-folder removal |
+| ゲート           | 必要な結果                                                                          | コミット内容                                               |
+| ---------------- | ----------------------------------------------------------------------------------- | ---------------------------------------------------------- |
+| 計画または再計画 | 計画レビュー `Ready` と Human Approval `Approved`                                   | 承認済み計画一式と承認証跡                                 |
+| 完了             | 実装レビュー `Ready` と Completion Approval `Approved`                              | 正確な完了済みスライスと証跡                               |
+| 機能終了         | Feature Exit `Close`、必須の終了パッチレビュー `Ready`、Closure Approval `Approved` | 承認済み恒久文書の更新、終了証跡、選択機能フォルダーの削除 |
 
 <!-- markdownlint-enable MD013 MD060 -->
 
-Do not leave failed checks unexplained or defer them without an explicit
-follow-up decision.
+失敗した検査を説明なしに残したり、明示的な今後の対応判断なしに先送りしたりしない。
 
-## Evidence Reuse Principle
+<a id="evidence-reuse-principle"></a>
 
-The [Evidence Contract](evidence.md#evidence-contract) owns evidence identity,
-freshness, reuse, artifact contents and access for every role and gate.
+## 証跡の再利用原則
 
-## Solution Shape And Impact
+[証跡の契約](evidence.md#evidence-contract) は、各役割とゲートの証跡の識別情報、
+鮮度、再利用、成果物の内容、アクセスを担う。
 
-Record `Solution Shape` at planning, implementation, and review using the
-definition in [`architecture.md`](architecture.md#solution-shape). The
-architecture dependency test is automatic evidence only for its cataloged
-rules; semantic ownership, abstraction value, framework sufficiency,
-custom-gap justification, and qlty finding disposition remain reviewer
-judgments.
+<a id="solution-shape-and-impact"></a>
 
-Record direct and transitive impact, added/changed/removed behavior scenarios
-when applicable, and affected tests. Semantic navigation tools may help locate
-references; they do not replace manual impact analysis, SDD artifacts,
-approvals, tests, or validation. Stop and replan when the approved semantic
-owner, package or layer, contract, dependency direction, framework/custom
-choice, abstraction, affected surface, material risk/impact, validation
-requirements/coverage/strategy, or approval boundary needs a new decision.
-Apply the
-[Correction Loop](validation.md#correction-loop-for-deterministic-failures) for
-contract-preserving repairs under existing approval.
+## Solution Shape と影響
 
-Role model/effort settings in `.codex/agents/*.toml` must be supported by the
-current host. Unavailable settings block delegation; prompts cannot silently
-substitute settings or override approved scope, gates or independent review.
-New out-of-scope/specification/design decisions, including agent suggestions,
-return through Main for investigation and re-approval.
+[`architecture.md`](architecture.md#solution-shape) の定義に従い、計画、実装、
+レビュー時に `Solution Shape` を記録する。
+アーキテクチャ依存テストはカタログに登録された規則のみの自動証跡である。
+意味的な責務、抽象化の価値、フレームワークの十分性、独自実装の不足補完の根拠、
+qlty 指摘の処置は独立レビュー担当者が判断する。
 
-## User-Facing Change Records
+直接および推移的な影響、該当する場合は追加・変更・削除した動作シナリオ、
+影響するテストを記録する。意味的なナビゲーションツールは参照の特定を支援できる。
+手動の影響分析、SDD 成果物、承認、テスト、検証に代用してはならない。
+承認済みの意味的な責務、パッケージ・レイヤー、契約、依存方向、
+既存フレームワーク・独自実装の選択、抽象化、影響する変更面、重要なリスク・影響、
+検証要件・網羅性・戦略、または承認境界に新しい判断が必要な場合は作業を停止して再計画する。
+既存承認の下で契約を維持する修正は
+[修正ループ](validation.md#correction-loop-for-deterministic-failures) を適用する。
 
-Update `CHANGELOG.md` when a change affects externally observable behavior,
-compatibility, commands, configuration, diagnostics, user workflow, or
-documented extension behavior. Documentation maintenance, internal cleanup,
-and tests without observable behavior changes do not require a changelog entry.
-If uncertain, record the evaluation in the feature plan and obtain a human
-decision before closing the slice or feature.
+役割定義ではモデルと推論レベルを固定しない。起動時の明示指定、役割共通の既定設定、
+親セッションに従う継承から実行時に解決される。実際の実行権限は親セッションの権限に従う。
+プロンプトで承認済みの範囲、ゲート、独立レビューを迂回しない。
+範囲外の新たな仕様・設計判断は、エージェントからの提案も含め Main 経由で調査し、再承認を受ける。
 
-Use `docs/requirements/use-cases/` for durable, observable behavior contracts
-that remain valid across module and file-layout changes. Do not put branch task
-sequences, implementation notes, or file-level checklists there; those belong
-in the selected feature's `TASKS.md`.
+<a id="user-facing-change-records"></a>
 
-Use Gherkin only when scenarios clarify observable behavior. Put general
-invariants in `Rules`, one observable behavior per `Behavioral Scenario`, and
-non-duplicative validation or migration notes in `Acceptance Notes`; put
-unresolved hazards in `Risks Or Edge Cases`. Do not force architecture or
-refactor plans into Gherkin or add executable-spec tooling without an approved
-slice.
+## 利用者向け変更記録
 
-## Selected Feature Ownership
+外部から観測可能な動作、互換性、コマンド、設定、診断、利用者の作業手順、
+文書に記載された拡張機能の動作に影響する変更では `CHANGELOG.md` を更新する。
+文書の保守、内部整理、観測可能な動作を変更しないテストの変更では更新を要しない。
+不明な場合は機能計画に評価を記録し、スライスまたは機能を終了する前に人が判断する。
 
-A feature folder under `docs/specs/features/<feature>/` is temporary; its
-presence does not select it. The selected feature is the one chosen for the
-current branch work, the branch-owned feature is the one this branch adds,
-changes, implements, or closes, and the active feature is the selection for
-the current agent run. Keep the selection fixed across planning, review,
-implementation, and Feature Exit; changing it requires Replanning, a separate
-feature branch, or deferral. Compatibility edits to an inherited feature do
-not transfer branch ownership.
+`docs/requirements/use-cases/` はモジュールやファイル配置の変更をまたいで有効な、
+恒久的な観測可能な動作契約に使用する。
+ブランチのタスク順序、実装メモ、ファイル単位のチェックリストは選択機能の `TASKS.md` に置く。
 
-Resolve selection from the user's choice, the single feature created by this
-branch, the single feature changed by this branch, or an unambiguous branch
-purpose/name match, in that order. Compare branch changes with the supplied
-base or, when absent, the default branch merge-base. If the base or selection
-is ambiguous, stop and ask the user to select the feature. Do not guess from
-folder presence, pending tasks, or approval state.
+Gherkin は観測可能な動作をシナリオで明確にする場合のみ使用する。
+一般的な不変条件は `Rules`（規則）、観測可能な動作は
+`Behavioral Scenario`（動作シナリオ）ごとに一つ、重複しない検証・移行上の注記は
+`Acceptance Notes`（受入時の注記）、未解決の危険は
+`Risks Or Edge Cases`（リスクまたは境界ケース）に置く。
+アーキテクチャやリファクタリング計画を無理に Gherkin に変換したり、
+承認済みスライスなしに実行可能な仕様ツールを追加したりしない。
 
-## Document Roles
+<a id="selected-feature-ownership"></a>
+
+## 選択機能の所有権
+
+`docs/specs/features/<feature>/` の機能フォルダーは一時的なもので、
+存在するだけでは対象に選択されない。選択機能は現在のブランチ作業の対象、
+ブランチ所有機能は当該ブランチが追加、変更、実装、終了する機能、
+作業中機能は現在のエージェント実行で選択された機能である。
+計画、レビュー、実装、Feature Exit を通して選択を固定する。
+変更には再計画、別の機能ブランチ、または延期が必要となる。
+継承機能への互換性のための編集によってブランチ所有権は移転しない。
+
+利用者の選択、当該ブランチが作成した単一の機能、当該ブランチが変更した単一の機能、
+曖昧さのないブランチ目的・名前との一致の順に対象を解決する。
+ブランチ変更を指定された基点、指定がなければ既定ブランチとの merge-base で比較する。
+基点または選択が曖昧な場合は停止して利用者に対象機能の選択を依頼する。
+フォルダーの存在、保留中のタスク、承認状態から推測しない。
+
+<a id="document-roles"></a>
+
+## 文書の責務
 
 <!-- markdownlint-disable MD013 MD060 -->
 
-| Document                                                        | Responsibility                                                                                                                                                                                              |
-| --------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `SPECS.md`                                                      | Purpose and origin; feature requirements, decisions, boundaries, compatibility, acceptance, and non-goals. No task sequencing or history.                                                                   |
-| `TASKS.md`                                                      | Sole feature plan and current state: approved/active slice, dependencies, approvals, impact, validation, risks, production readiness, and exit readiness. The selected feature owns the active branch plan. |
-| `TRACEABILITY.md`                                               | When required, compact requirement/use-case to slice and test/validation mapping. No design notes, status, or work log.                                                                                     |
-| `roadmap.md`                                                    | Unfinished repository-level future work, ordering, entry conditions, and unresolved product concerns.                                                                                                       |
-| `vision.md`, `glossary.md`, `context-map.md`, `architecture.md` | Current product purpose, shared terms, external boundaries, and layering/dependency direction.                                                                                                              |
-| `docs/requirements/use-cases/`                                  | Durable observable behavior contracts.                                                                                                                                                                      |
-| `README.md`                                                     | Repository/product overview, setup, usage, basic commands, and links to details.                                                                                                                            |
-| `CHANGELOG.md`                                                  | Externally observable changes organized by release.                                                                                                                                                         |
-| `AGENTS.md`                                                     | Concise agent-facing repository constraints, architecture rules, and routing.                                                                                                                               |
-| Durable docs generally                                          | Current reusable knowledge only; never branch state, temporary investigation, review commentary, resolved findings, or implementation history.                                                              |
+| 文書                                                            | 責務                                                                                                                                                     |
+| --------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `SPECS.md`                                                      | 目的と由来、機能の要求事項、決定事項、境界、互換性、受入条件、対象外。タスク順序や履歴を含めない。                                                       |
+| `TASKS.md`                                                      | 唯一の機能計画と現状。承認済み・作業中スライス、依存関係、承認、影響、検証、リスク、本番利用への準備状況、終了準備。選択機能が現在のブランチ計画を担う。 |
+| `TRACEABILITY.md`                                               | 必要な場合、要求事項・ユースケースからスライスとテスト・検証への簡潔な対応。設計メモ、状態、作業ログを含めない。                                         |
+| `roadmap.md`                                                    | 未完了のリポジトリ全体の将来作業、順序、開始条件、未解決の製品上の課題。                                                                                 |
+| `vision.md`、`glossary.md`、`context-map.md`、`architecture.md` | 現在の製品目的、共通用語、外部境界、レイヤー構造と依存方向。                                                                                             |
+| `docs/requirements/use-cases/`                                  | 恒久的な観測可能な動作契約。                                                                                                                             |
+| `README.md`                                                     | リポジトリ・製品の概要、セットアップ、利用方法、基本コマンド、詳細へのリンク。                                                                           |
+| `CHANGELOG.md`                                                  | リリースごとに整理した外部から観測可能な変更。                                                                                                           |
+| `AGENTS.md`                                                     | 簡潔なエージェント向けリポジトリ制約、アーキテクチャ規則、委譲判断。                                                                                     |
+| 恒久文書全般                                                    | 現在の再利用可能な知識のみ。ブランチ状態、一時的な調査、レビューコメント、解消済み指摘、実装履歴は含めない。                                             |
 
 <!-- markdownlint-enable MD013 MD060 -->
 
-Do not create a feature `CONTEXT.md`. Keep the `TASKS.md` Agent Brief to the
-purpose, active or approved slice, prohibitions, and minimum reading/validation
-needed for the next role. Keep all feature documents decision-focused; remove
-history once it no longer affects approval, risk, traceability, readiness, or
-Feature Exit.
+機能の `CONTEXT.md` を作成しない。`TASKS.md` のエージェント向け要点は目的、
+作業中・承認済みスライス、禁止事項、次の役割に必要な最小限の読み込み・検証に絞る。
+全機能文書は判断に集中させ、承認・リスク・追跡性・準備状況・Feature Exit に
+影響しなくなった履歴を削除する。
 
-Update `TASKS.md` when plan, approval, slice state, validation, risk, or exit
-readiness changes. Update `TRACEABILITY.md` when its mapping or required
-validation result changes. Update `roadmap.md` only when its repository-level
-future work changes. Do not keep a separate branch plan or active-feature
-index. Remove completed checklists when they no longer inform a future
-decision. Keep status, approvals, active slice, and next decision near the top.
+計画、承認、スライス状態、検証、リスク、終了準備が変更された場合に `TASKS.md` を更新する。
+対応関係または必須検証結果が変更された場合に `TRACEABILITY.md` を更新する。
+リポジトリ全体の将来作業が変更された場合にのみ `roadmap.md` を更新する。
+ブランチ計画や作業中機能の別の索引を作らない。
+将来の判断に不要となった完了済みチェックリストを削除する。
+状態、承認、作業中スライス、次の判断を文書の上部に置く。
 
-## Feature Definition Of Done
+<a id="feature-definition-of-done"></a>
 
-A feature is complete when all implementation slices and approval gates have
-focused commits and its native stack has verified merge results for every
-layer; requirements and acceptance are met; required validation and
-traceability are complete; quality and production readiness are preserved or
-justified; README/CHANGELOG impact is evaluated and required updates are
-complete; reusable knowledge is propagated to durable documents; roadmap
-changes are recorded; valuable unfinished work has an owner in `roadmap.md` or
-a new feature folder; and remaining risks are resolved, accepted, or assigned.
+## 機能完了の定義
 
-For code slices, assess relevant risks under
-[Risk-Based Validation And Review](validation.md#risk-based-validation-and-review).
-User docs change only when user-facing behavior changes.
+全実装スライスと承認ゲートが個別のコミットを持ち、標準スタックの全層のマージ結果が確認され、
+要求事項と受入条件が満たされ、必須検証と追跡性が完了し、品質と本番利用への準備状況が
+維持または正当化されていること。README・CHANGELOG の影響を評価して必要な更新を終え、
+再利用可能な知識を恒久文書に反映し、ロードマップの変更を記録していること。
+価値があり未完了の作業の責任者を `roadmap.md` または新規機能フォルダーで明確にし、
+残るリスクを解決、受容または担当者に割り当てていること。
+以上を満たした時点で機能は完了する。
 
-### Feature Exit Review Output
+コードのスライスでは[リスクに基づく検証とレビュー](validation.md#risk-based-validation-and-review)に
+従って該当するリスクを評価する。
+利用者向け文書は利用者が観測する動作が変わる場合のみ変更する。
 
-Feature Exit owns cross-slice completeness, integration, durable knowledge and
-unresolved risk ownership. Its validation coverage follows
-[validation policy](validation.md#independent-review), and existing evidence
-is evaluated under the Evidence Contract.
+<a id="feature-exit-review-output"></a>
 
-`feature-closer` reports completed slices, acceptance, validation,
-traceability, production readiness, durable updates, risks, and a `Close`,
-`Do not close`, or `Human decision needed` recommendation. Recommend `Close`
-only when the pre-merge Definition of Done obligations are met and the stack
-is ready for closure preparation and final merge gates. `Close` is not `CLOSED`
-and cannot assert merge success. Use `Human decision needed` when the
-evidence is complete but explicit approval is still required.
+### Feature Exit レビュー出力
 
-Closure readiness requires planned, reviewed and approved durable propagation
-and selected-feature removal within the feature's existing PRs, without an
-integration-only PR. The feature-closer owns integration and durable-edit
-judgments. A changed top-layer patch requires independent
-implementation-reviewer Ready before Closure Approval; unchanged content
-retains its valid independent review.
-The top-layer PR links the exact projected final snapshot, including planned
-deletions, to the propagation/removal paths, approvals, review and validation
-evidence. The sole commit executor applies the approved removal. Main records
-the closure commit, actual merge results and resulting commit identities in the
-PR. Keep evidence references accessible after the selected feature folder is
-removed. Do not add a separate closure record to the repository.
-The final closure head follows the native stack review/merge gates and Evidence
-Contract. Do not retain the removed folder's
-`SPECS.md`, `TASKS.md`, or `TRACEABILITY.md` as history. Assign unfinished
-valuable work and unresolved risks to an explicit owner or resolve/accept the
-risks. Preserve inherited feature folders and their pending work; stop and
-replan only if closing the selected feature would damage or invalidate another
-feature.
+Feature Exit はスライス間の完全性、統合、恒久知識、未解決リスクの責務を担う。
+検証の網羅性は [検証ポリシー](validation.md#independent-review) に従い、
+既存の証跡は証跡契約に従って評価する。
 
-### Durable Documentation Gate
+`feature-closer` は完了スライス、受入条件、検証、追跡性、本番利用への準備状況、
+恒久文書の更新、リスクを報告し、`Close`、`Do not close`、
+`Human decision needed` のいずれかを推奨する。
+`Close` はマージ前の完了定義の要件を満たし、スタックが終了準備と最終マージゲートに進める場合に限る。
+`Close` から `CLOSED` またはマージ成功を推定しない。
+証跡が完全で明示的な承認がまだ必要な場合は `Human decision needed` を使用する。
 
-Before updating a long-lived document, confirm the content is reusable beyond
-one feature, describes durable behavior/specification/design/policy, helps
-future work, and is not duplicated, temporary investigation, implementation
-history, review commentary, or a resolved issue. Update the smallest necessary
-document surface.
+終了準備には既存の機能 PR 内で計画・レビュー・承認された恒久文書への反映と
+選択機能の削除が必要である。統合専用 PR を作らない。
+統合と恒久文書編集の判断は feature-closer が担う。
+最上層パッチを変更した場合は Closure Approval 前に独立した implementation-reviewer の
+Ready が必要であり、変更されていない内容では有効な独立レビューを維持する。
+最上層の PR は予定削除を含む正確な最終見込みスナップショットと、反映・削除パス、
+承認、レビュー、検証証跡を関連付ける。
+唯一のコミット実行者が承認された削除を行う。
+Main は PR に終了コミット、実際のマージ結果、結果のコミット識別情報を記録する。
+選択機能フォルダーを削除した後も証跡の参照先にアクセスできるようにする。
+リポジトリに別の終了記録を追加しない。
+最終終了先端は標準スタックのレビュー・マージゲートと証跡契約に従う。
+削除したフォルダーの `SPECS.md`、`TASKS.md`、`TRACEABILITY.md` を履歴として残さない。
+価値がある未完了の作業と未解決リスクには明示的な責任者を割り当てるか、リスクを解決・受容する。
+継承機能フォルダーとその保留作業を保持する。
+選択機能を終了すると別の機能が壊れるか無効になる場合に限り、停止して再計画する。
+
+<a id="durable-documentation-gate"></a>
+
+### 恒久文書ゲート
+
+長く利用する文書を更新する前に、一機能を越えて再利用可能な内容で、
+恒久的な動作・仕様・設計・ポリシーを表し、将来の作業に役立つことを確認する。
+重複、一時的な調査、実装履歴、レビューコメント、解決済み事項は対象外とする。
+必要最小限の文書範囲を更新する。
+
+## 外部の実践指針との対応
+
+[OpenAI の AGENTS.md ガイド](https://learn.chatgpt.com/docs/agent-configuration/agents-md)に沿い、
+リポジトリ制約と入口を AGENTS.md に集約し、詳細な契約は責務を持つ文書に置く。
+[サブエージェントガイド](https://learn.chatgpt.com/docs/agent-configuration/subagents)に沿って、
+個別の役割、明示的な委譲、簡潔な引き継ぎを使用する。
+モデルと推論レベルを役割定義から省略し、実行時の構成で解決する。
+読み取り専用の役割は指示で編集を禁止し、実際の権限は親の実行環境に従う。
+[スキル作成ガイド](https://learn.chatgpt.com/docs/build-skills)に沿って、
+リリーススキルには明確な起動条件と必要な手順を置く。
+
+[GitHub Spec Kit のクイックスタート](https://github.github.com/spec-kit/quickstart) の
+仕様と明確化は機能受付、計画とタスク分解は計画、実装は承認済み実装スライス、
+整合確認は独立レビューと Feature Exit に対応する。
+このリポジトリでは JP1/AJS の契約と互換性を維持するため、追加で人による各承認、
+独立レビュー、証跡、スタック PR のゲートを適用する。

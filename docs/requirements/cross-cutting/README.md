@@ -1,11 +1,15 @@
-# Cross-Cutting Requirements
+<!-- markdownlint-disable MD033 -->
 
-This directory stores durable quality, privacy, security, and operational
-requirements that apply across multiple user and application workflows.
+# 横断的な要求事項
 
-Cross-cutting requirements are not independent user goals. Individual use
-cases refer to them when a workflow is subject to the shared policy.
+<a id="cross-cutting-requirements"></a>
 
-Current cross-cutting requirements:
+このディレクトリは、複数の利用者および Application の作業手順に適用される
+恒久的な品質、プライバシー、セキュリティ、運用の要求事項を格納する。
 
-- [Telemetry](./telemetry.md)
+横断的な要求事項は独立した利用者の目的ではない。個別のユースケースは
+共通ポリシーの対象となる作業手順で必要に応じて参照する。
+
+現在の横断的な要求事項は以下のとおり。
+
+- [テレメトリー](./telemetry.md)

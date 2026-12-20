@@ -1,79 +1,93 @@
-# Domain Rule: Normalize AJS Document
+<!-- markdownlint-disable MD033 -->
 
-## Purpose
+# ドメイン規則: AJS 文書の正規化
 
-Convert parsed JP1/AJS definitions into a stable normalized model that is
-independent of parser tree mechanics, VS Code APIs, and UI-library types.
+<a id="domain-rule-normalize-ajs-document"></a>
 
-## Applies When
+<a id="purpose"></a>
 
-- an application use case needs stable unit and dependency semantics
-- parsed definition structures must be interpreted consistently across
-  multiple use cases
+## 目的
 
-## Inputs
+解析した JP1/AJS 定義をパーサーツリーの仕組み、VS Code API、UI ライブラリーの型から
+独立した安定した正規化モデルに変換する。
 
-- parsed JP1/AJS unit structure
-- parser-independent source positions when available
-- raw parameter values and their unit context
+<a id="applies-when"></a>
 
-## Outputs
+## 適用条件
 
-- normalized document, unit, and relation structures
-- raw normalized parameter values and interpretation context
-- optional normalization warnings
+- Application のユースケースで安定したユニットと依存関係の意味を必要とする場合
+- 解析した定義構造を複数のユースケースで一貫して解釈する必要がある場合
 
-## Rules
+<a id="inputs"></a>
 
-- parser-adjacent structures stay outside the normalized contract
-- normalized names reflect JP1/AJS product concepts rather than parser,
-  wrapper, adapter, or UI class names
-- output is deterministic and suitable for the unit list, flow graph, CSV
-  export, diagnostics, semantic diff, and future application consumers
-- normalized parameters preserve available parser-independent source line,
-  column, and length data without inventing positions when source data is absent
-- normalization preserves raw values and the context needed for semantic
-  interpretation
-- [Interpret JP1 Parameters](./interpret-jp1-parameters.md) is the normative
-  owner of effective values, defaults, inheritance results, and contextual
-  validity
-- normalization may expose stable structural navigation such as parent,
-  ancestor, child, absolute-path, and root-jobnet relationships
-- normalization must not embed presentation formatting or viewer behavior
+## 入力
 
-## Behavioral Scenarios
+- 解析した JP1/AJS ユニット構造
+- 利用可能な場合、パーサー非依存のソース位置
+- 生のパラメーター値とそのユニットのコンテキスト
+
+<a id="outputs"></a>
+
+## 出力
+
+- 正規化済み文書、ユニット、関連構造
+- 正規化済みの生のパラメーター値と解釈コンテキスト
+- 任意の正規化警告
+
+<a id="rules"></a>
+
+## 規則
+
+- パーサーに近いデータ構造は正規化契約の外に置く。
+- 正規化済みの名前はパーサー、ラッパー、アダプター、UI クラス名からではなく、
+  JP1/AJS の製品概念に沿って付ける。
+- 出力は決定的であり、ユニット一覧、フローグラフ、CSV 出力、診断、意味差分、
+  今後の Application の利用側に適する。
+- 正規化パラメーターは利用可能なパーサー非依存のソース行、列、長さのデータを保持する。
+  ソースデータがない場合に位置を作り出さない。
+- 正規化は生の値と意味的な解釈に必要なコンテキストを維持する。
+- [JP1 パラメーターの解釈](./interpret-jp1-parameters.md) が実効値、既定値、
+  継承結果、文脈上の妥当性の規範的な責務を担う。
+- 正規化は親、祖先、子、絶対パス、ルートジョブネットの関係など、
+  安定した構造的ナビゲーションを公開できる。
+- 正規化は表示整形やビューアーの動作を組み込まない。
+
+<a id="behavioral-scenarios"></a>
+
+## 動作シナリオ
 
 ```gherkin
-Feature: Normalize AJS document
+Feature: AJS 文書の正規化
 
-Scenario: Parsed units become deterministic normalized units
-  Given a parsed JP1/AJS definition
-  When the AJS document is normalized
-  Then normalized units are produced with deterministic identity and structure
+Scenario: 解析済みユニットが決定的な正規化ユニットになる
+  Given 解析した JP1/AJS 定義
+  When AJS 文書を正規化する
+  Then 決定的な識別情報と構造を持つ正規化ユニットが生成される
 
-Scenario: Common navigation semantics are reusable
-  Given a normalized AJS document with nested units
-  When parent, ancestor, or root jobnet lookup is requested
-  Then the normalized model provides reusable navigation semantics
+Scenario: 共通ナビゲーションの意味は再利用できる
+  Given ネストしたユニットを含む正規化 AJS 文書
+  When 親、祖先、ルートジョブネットの検索を要求する
+  Then 正規化モデルが再利用可能なナビゲーションの意味を提供する
 
-Scenario: Parameter evidence remains available for interpretation
-  Given parsed parameter values and their unit context
-  When the AJS document is normalized
-  Then raw values and interpretation context remain available
-  And effective values are determined by the parameter interpretation contract
+Scenario: パラメーターの証跡が解釈に利用できる
+  Given 解析したパラメーター値とそのユニットのコンテキスト
+  When AJS 文書を正規化する
+  Then 生の値と解釈コンテキストが利用可能な状態に保たれる
+  And 実効値はパラメーターの解釈契約によって決まる
 ```
 
-## Acceptance Notes
+<a id="acceptance-notes"></a>
 
-- user-visible behavior remains unchanged when consumers stop depending on
-  parser-adjacent structures directly
-- representative fixtures should cover UTF-8, Shift_JIS, and large definitions
-- new normalized fields should be added only for a concrete shared consumer or
-  stable domain meaning
+## 受入時の注記
 
-## Risks Or Edge Cases
+- 利用側がパーサーに近い構造への直接依存をやめても、利用者から見た動作を維持する。
+- 代表的なフィクスチャは UTF-8、Shift_JIS、大規模定義を網羅することが望ましい。
+- 正規化フィールドの追加は具体的な共通利用側または安定したドメイン上の意味に限る。
 
-- relation, path, root-jobnet, or dependency meaning can drift if structural
-  semantics are not preserved exactly
-- missing source data must remain absent rather than being synthesized
-- normalization should not precompute presentation-specific values
+<a id="risks-or-edge-cases"></a>
+
+## リスクまたは境界ケース
+
+- 構造の意味を正確に保持しなければ関連、パス、ルートジョブネット、依存関係の意味が変わり得る。
+- ソースデータが欠落している場合は欠落したまま保持し、合成しない。
+- 正規化では表示に固有の値を事前計算しない。

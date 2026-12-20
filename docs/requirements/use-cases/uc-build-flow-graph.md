@@ -1,131 +1,138 @@
-# UC: Build Flow Graph
+<!-- markdownlint-disable MD033 -->
 
-## Goal
+# UC: フローグラフの構築
 
-Build deterministic flow-graph content for a selected JP1/AJS root-jobnet scope
-from normalized units and relationships.
+<a id="uc-build-flow-graph"></a>
 
-## Trigger
+<a id="goal"></a>
 
-- a flow-oriented view needs graph data for a selected scope
-- graph data must be rebuilt after the selected scope or visible nested set
-  changes
+## 目的
 
-## Inputs
+選択した JP1/AJS のルートジョブネットの範囲について、正規化されたユニットと関連から
+決定的なフローグラフ内容を構築する。
 
-- selected normalized unit and ancestor context
-- normalized units and relations within the resolved root-jobnet scope
-- nested jobnets currently requested as visible
+<a id="trigger"></a>
 
-## Outputs
+## 発生契機
 
-- stable graph nodes and edges
-- stable unit identity, hierarchy, and nesting information needed by a viewer
-- stable containment and sibling ordering
-- deterministic placement constraints and the affected-subtree scope to which
-  those constraints apply
-- malformed or unsupported relation information that can be reported without
-  presentation-specific workarounds
+- フローのビューが選択範囲のグラフデータを必要とする。
+- 選択範囲または表示するネスト集合の変更後にグラフデータを再構築する必要がある。
 
-## Responsibility Boundary
+<a id="inputs"></a>
 
-| Owner              | Owns                                               |
-| ------------------ | -------------------------------------------------- |
-| Build Flow Graph   | Structure, ordering, constraints, affected scope   |
-| Presentation       | Coordinates, bounds, dimensions, renderer values   |
-| Explore Flow Graph | Expansion, viewport fitting, centering, zoom state |
+## 入力
 
-Build Flow Graph defines what placement results must satisfy, but it does not
-calculate presentation geometry. Explore Flow Graph consumes the rendered
-result without redefining graph placement constraints.
+- 選択した正規化ユニットと祖先のコンテキスト
+- 解決したルートジョブネット範囲内の正規化済みユニットと関連
+- 現在表示するように要求されたネスト済みジョブネット
 
-## Rules
+<a id="outputs"></a>
 
-- graph construction remains independent of parser structures and presentation-
-  framework types
-- the same normalized input, resolved scope, and visible nested set produce the
-  same graph content, ordering, placement constraints, and affected-subtree
-  scope
-- graph nodes and relations use stable JP1/AJS identity and hierarchy
-- a job group may appear in scope-selection context but is not an active flow
-  scope
-- selecting a job group resolves graph scope to a descendant root jobnet when
-  one exists
-- visible nested jobnets remain inside the current root-jobnet scope
-- placement constraints preserve containment and stable sibling order, separate
-  expanded sibling subtrees, and identify the smallest affected subtree that
-  may be repositioned after nested growth
-- an expanded subtree is one placement unit containing its owning node and all
-  visible nested descendants
-- the affected-subtree scope excludes unrelated upper-left regions, and
-  placement constraints require each affected subtree to retain its internal
-  relative positions
-- presentation realizes the constraints as absolute coordinates, rendered
-  bounds, and dimensions so expanded subtrees do not overlap
-- presentation geometry must not change graph identity, relations, scope,
-  containment, ordering, or affected-subtree membership
-- full JP1/AJS View feature parity is not required
+## 出力
 
-## Behavioral Scenarios
+- 安定したグラフノードとエッジ
+- ビューアーが必要とする安定したユニット識別情報、階層とネスト情報
+- 安定した包含関係と兄弟要素の順序
+- 決定的な配置制約と、その制約を適用する影響対象の部分木の範囲
+- 表示固有の回避策なしで報告できる、不正または未対応の関連情報
+
+<a id="responsibility-boundary"></a>
+
+## 責務の境界
+
+| 担当               | 責務                                             |
+| ------------------ | ------------------------------------------------ |
+| フローグラフの構築 | 構造、順序、制約、影響範囲                       |
+| Presentation       | 座標、境界、寸法、レンダラーの値                 |
+| フローグラフの探索 | 展開、ビューポートへの収容、中央配置、ズーム状態 |
+
+フローグラフの構築は配置結果が満たす必要のある条件を定義し、
+表示の幾何情報の計算は行わない。
+フローグラフの探索はグラフの配置制約を再定義せず描画結果を利用する。
+
+<a id="rules"></a>
+
+## 規則
+
+- グラフ構築はパーサー構造や表示フレームワークの型から独立させる。
+- 同じ正規化入力、解決済み範囲、表示対象のネスト集合から同じグラフ内容、
+  順序、配置制約、影響対象の部分木の範囲を生成する。
+- グラフのノードと関連は安定した JP1/AJS 識別情報と階層を使用する。
+- ジョブグループは範囲選択コンテキストには現れてよいが、アクティブなフロー範囲にはならない。
+- ジョブグループ選択時に配下のルートジョブネットが存在する場合はそのグラフ範囲に解決する。
+- 表示対象のネスト済みジョブネットは現在のルートジョブネットの範囲内に保持する。
+- 配置制約は包含関係と安定した兄弟順序を維持し、展開した兄弟部分木を分離し、
+  ネストの拡大後に位置を調整できる最小の影響対象部分木を特定する。
+- 展開した部分木は、その所有ノードとすべての表示済み配下要素を含む一つの配置単位となる。
+- 影響対象の部分木の範囲から無関係な左上の領域を除外し、各影響対象部分木の内部の
+  相対位置を維持する配置制約を設定する。
+- Presentation は展開した部分木が重ならないよう、絶対座標、描画境界、寸法として制約を実現する。
+- 表示の幾何情報によってグラフ識別情報、関連、範囲、包含関係、順序、
+  影響対象部分木への所属を変更しない。
+- JP1/AJS View の完全な機能同等性を要求しない。
+
+<a id="behavioral-scenarios"></a>
+
+## 動作シナリオ
 
 ```gherkin
-Feature: Build flow graph
+Feature: フローグラフの構築
 
-Scenario: Selected scope produces deterministic graph content
-  Given normalized units and relations for a selected root-jobnet scope
-  When the flow graph is built
-  Then the same input produces the same nodes, edges, and nesting information
+Scenario: 選択範囲が決定的なグラフ内容を生成する
+  Given 選択したルートジョブネット範囲の正規化されたユニットと関連
+  When フローグラフを構築する
+  Then 同じ入力から同じノード、エッジ、ネスト情報を得る
 
-Scenario: Parser and presentation internals stay outside graph output
-  Given normalized units and relations
-  When the flow graph is built
-  Then its output contains neither parser structures nor presentation geometry
+Scenario: パーサーと表示の内部情報はグラフ出力の外に置く
+  Given 正規化済みのユニットと関連
+  When フローグラフを構築する
+  Then 出力にパーサー構造と表示の幾何情報は含まれない
 
-Scenario: Malformed relations remain an application concern
-  Given normalized relation information containing a malformed link
-  When the flow graph is built
-  Then the malformed relation can be reported without a presentation workaround
+Scenario: 不正な関連は Application の関心事として扱う
+  Given 不正なリンクを含む正規化関連情報
+  When フローグラフを構築する
+  Then 表示の回避策を用いずに不正な関連を報告できる
 
-Scenario: Nested visibility produces deterministic placement constraints
-  Given the same root-jobnet scope and visible nested-jobnet set
-  When graph data is rebuilt after different expansion orders
-  Then containment and sibling ordering are identical
-  And placement constraints and affected-subtree scope are identical
+Scenario: ネストの表示設定から決定的な配置制約を生成する
+  Given 同じルートジョブネット範囲と表示対象のネスト済みジョブネットの集合
+  When 異なる展開順序を経た後にグラフデータを再構築する
+  Then 包含関係と兄弟の順序は同一である
+  And 配置制約と影響対象の部分木の範囲も同一である
 
-Scenario: Placement constraints define non-overlapping realization
-  Given visible expanded sibling subtrees in one graph container
-  When graph placement constraints are built
-  Then the constraints require separation between the sibling subtrees
-  And presentation geometry realizes them without overlap
+Scenario: 配置制約によって重ならない配置を定める
+  Given 一つのグラフコンテナーの中に表示された展開済みの兄弟部分木
+  When グラフ配置制約を構築する
+  Then 制約によって兄弟部分木を分離する
+  And 表示の幾何情報は重なりなく制約を実現する
 
-Scenario: Nested growth preserves unaffected and relative positions
-  Given a nested subtree grows after expansion
-  When placement constraints and the affected-subtree scope are rebuilt
-  Then the affected scope excludes unrelated upper-left regions
-  And presentation leaves those unrelated regions fixed
-  And presentation preserves relative positions within each repositioned
-    subtree
+Scenario: ネストの拡大において影響のない領域と相対位置を維持する
+  Given 展開後にネストした部分木が拡大する
+  When 配置制約と影響対象の部分木の範囲を再構築する
+  Then 影響対象範囲から無関係な左上の領域を除外する
+  And Presentation はその無関係な領域の位置を固定する
+  And Presentation は再配置された各部分木内の相対位置を維持する
 
-Scenario: Job groups resolve to root-jobnet scope
-  Given scope-selection context containing a job group and root jobnets
-  When graph scope is requested from the job group
-  Then a descendant root jobnet is used when one exists
-  And the job group itself is not used as the active flow scope
+Scenario: ジョブグループからルートジョブネットの範囲を解決する
+  Given ジョブグループとルートジョブネットを含む範囲選択コンテキスト
+  When ジョブグループからグラフ範囲を要求する
+  Then 配下のルートジョブネットが存在する場合はそれを使用する
+  And ジョブグループ自体をアクティブなフロー範囲に使用しない
 ```
 
-## Acceptance Notes
+<a id="acceptance-notes"></a>
 
-- desktop and web presentation layers can map the same graph result into their
-  rendering structures
-- presentation implementations satisfy the same placement constraints even
-  when their coordinate and bounds calculations differ
-- representative graph fixtures should cover nested, malformed, large, and
-  encoded definitions
+## 受入時の注記
 
-## Risks Or Edge Cases
+- Desktop と Web の Presentation レイヤーは同じグラフ結果をそれぞれの描画構造に対応付けられる。
+- 座標や境界の計算が異なる場合でも表示実装は同じ配置制約を満たす。
+- 代表的なグラフフィクスチャはネスト、不正、大規模、エンコードされた定義を網羅することが望ましい。
 
-- a job group without a descendant root jobnet has no meaningful flow scope
-- malformed relations must not be silently converted into plausible edges
-- deep nesting can enlarge presentation-owned ancestor bounds and must preserve
-  the application-owned placement constraints and observable stability rules
-- large definitions must not require presentation-only graph shortcuts
+<a id="risks-or-edge-cases"></a>
+
+## リスクまたは境界ケース
+
+- 配下にルートジョブネットのないジョブグループには有意義なフロー範囲が存在しない。
+- 不正な関連を暗黙的にもっともらしいエッジに変換しない。
+- 深いネストは Presentation が担う祖先の境界を拡大する可能性があり、
+  Application が担う配置制約と観測可能な安定性の規則を保持する必要がある。
+- 大規模定義に対応するため、表示専用のグラフ処理の近道を必要としてはならない。

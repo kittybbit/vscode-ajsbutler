@@ -1,39 +1,50 @@
-# Roadmap
+<!-- markdownlint-disable MD033 -->
 
-This roadmap contains only unfinished repository-level future work and the
-entry conditions that make planning each item useful.
+# ロードマップ
 
-## Product Decisions
+<a id="roadmap"></a>
 
-### WebAPI Import Beta Exit
+このロードマップは、未完了のリポジトリ全体の将来作業と、
+各項目の計画を有意義に開始できる条件のみを記載する。
 
-- Entry condition: usable smoke-verification evidence from a real JP1/AJS3
-  WebAPI environment and enough user feedback are available.
-- Decide whether the delivered read-only import can exit beta after the owning
-  feature records product and version context, tested scenarios, observed
-  results, host constraints, and the sufficiency of
-  `searchTarget=DEFINITION`.
-- Keep broader WebAPI behavior outside this decision.
+<a id="product-decisions"></a>
 
-## Verification Follow-ups
+## 製品に関する判断
 
-### Repository-Wide Test Pyramid Audit
+<a id="webapi-import-beta-exit"></a>
 
-- Owner: Main and the feature owning the next approved cleanup slice.
-- Entry condition: the non-UI CI and local UI boundary is established.
-- Audit the full test and support inventory by observable contract, inputs,
-  and assertions. Remove redundant cases and orphaned support only when
-  retained coverage or a non-contract rationale is recorded. Preserve distinct
-  JP1/AJS, privacy, compatibility, and host behavior.
-- Reassess Phase 4 test overlap when PR #366 resumes. Plan any deletions in
-  their owning feature and retain its independent review and evidence gates.
-- Done when the repository-wide dispositions and before/after pyramid evidence
-  have been independently reviewed and all approved reductions are verified.
+### WebAPI インポートのベータ終了
 
-### WebAPI Generated Fixture Reproducibility
+- 開始条件: 実際の JP1/AJS3 WebAPI 環境で利用可能なスモーク検証の証跡と、
+  十分な利用者フィードバックが得られている。
+- 責務を持つ機能で製品とバージョンの文脈、検証シナリオ、観測結果、ホストの制約、
+  `searchTarget=DEFINITION` の十分性を記録した後に、提供済みの読み取り専用
+  インポートがベータ版を終了できるか判断する。
+- より広範な WebAPI の動作はこの判断の対象外とする。
 
-- Owner: Existing WebAPI maintainer.
-- Scope: verify reproducibility of
-  `src/test/fixtures/webapi/generated/jp1Ajs3WebApi.prism.generated.yaml`.
-- Done condition: `pnpm run openapi:check` exits 0 and the exact fixture
-  matches generator output. No runtime or generator edit is implied.
+<a id="verification-follow-ups"></a>
+
+## 検証に関する今後の作業
+
+<a id="repository-wide-test-pyramid-audit"></a>
+
+### リポジトリ全体のテストピラミッド監査
+
+- 担当: Main および次の承認済み整理スライスの責務を持つ機能。
+- 開始条件: 非 UI の CI とローカル UI の境界が確立されている。
+- 観測可能な契約、入力、アサーションに基づいて、テストと支援要素の全在庫を監査する。
+  残す網羅性または契約ではない根拠が記録された場合のみ、冗長なケースと孤立した支援要素を削除する。
+  個別に異なる JP1/AJS、プライバシー、互換性、ホストの動作を維持する。
+- PR #366 を再開するとき、Phase 4 のテストの重複を再評価する。削除は責務を持つ機能で
+  計画し、独立レビューと証跡のゲートを維持する。
+- リポジトリ全体の処置と変更前後のピラミッドの証跡を独立レビューし、
+  承認された削減をすべて検証した時点で完了とする。
+
+<a id="webapi-generated-fixture-reproducibility"></a>
+
+### WebAPI の生成フィクスチャの再現性
+
+- 担当: 既存の WebAPI の保守担当者。
+- 範囲: `src/test/fixtures/webapi/generated/jp1Ajs3WebApi.prism.generated.yaml` の再現性を確認する。
+- 完了条件: `pnpm run openapi:check` の終了コードが 0 で、フィクスチャがジェネレーター
+  の出力と厳密に一致する。実行コードやジェネレーターの変更を前提としない。

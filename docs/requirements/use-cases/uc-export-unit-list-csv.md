@@ -1,62 +1,80 @@
-# UC: Export Unit List CSV
+<!-- markdownlint-disable MD033 -->
 
-## Goal
+# UC: ユニット一覧の CSV 出力
 
-Convert visible unit-list data into CSV text that desktop and web hosts can copy
-or save without changing its contents.
+<a id="uc-export-unit-list-csv"></a>
 
-## Trigger
+<a id="goal"></a>
 
-- the user copies unit-list data as CSV
-- the user saves unit-list data as CSV
+## 目的
 
-## Inputs
+表示されたユニット一覧データを、Desktop と Web のホストで内容を変えずに
+コピーまたは保存できる CSV テキストに変換する。
 
-- the visible unit-list rows to export
-- the visible column definitions in display order
+<a id="trigger"></a>
 
-## Outputs
+## 発生契機
 
-- CSV text ready for clipboard copy or save
+- 利用者がユニット一覧データを CSV としてコピーする。
+- 利用者がユニット一覧データを CSV として保存する。
 
-## Rules
+<a id="inputs"></a>
 
-- CSV generation uses stable application-facing rows and visible-column
-  metadata
-- export logic remains independent of host clipboard and save mechanisms
-- CSV escaping and column ordering must preserve current user-visible behavior
-- export input does not expose parser-adjacent, presentation-framework, or
-  host-specific objects
+## 入力
 
-## Behavioral Scenarios (Gherkin)
+- 出力する表示中のユニット一覧の行
+- 表示順に並んだ表示中の列定義
+
+<a id="outputs"></a>
+
+## 出力
+
+- クリップボードへのコピーまたは保存が可能な CSV テキスト
+
+<a id="rules"></a>
+
+## 規則
+
+- CSV 生成は Application 向けの安定した行と表示列のメタデータを使用する。
+- CSV 出力のロジックはホストのクリップボードと保存の仕組みから独立させる。
+- CSV のエスケープと列順は現在の利用者から見た動作を維持する。
+- 出力の入力はパーサーに近いオブジェクト、表示フレームワーク固有やホスト固有の
+  オブジェクトを公開しない。
+
+<a id="behavioral-scenarios-gherkin"></a>
+
+## 動作シナリオ（Gherkin）
 
 ```gherkin
-Feature: Export unit list CSV
+Feature: ユニット一覧の CSV 出力
 
-Scenario: Copy and save produce the same CSV payload
-  Given the same visible unit-list rows and visible columns
-  When CSV text is requested for copy and save operations
-  Then both operations receive the same CSV payload
+Scenario: コピーと保存で同じ CSV ペイロードを生成する
+  Given 同一の表示されたユニット一覧の行と表示列
+  When コピーと保存操作のために CSV テキストを要求する
+  Then 両操作は同じ CSV ペイロードを受け取る
 
-Scenario: Hidden columns are excluded
-  Given visible unit-list rows with hidden columns
-  When CSV text is generated
-  Then hidden columns are not included in the CSV output
+Scenario: 非表示の列を除外する
+  Given 非表示列のある表示中のユニット一覧の行
+  When CSV テキストを生成する
+  Then 非表示列は CSV 出力に含まれない
 
-Scenario: Escaped values preserve current CSV behavior
-  Given visible unit-list rows containing quotes or multi-line values
-  When CSV text is generated
-  Then embedded quotes and line breaks are escaped as users expect
+Scenario: エスケープした値は現在の CSV の動作を維持する
+  Given 引用符や複数行の値を含む表示中のユニット一覧の行
+  When CSV テキストを生成する
+  Then 埋め込まれた引用符と改行が利用者の期待どおりにエスケープされる
 ```
 
-## Acceptance Notes
+<a id="acceptance-notes"></a>
 
-- desktop and web viewers can request the same CSV payload shape before their
-  platform-specific save/copy steps
-- automated regression coverage should preserve escaping rules, visible-column
-  behavior, and application-row input shape
+## 受入時の注記
 
-## Risks Or Edge Cases
+- Desktop と Web のビューアーはプラットフォーム固有の保存・コピーの工程前に
+  同じ構造の CSV ペイロードを要求できる。
+- 自動回帰テストではエスケープ規則、表示列の動作、Application の行入力の構造を維持する。
 
-- column-order or visibility drift can change the exported payload even when
-  the underlying unit data is unchanged
+<a id="risks-or-edge-cases"></a>
+
+## リスクまたは境界ケース
+
+- 基になるユニットデータが変更されていなくても、列順や表示設定のずれが
+  出力ペイロードを変える可能性がある。

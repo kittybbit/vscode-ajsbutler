@@ -1,18 +1,21 @@
-# Domain Rules
+<!-- markdownlint-disable MD033 -->
 
-This directory stores shared JP1/AJS domain contracts that multiple
-application use cases may consume.
+# ドメイン規則
 
-Domain rules describe stable product meaning rather than a user-triggered
-workflow. They remain independent of parser trees, VS Code APIs, UI framework
-types, implementation file paths, and migration sequencing.
+<a id="domain-rules"></a>
 
-Current domain rules:
+このディレクトリは複数の Application ユースケースで利用できる
+JP1/AJS の共通ドメイン契約を格納する。
 
-- [Normalize AJS Document](./normalize-ajs-document.md)
-- [Interpret JP1 Parameters](./interpret-jp1-parameters.md)
-- [JP1 Diagnostic Parameters](./jp1-diagnostic-parameter-rules.md)
-- [Generate AJS Commands](./generate-ajs-commands.md)
+ドメイン規則は製品の安定した意味を記述する。利用者が開始する作業手順とは区別する。
+パーサーツリー、VS Code API、UI フレームワークの型、実装ファイルのパス、移行順序に依存しない。
 
-User/application workflows belong under `docs/requirements/use-cases/`.
-Feature-local implementation decisions belong under `docs/specs/features/`.
+現在のドメイン規則は以下のとおり。
+
+- [AJS 文書の正規化](./normalize-ajs-document.md)
+- [JP1 パラメーターの解釈](./interpret-jp1-parameters.md)
+- [JP1 の診断対象パラメーター規則](./jp1-diagnostic-parameter-rules.md)
+- [AJS コマンドの生成](./generate-ajs-commands.md)
+
+利用者・Application の作業手順は `docs/requirements/use-cases/` 配下に置く。
+機能固有の実装判断は `docs/specs/features/` 配下に置く。

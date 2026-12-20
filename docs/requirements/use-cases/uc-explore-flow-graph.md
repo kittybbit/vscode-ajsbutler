@@ -1,339 +1,314 @@
-# UC: Explore Flow Graph
+<!-- markdownlint-disable MD033 -->
 
-## Goal
+# UC: フローグラフの探索
 
-Let users search the loaded definition and reveal, select, and focus JP1/AJS
-units across Flow scopes while preserving predictable navigation and viewport
-state.
+<a id="uc-explore-flow-graph"></a>
 
-## Trigger
+<a id="goal"></a>
 
-- the user expands or collapses a nested jobnet
-- the user enters an N or RC unit's internal flow or returns to its containing
-  flow scope
-- the user searches the loaded definition or navigates between search results
-- the user selects or hovers a graph or flow-tree unit
-- the user changes relationship focus or collapses supporting panels
-- the user chooses a format to save or copy the flow diagram
+## 目的
 
-## Inputs
+利用者が読み込み済みの定義を検索し、予測可能なナビゲーションとビューポート状態を維持しながら、
+Flow 範囲をまたいで JP1/AJS ユニットを表示、選択、フォーカスできるようにする。
 
-- graph data for the active root-jobnet scope
-- current nested expansion set
-- current query, selected unit, hovered unit, and relationship-focus state
-- current viewport position and zoom
-- an optional validated Semantic Diff overlay for the active before or after
-  graph scope
+<a id="trigger"></a>
 
-## Outputs
+## 発生契機
 
-- visible nested-jobnet state
-- active N or RC flow scope and a meaningful scope-entry or scope-return focus
-  destination
-- current search matches and active result
-- selected, hovered, and relationship-focused units
-- viewport fitting, reveal, or centering requests that preserve the current
-  graph scope
-- a saved SVG or PNG diagram, or SVG text or PNG image copied to the clipboard
+- 利用者がネストしたジョブネットを展開または折りたたむ。
+- 利用者が N または RC ユニットの内部フローに入るか、それを含むフロー範囲に戻る。
+- 利用者が読み込み済みの定義を検索するか、検索結果間を移動する。
+- 利用者がグラフまたはフローツリーのユニットを選択またはホバーする。
+- 利用者が関連フォーカスを変更するか補助パネルを折りたたむ。
+- 利用者がフロー図を保存またはコピーする形式を選択する。
 
-## Rules
+<a id="inputs"></a>
 
-- expansion reveals nested jobnets in the same viewer and active graph scope
-- expansion supplies the new visible nested set to Build Flow Graph; it does
-  not redefine graph placement constraints
-- presentation maps those constraints to absolute coordinates, rendered
-  bounds, and rendered-surface dimensions while preserving non-overlap,
-  unaffected-region stability, and relative positions within repositioned
-  subtrees
-- when expansion would make a panel's displayed rectangle overlap the displayed
-  rectangle of a visible, unexpanded sibling in the same flow scope whose
-  starting position is left of or above the panel's owning jobnet, the sibling
-  stays in place while the panel and affected units move right or down to clear
-  it; this precedence does not apply to other expanded panels or ancestors
-- when that sibling starts both left of and above the panel's owning jobnet,
-  the shorter clearance wins and the panel moves right when the clearances tie
-- units displaced into another settled expanded panel move right or down past
-  it while that panel stays in place
-- each expanded panel leaves about one em of space around its enclosed
-  rendered content, including nested panel bounds, so aligned nested borders
-  and representative connections remain visually distinct
-- after expansion geometry is available, the viewer can fit the viewport to
-  include newly visible rendered bounds
-- Flow search covers the loaded definition, with one result per absolute path
-  in definition pre-order, including units outside the active scope. Its
-  literal default, regular-expression mode, matching fields, invalid-pattern
-  feedback, and recovery rules follow [Navigate Between Unit List And Flow
-  Graph](uc-navigate-between-unit-list-and-flow-graph.md#rules)
-- the active viewer presentation owns the search session. Unified Viewer keeps
-  its session across List and Flow mode switches; standalone Flow owns its own
-  session and uses the same matching policy
-- search may reveal collapsed ancestors required to display a matching unit
-- all visible matches are highlighted and one current result is distinct
-- next and previous navigate through all loaded-definition results predictably
-- a graph result in the current Flow scope is centered without changing zoom;
-  a graph result in another scope is revealed through the existing Flow scope
-  transition. Editing a query alone does not change the active scope
-- for a graph-ineligible result, Flow reveals the exact tree item when
-  available. If Flow cannot reveal the exact result, the active scope remains
-  unchanged and the viewer reports that the target is unavailable
-- scope, selected unit, active search result, and hovered unit remain distinct
-  concepts
-- selecting a node exposes lightweight relationship and status context without
-  automatically opening unit-definition details
-- selecting an in-scope flow-tree row centers the unit without changing zoom
-- visible root-jobnet scope rows outside the active scope remain focusable in
-  the flow tree but are not selectable; Alt+Enter explicitly opens the focused
-  eligible scope
-- visible first-level group rows outside the active scope remain focusable for
-  sibling-tree navigation but are not selectable or graph scopes
-- flow-tree and graph selection and hover remain synchronized
-- synchronized selection or hover does not implicitly change graph scope
-- relationship focus preserves unrelated nodes and edges with weaker emphasis
-  instead of removing them
-- supporting tree and detail panels may collapse responsively or explicitly
-  without clearing selection, hiding access to their actions, or overlaying the
-  graph
-- keyboard interaction can move to the center-to-center nearest rendered node
-  above, below, left, or right of the current node without depending on
-  predecessor or successor relationships; equal distances prefer the upper
-  then left candidate
-- Enter on a focused N or RC node with internal units opens that unit as the
-  active flow scope; it does not select a child by parser or rendered order
-- Escape from a nested N or RC flow scope returns to the nearest containing N
-  or RC scope; a root-jobnet scope has no Escape target
-- after Enter, the opened scope's rendered root node is selected and focused;
-  after Escape, the scope that was left is selected and focused in its
-  containing scope
-- Enter and Escape use the existing flow-scope transition behavior, while
-  Shift+Down and Shift+Up remain same-scope inline nested-jobnet expansion and
-  collapse operations
-- root-jobnet scope selection, detail inspection, and return preserve a
-  meaningful selected node and focus destination
-- from a focused graph node, unmodified D focuses its detail pane and
-  unmodified L focuses the flow selector at the current scope root, falling
-  back to the first eligible root jobnet
-- from an enabled in-scope flow-tree row, unmodified Enter selects and focuses
-  the corresponding graph node without opening a scope; Space remains
-  selection-only and Alt+Enter remains the explicit scope action
-- from the flow selector, unmodified Escape returns focus to the saved graph
-  node without changing scope; from the detail pane, unmodified R returns
-  focus without closing it and Escape closes the pane or first closes its
-  definition dialog
-- selection, relationship, search-result, and scope state remain available
-  without relying only on graph lines, position, hover, color, or tooltip
-  content
-- necessary graph state and operation outcomes are exposed semantically and
-  follow the current localization context
-- Semantic Diff overlays add review state to existing graph nodes and
-  relations by their actual graph IDs; they do not change ordinary graph
-  construction, search, scope, or keyboard behavior
-- overlay state is available through visible text, patterns, a legend, DOM
-  semantics, and high-contrast styling; relation edges remain non-focusable
-- when duplicate relation edges match one semantic relation, every matching
-  edge is highlighted and focus uses the lowest occurrence ordinal while the
-  duplicate count is announced
-- graph rerendering or scope changes restore focus to the corresponding unit or
-  a defined meaningful fallback
-- search matching and result order stay consistent with List; Flow does not
-  maintain a separate scope-only search policy or cursor
-- Save and Copy each offer SVG and PNG choices. Selecting a choice captures
-  the current graph and starts only that operation; opening or dismissing a
-  menu does not export or change graph state. Users can open, navigate,
-  select, and dismiss each menu with the keyboard; Escape restores focus to
-  the invoking control
-- saved and copied diagrams include the full active flow scope and its
-  currently expanded nested jobnets, including content outside the viewport.
-  They exclude viewer controls and transient search, Semantic Diff, hover,
-  selection, and focus emphasis, and leave exploration state unchanged
-- Desktop saves use VS Code's destination picker and reject overwriting the
-  source definition. Web saves use browser-managed downloads
-- SVG copy writes standalone SVG source as text. PNG copy writes an
-  `image/png` item when the host supports and permits image clipboard access.
-  Missing or denied clipboard access and export failures receive localized
-  feedback; save remains available when clipboard access is unavailable
-- PNG output has dimension and size limits. When a diagram exceeds those
-  limits, PNG export reports a localized failure and SVG remains available
+## 入力
 
-## Behavioral Scenarios
+- 作業中のルートジョブネット範囲に対するグラフデータ
+- 現在のネスト展開集合
+- 現在のクエリー、選択ユニット、ホバーユニット、関連フォーカス状態
+- 現在のビューポート位置とズーム
+- 作業中の変更前または変更後のグラフ範囲について、任意の検証済み意味差分オーバーレイ
+
+<a id="outputs"></a>
+
+## 出力
+
+- 表示済みのネストジョブネット状態
+- 作業中の N または RC のフロー範囲、および範囲への移動・復帰時の有意義なフォーカスの移動先
+- 現在の検索一致項目と現在指定されている結果
+- 選択、ホバー、関連フォーカスされたユニット
+- 現在のグラフ範囲を保持するビューポートの収容、表示、中央配置の要求
+- 保存した SVG または PNG の図、あるいはクリップボードにコピーした SVG テキストまたは PNG 画像
+
+<a id="rules"></a>
+
+## 規則
+
+- 展開は同じビューアーと作業中グラフ範囲でネストしたジョブネットを表示する。
+- 展開は新しい表示対象のネスト集合をフローグラフの構築に渡す。グラフ配置制約を再定義しない。
+- Presentation は配置制約を絶対座標、描画境界、描画面の寸法に対応付け、
+  重なりのない状態、影響対象外の領域の安定性、再配置した部分木の内部相対位置を維持する。
+- 展開によってパネルの表示矩形が、同じフロー範囲内で可視かつ未展開の兄弟の表示矩形と重なる場合、
+  その兄弟の開始位置がパネルを所有するジョブネットの左または上であれば、兄弟を固定したまま
+  パネルと影響するユニットを右または下に移動して重なりを解消する。
+  この優先規則は他の展開済みパネルや祖先には適用しない。
+- その兄弟の開始位置がパネルを所有するジョブネットの左かつ上にある場合は、
+  重なりを解消する移動距離の短い方向を使用し、同じ距離ではパネルを右に移動する。
+- 位置を移動したユニットが別の配置確定済み展開パネルに入る場合は、
+  パネルを固定してそのユニットを右または下に通過させる。
+- 各展開パネルではネストしたパネル境界を含む内部の描画内容の周囲におよそ 1 em の空間を
+  確保し、位置のそろったネスト境界や代表的な接続を視覚的に区別できるようにする。
+- 展開の幾何情報が利用可能になった後、ビューアーは新たに表示された描画境界を含むよう
+  ビューポートに収容できる。
+- Flow の検索は読み込み済み定義全体を対象とし、現在の範囲外のユニットも含め、
+  定義の先行順で絶対パスごとに一結果を返す。リテラルの既定、正規表現モード、照合項目、
+  不正パターンのフィードバック、復旧規則は
+  [ユニット一覧とフローグラフ間の移動](uc-navigate-between-unit-list-and-flow-graph.md#rules) に従う。
+- 作業中ビューアーの Presentation が検索セッションを担う。
+  Unified Viewer は List と Flow のモード切り替え間でセッションを保持し、
+  単独 Flow は独自セッションを担いつつ同じ照合ポリシーを使用する。
+- 検索では一致ユニットの表示に必要な折りたたみ済み祖先を表示できる。
+- 表示中の全一致項目を強調し、現在の一結果を区別する。
+- 次・前は読み込み済み定義の全結果を予測可能な順序で移動する。
+- 現行 Flow 範囲内のグラフ結果はズームを変えずに中央配置し、
+  別の範囲のグラフ結果は既存の Flow 範囲遷移で表示する。
+  クエリーの編集だけでは作業中範囲を変更しない。
+- グラフの対象外の結果では、利用可能な場合に正確なツリー項目を表示する。
+  Flow が正確な結果を表示できない場合は作業中範囲を変えず、対象が利用不能と報告する。
+- 範囲、選択ユニット、現在の検索結果、ホバーユニットを区別する。
+- ノード選択では簡潔な関連とステータスのコンテキストを公開し、ユニット定義詳細を自動的に開かない。
+- 作業中範囲内のフローツリーの行を選択すると、ズームを変えずユニットを中央配置する。
+- 作業中範囲以外の表示されたルートジョブネット範囲行はフローツリーでフォーカス可能だが選択不能とする。
+  Alt+Enter がフォーカスされた対象範囲を明示的に開く。
+- 作業中範囲以外の表示された第 1 階層のグループ行は兄弟ツリーの移動でフォーカス可能だが、
+  選択およびグラフ範囲としての使用はできない。
+- フローツリーとグラフの選択・ホバーを同期する。
+- 同期した選択やホバーによって暗黙的にグラフ範囲を変更しない。
+- 関連フォーカスは無関係なノードとエッジを削除せず、弱い強調で表示を維持する。
+- 補助のツリーと詳細パネルは選択をクリアせず、アクションへのアクセスを隠さず、
+  グラフに重ならず、レスポンシブまたは明示的な操作で折りたたみ可能とする。
+- キーボード操作では先行・後続の関連に依存せず、現在のノードの上、下、左、右で中心間距離が
+  最も近い描画済みノードに移動できる。同じ距離の場合は上、次に左の候補を優先する。
+- 内部ユニットを持つ N または RC ノードにフォーカスして Enter を押すと、
+  そのユニットを作業中フロー範囲として開く。
+  パーサー順や描画順によって子を選択しない。
+- ネストした N または RC のフロー範囲で Escape を押すと、直近のそれを含む N または RC 範囲に戻る。
+  ルートジョブネット範囲には Escape の移動先が存在しない。
+- Enter 後は開いた範囲の描画済みルートノードを選択してフォーカスする。
+  Escape 後には離れた範囲をそれを含む範囲内で選択してフォーカスする。
+- Enter と Escape は既存のフロー範囲遷移動作を使用し、
+  Shift+Down と Shift+Up は同じ範囲内のネストジョブネットのインライン展開・折りたたみ操作とする。
+- ルートジョブネット範囲の選択、詳細の確認、復帰では有意義な選択ノードとフォーカス移動先を維持する。
+- フォーカスされたグラフノードから修飾キーなしの D を押すと当該詳細ペインにフォーカスし、
+  修飾キーなしの L を押すとフローセレクターの現在の範囲ルートにフォーカスする。
+  そのルートが利用できなければ最初の対象ルートジョブネットにフォールバックする。
+- 作業中範囲の操作可能なフローツリー行で修飾キーなしの Enter を押すと、
+  範囲を開かず対応するグラフノードを選択してフォーカスする。
+  Space は選択専用、Alt+Enter は明示的な範囲操作を保持する。
+- フローセレクターで修飾キーなしの Escape を押すと範囲を変えず保存されたグラフノードにフォーカスを戻す。
+  詳細ペインで修飾キーなしの R を押すと閉じずにフォーカスを戻し、
+  Escape を押すとペインを閉じるか先にその定義ダイアログを閉じる。
+- 選択、関連、検索結果、範囲の状態はグラフの線、位置、ホバー、色、ツールチップ内容だけに依存せず把握できる。
+- 必要なグラフ状態と操作結果は意味的に公開し、現在のローカライズコンテキストに従う。
+- 意味差分オーバーレイは実際のグラフ ID によって既存のグラフノードと関連にレビュー状態を追加する。
+  通常のグラフ構築、検索、範囲、キーボード動作は変更しない。
+- オーバーレイ状態は視認可能なテキスト、パターン、凡例、DOM の意味情報、
+  ハイコントラストのスタイルによって把握できる。関連エッジはフォーカス不能とする。
+- 重複する関連エッジが一つの意味的な関連と一致する場合は、全一致エッジを強調し、
+  フォーカスは最小の出現順番号を使用して重複数を通知する。
+- グラフの再描画または範囲変更では対応ユニットまたは定義された有意義なフォールバックにフォーカスを復元する。
+- 検索照合と結果順は List と一致する。Flow が別の範囲内限定の検索ポリシーやカーソルを維持しない。
+- Save と Copy はそれぞれ SVG と PNG の選択肢を提供する。
+  選択肢を選ぶと現在のグラフを取得し、その操作だけを開始する。
+  メニューを開く、閉じるだけで出力やグラフ状態の変更は行わない。
+  利用者はキーボードで各メニューを開き、移動、選択、終了でき、Escape は呼び出し元コントロールにフォーカスを戻す。
+- 保存・コピーする図はビューポート外も含め作業中のフロー範囲全体と現在展開中のネストジョブネットを含む。
+  ビューアーのコントロールと一時的な検索、意味差分、ホバー、選択、フォーカス強調を除外し、
+  探索状態を維持する。
+- Desktop の保存は VS Code の保存先選択機能を使用し、ソース定義の上書きを拒否する。
+  Web の保存はブラウザー管理のダウンロードを使用する。
+- SVG コピーは単独で成立する SVG ソースをテキストとして書き込む。
+  PNG コピーはホストが画像クリップボードアクセスに対応し許可する場合に `image/png` 項目を書き込む。
+  クリップボードアクセスがない、拒否された、出力に失敗した場合はローカライズされたフィードバックを提供する。
+  クリップボードアクセスが利用不能でも保存を利用可能とする。
+- PNG 出力には寸法とサイズの制限がある。図が制限を超える場合、
+  PNG 出力はローカライズした失敗を報告し、SVG を利用可能に保つ。
+
+<a id="behavioral-scenarios"></a>
+
+## 動作シナリオ
 
 ```gherkin
-Feature: Explore flow graph
+Feature: フローグラフの探索
 
-Scenario: Nested jobnet expands in the current scope
-  Given a visible nested jobnet
-  When the user expands it
-  Then its graph is revealed without changing the active root-jobnet scope
-  And presentation realizes the graph placement constraints without overlap
-  And the viewer can include the newly visible rendered bounds
+Scenario: 現在の範囲内でネストジョブネットを展開する
+  Given 表示中のネストジョブネット
+  When 利用者が展開する
+  Then 作業中のルートジョブネット範囲を変えずにそのグラフを表示する
+  And Presentation は重なりなくグラフ配置制約を実現する
+  And ビューアーは新たに表示された描画境界を範囲内に収められる
 
-Scenario: Expansion clears units that intrude from the left or above
-  Given expansion would make the nested panel's displayed rectangle overlap a
-    visible sibling's displayed rectangle
-  And the sibling is unexpanded, in the same flow scope, and starts left of or
-    above the panel's owning jobnet
-  When the user expands the jobnet
-  Then the sibling stays in place
-  And the panel and any affected units move right or down until the overlap is
-    cleared
-  And other expanded panels and ancestors do not trigger this left or above
-    precedence
-  And when the sibling starts both left of and above the panel's owning jobnet,
-    the shorter clearance is used, with right preferred on a tie
-  And a panel reached by a displaced unit stays in place while that unit moves
-    past it
+Scenario: 展開時に左または上から重なるユニットを回避する
+  Given 展開によってネストパネルの表示矩形が可視の兄弟の表示矩形と重なる
+  And 当該兄弟は未展開で同じフロー範囲にあり、パネルを所有するジョブネットの左または上に開始位置がある
+  When 利用者がジョブネットを展開する
+  Then 兄弟はその位置にとどまる
+  And パネルと影響するユニットは重なりがなくなるまで右または下に移動する
+  And 他の展開パネルと祖先は左・上の優先規則を発生させない
+  And 兄弟がパネルを所有するジョブネットの左かつ上から始まる場合は移動距離の短い方向を使用し
+    同じ距離では右を優先する
+  And 移動したユニットが別のパネルに達した場合、そのパネルは固定されたままユニットが通過する
 
-Scenario: Nested expanded panels retain visual clearance
-  Given nested jobnets with the same X or Y position
-  When the user expands them
-  Then about one em of space remains between each panel and its enclosed
-    rendered content
-  And nested panel borders and representative connections remain visually
-    distinct
+Scenario: ネストした展開パネルが視覚的な空間を保持する
+  Given X または Y の位置が等しいネストジョブネット
+  When 利用者が展開する
+  Then 各パネルとそれが囲む描画内容の間におよそ 1 em の空間を保持する
+  And ネストパネル境界と代表的な接続は視覚的に区別される
 
-Scenario: Search reveals a collapsed descendant match
-  Given a matching unit below collapsed ancestor jobnets in the active scope
-  When the submitted query selects that unit
-  Then the required ancestors are revealed
-  And all visible matches are highlighted
+Scenario: 検索が折りたたまれた配下の一致項目を表示する
+  Given 作業中範囲の折りたたまれた祖先ジョブネット配下に一致ユニットがある
+  When 確定したクエリーによって当該ユニットを選択する
+  Then 必要な祖先を表示する
+  And 表示中の一致項目をすべて強調する
 
-Scenario: Search navigation preserves zoom and scope
-  Given a user-selected zoom level and current and next results in the active scope
-  When the user navigates to the next result
-  Then the current result is distinct and centered
-  And zoom and active graph scope remain unchanged
+Scenario: 検索結果の移動でズームと範囲を維持する
+  Given 利用者が選択したズームレベルと作業中範囲にある現在および次の結果
+  When 利用者が次の結果に移動する
+  Then 現在の結果を区別して中央配置する
+  And ズームと作業中グラフ範囲は変わらない
 
-Scenario: Search navigation reveals a result in another scope
-  Given a loaded-definition result with a graph node in another Flow scope
-  When the user navigates to that result
-  Then the existing Flow scope transition reveals the exact unit
-  And the submitted query and total result count remain available
+Scenario: 検索結果の移動で別範囲の結果を表示する
+  Given 別の Flow 範囲にグラフノードがある読み込み済み定義の結果
+  When 利用者がその結果に移動する
+  Then 既存の Flow 範囲遷移で正確なユニットを表示する
+  And 確定したクエリーと結果の合計件数は利用可能なままとなる
 
-Scenario: Editing a query does not change Flow scope
-  Given a query that will match a unit in another Flow scope
-  When the user edits the query without submitting or navigating to a result
-  Then the active Flow scope remains unchanged
+Scenario: クエリーを編集しても Flow 範囲は変化しない
+  Given 別の Flow 範囲のユニットが一致するクエリー
+  When 利用者が確定や結果への移動を行わずにクエリーを編集する
+  Then 作業中 Flow 範囲は変わらない
 
-Scenario: Selected node exposes context without opening definition
-  Given a visible graph node
-  When the user selects it
-  Then relationship and status context is available
-  And unit-definition details remain closed until explicitly requested
+Scenario: ノード選択で定義を開かずコンテキストを公開する
+  Given 表示中のグラフノード
+  When 利用者が選択する
+  Then 関連とステータスのコンテキストが利用可能となる
+  And ユニット定義詳細は明示的に要求されるまで閉じた状態になる
 
-Scenario: Flow-tree selection preserves zoom
-  Given an in-scope flow-tree row and a rendered graph unit
-  When the user selects the row
-  Then the graph centers the corresponding unit
-  And the zoom level remains unchanged
+Scenario: フローツリーの選択はズームを維持する
+  Given 作業中範囲のフローツリー行と描画済みグラフユニット
+  When 利用者がその行を選択する
+  Then グラフは対応するユニットを中央配置する
+  And ズームレベルは変わらない
 
-Scenario: Flow-tree navigation opens a sibling scope explicitly
-  Given the active root-jobnet and another visible eligible root-jobnet scope
-  When the user moves focus to the sibling scope with Up, Down, Home, or End
-  Then the sibling row remains disabled for selection
-  When the user presses Alt+Enter
-  Then the sibling root-jobnet becomes the active flow scope
-  And its graph is rendered and focused after the scope is ready
+Scenario: フローツリーのナビゲーションで兄弟範囲を明示的に開く
+  Given 作業中ルートジョブネットと表示中の別の対応ルートジョブネット範囲
+  When 利用者が Up、Down、Home、End のいずれかで兄弟範囲にフォーカスを移す
+  Then 兄弟行は選択不能のままとなる
+  When 利用者が Alt+Enter を押す
+  Then 兄弟ルートジョブネットが作業中フロー範囲になる
+  And 範囲の準備完了後にそのグラフを描画してフォーカスする
 
-Scenario: Graph and flow tree synchronize interaction
-  Given the graph and flow tree are visible
-  When the user selects or hovers a unit in either surface
-  Then the corresponding unit is emphasized in the other surface
-  And active scope changes only through an explicit scope action
+Scenario: グラフとフローツリーの操作を同期する
+  Given グラフとフローツリーが表示されている
+  When 利用者がいずれかの表示面でユニットを選択またはホバーする
+  Then もう一方の表示面で対応ユニットが強調される
+  And 作業中範囲は明示的な範囲操作によってのみ変化する
 
-Scenario: Relationship focus preserves the graph
-  Given a selected unit with related and unrelated graph elements
-  When relationship focus is enabled
-  Then upstream and downstream elements are distinguishable
-  And unrelated elements remain visible with weaker emphasis
+Scenario: 関連フォーカスはグラフを維持する
+  Given 関連する要素と無関係な要素を持つ選択ユニット
+  When 関連フォーカスを有効にする
+  Then 上流と下流の要素を区別できる
+  And 無関係な要素も弱い強調で表示する
 
-Scenario: Supporting panels collapse without losing state
-  Given a selected unit and visible supporting panels
-  When the viewport narrows or the user collapses a panel
-  Then its actions remain accessible without overlaying the graph
-  And the selected unit remains selected
+Scenario: 補助パネルを状態を失わず折りたたむ
+  Given 選択ユニットと表示中の補助パネル
+  When ビューポートが狭まるか利用者がパネルを折りたたむ
+  Then グラフに重ならず補助パネルのアクションにアクセスできる
+  And 選択ユニットは選択されたままとなる
 
-Scenario: Keyboard navigation follows rendered spatial direction
-  Given a selected flow node and other rendered flow nodes
-  When the user presses an unmodified arrow key
-  Then the nearest node in that rendered direction is selected and focused
-  And equal center-to-center distances prefer the upper then left node
-  And an unavailable direction leaves selection and focus unchanged
+Scenario: キーボードナビゲーションが描画済みの空間方向に従う
+  Given 選択したフローノードと他の描画済みフローノード
+  When 利用者が修飾キーなしの矢印キーを押す
+  Then 描画済みの方向にある最も近いノードを選択してフォーカスする
+  And 中心間距離が等しい場合は上、次に左のノードを優先する
+  And 移動先のない方向では選択とフォーカスを変更しない
 
-Scenario: Keyboard navigation enters an internal flow scope
-  Given a focused N or RC node with internal units
-  When the user presses Enter
-  Then that unit becomes the active flow scope
-  And its rendered root node is selected and focused after the graph is ready
+Scenario: キーボードナビゲーションで内部フロー範囲に入る
+  Given 内部ユニットを持つフォーカス済みの N または RC ノード
+  When 利用者が Enter を押す
+  Then そのユニットが作業中フロー範囲になる
+  And グラフの準備完了後に描画済みルートノードを選択してフォーカスする
 
-Scenario: Keyboard navigation returns to a containing flow scope
-  Given an active nested N or RC flow scope
-  When the user presses Escape from a focused graph node
-  Then the nearest containing N or RC scope becomes active
-  And the scope that was left is selected and focused
+Scenario: キーボードナビゲーションで包含フロー範囲に戻る
+  Given 作業中のネストされた N または RC のフロー範囲
+  When 利用者がフォーカス中のグラフノードから Escape を押す
+  Then 最も近い包含 N または RC 範囲が作業中になる
+  And 離れた範囲を選択してフォーカスする
 
-Scenario: Flow detail and selector shortcuts preserve graph focus
-  Given a focused graph node and its current flow scope
-  When the user presses D or L
-  Then D focuses the selected node detail heading or first enabled action
-  And L focuses the current scope root in the flow selector
-  When the user presses R in details
-  Then focus returns to the saved graph node without closing details
-  When the user presses Escape in details or the selector
-  Then the active region closes or returns focus without changing graph scope
+Scenario: フロー詳細とセレクターのショートカットはグラフフォーカスを維持する
+  Given フォーカスされたグラフノードと現在のフロー範囲
+  When 利用者が D または L を押す
+  Then D は選択ノードの詳細見出しまたは最初の操作可能なアクションにフォーカスする
+  And L はフローセレクターの現在範囲ルートにフォーカスする
+  When 利用者が詳細内で R を押す
+  Then 詳細を閉じず保存されたグラフノードにフォーカスを戻す
+  When 利用者が詳細またはセレクター内で Escape を押す
+  Then グラフ範囲を変えずに作業中領域を閉じるかフォーカスを戻す
 
-Scenario: Flow tree and graph focus handoffs match list-view semantics
-  Given a focused flow graph node and its unit-tree row
-  When the user presses unmodified L from the graph or Enter from an enabled
-    in-scope tree row
-  Then focus moves between the graph node and the flow selector's defined
-    target row without changing the selected unit or flow scope
+Scenario: フローツリーとグラフのフォーカス引き渡しが一覧ビューの意味と一致する
+  Given フォーカス中のフローグラフノードとそのユニットツリー行
+  When 利用者がグラフで修飾キーなしの L を押すか作業中範囲の操作可能なツリー行から Enter を押す
+  Then 選択ユニットやフロー範囲を変更せずグラフノードとフローセレクターの定義済み対象行の間で
+    フォーカスを移す
 
-Scenario: Semantic Diff overlay preserves accessible Flow exploration
-  Given the active Flow graph has a validated Semantic Diff overlay
-  When the reviewer opens the graph or moves its focus
-  Then added, removed, changed, and confirmation-required states are exposed
-  through text and non-color cues
-  And ordinary search, nesting, scope, and keyboard behavior remain unchanged
+Scenario: 意味差分オーバーレイがアクセシブルなフロー探索を維持する
+  Given 作業中の Flow グラフに検証済みの意味差分オーバーレイがある
+  When レビュー担当者がグラフを開くかフォーカスを動かす
+  Then 追加、削除、変更、要確認の状態をテキストと色以外の手掛かりで公開する
+  And 通常の検索、ネスト、範囲、キーボード動作は変わらない
 
-Scenario: Save or copy the full active flow in the selected format
-  Given an active flow scope with expanded nested jobnets and content outside
-    the viewport
-  When the user selects SVG or PNG from Save or Copy
-  Then only the selected operation runs using the current graph
-  And the output includes the full active scope and current expansion
-  And the viewer's scope, expansion, selection, and viewport remain unchanged
-  And the output excludes viewer controls and transient emphasis
+Scenario: 選択形式で作業中フロー全体を保存またはコピーする
+  Given 展開済みネストジョブネットとビューポート外の内容を含む作業中フロー範囲
+  When 利用者が Save または Copy から SVG か PNG を選択する
+  Then 現在のグラフで選択操作だけが実行される
+  And 出力は作業中範囲全体と現在の展開を含む
+  And ビューアーの範囲、展開、選択、ビューポートは変わらない
+  And 出力はビューアーコントロールと一時的な強調を除外する
 
-Scenario: Copy reports unavailable clipboard formats
-  Given an active flow and a host without the selected clipboard capability
-  When the user selects SVG text or a PNG image from Copy
-  Then localized feedback reports that copying is unavailable
-  And no diagram is serialized or rasterized for the unavailable choice
-  And available save and copy choices remain usable
+Scenario: Copy は利用不能なクリップボード形式を報告する
+  Given 作業中のフローと選択したクリップボード機能のないホスト
+  When 利用者が Copy から SVG テキストまたは PNG 画像を選択する
+  Then ローカライズされたフィードバックがコピーの利用不能を報告する
+  And 利用不能な選択肢について図のシリアライズやラスター化を行わない
+  And 利用可能な保存・コピーの選択肢は使用可能なままとなる
 
-Scenario: Duplicate semantic relation targets remain distinguishable
-  Given multiple formal Flow edges match one Semantic Diff relation pair
-  When the reviewer focuses that relation from the Explorer
-  Then every matching edge receives the semantic state
-  And focus selects the lowest occurrence ordinal and announces the count
+Scenario: 重複する意味的な関連対象を区別できる
+  Given 複数の正式な Flow エッジが一つの意味差分の関連ペアに一致する
+  When レビュー担当者が Explorer から該当する関連にフォーカスする
+  Then 一致するすべてのエッジが意味状態を受け取る
+  And フォーカスは最小の出現順番号を選択して件数を通知する
 ```
 
-## Acceptance Notes
+<a id="acceptance-notes"></a>
 
-- desktop and web viewers preserve the same exploration semantics
-- viewport behavior uses presentation-computed geometry and does not own graph
-  placement constraints
-- keyboard behavior, semantic state, and meaningful focus restoration remain
-  usable in supported desktop and web viewers and in high-contrast themes
+## 受入時の注記
 
-## Risks Or Edge Cases
+- Desktop と Web のビューアーは同じ探索の意味を維持する。
+- ビューポートの動作は Presentation が計算した幾何情報を使用し、グラフ配置制約を担わない。
+- キーボード動作、意味的な状態、有意義なフォーカスの復元は、対応する Desktop と Web の
+  ビューアー及びハイコントラストテーマで利用可能な状態を保持する。
 
-- a scope-root match can obscure a more useful descendant match unless current-
-  result selection remains predictable
-- very deep expansion can require viewport refitting while preserving user zoom
-  during later navigation
-- selection synchronization can cause accidental scope changes unless scope
-  actions remain explicit
-- graph rerendering or scope changes can lose focus unless stable unit identity
-  and a defined fallback are preserved
-- Enter and Escape can race asynchronous scope rendering unless focus targets
-  are resolved only after the destination graph is ready
+<a id="risks-or-edge-cases"></a>
+
+## リスクまたは境界ケース
+
+- 現在の結果選択が予測可能に保たれない場合、範囲ルートの一致により有用な配下の一致が隠れる可能性がある。
+- 非常に深い展開ではビューポートの再収容を必要とすることがあり、後続のナビゲーションでは利用者のズームを維持する。
+- 範囲操作を明示しない場合、選択の同期で意図しない範囲変更が起きる可能性がある。
+- 安定したユニット識別情報と定義済みのフォールバックを保持しないと、
+  グラフの再描画や範囲変更でフォーカスを失い得る。
+- 移動先のグラフが準備された後にのみフォーカス対象を解決するようにしないと、
+  Enter と Escape が非同期の範囲描画と競合する可能性がある。
