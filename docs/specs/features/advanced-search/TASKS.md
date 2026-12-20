@@ -36,12 +36,12 @@
 
 <!-- markdownlint-disable MD013 MD060 -->
 
-| 層 | ブランチ | PR 対象 | 基点・先端 |
-| --- | --- | --- | --- |
-| 1 | `codex/advanced-search-rebased` | main | PR #372、上記先端 |
-| 2 | `codex/advanced-search-origins` | 層1 | 再計画公開後の先行先端、PR・先端待ち |
-| 3 | `codex/advanced-search-reuse` | 層2 | 層2完了先端、PR・先端待ち |
-| 4 | `codex/advanced-search-csv` | 層3 | 層3完了先端、PR・先端待ち |
+| 層  | ブランチ                        | PR 対象 | 基点・先端                           |
+| --- | ------------------------------- | ------- | ------------------------------------ |
+| 1   | `codex/advanced-search-rebased` | main    | PR #372、上記先端                    |
+| 2   | `codex/advanced-search-origins` | 層1     | 再計画公開後の先行先端、PR・先端待ち |
+| 3   | `codex/advanced-search-reuse`   | 層2     | 層2完了先端、PR・先端待ち            |
+| 4   | `codex/advanced-search-csv`     | 層3     | 層3完了先端、PR・先端待ち            |
 
 <!-- markdownlint-enable MD013 MD060 -->
 
@@ -79,7 +79,6 @@
   選択値16,384 UTF-16単位、20,000結果の制限を維持する。
 - グループの自動 reveal は焦点要求を抑制し選択・範囲を維持する。明示ナビゲーションは従来通り。
 - 旧承認パス（履歴。再編集許可ではない）：
-
   - `src/application/viewer-search/advancedSearchQuery.ts` （新規）
   - `src/application/viewer-search/searchAdvancedDefinitionUnits.ts` （新規）
   - `src/application/viewer-search/searchDefinitionUnits.ts`
@@ -158,7 +157,6 @@
   ローカル DOM のゴールデンケースはフィールド・演算子の選択と結果表示を検証し、
   解釈規則の組み合わせをUIで反復しない。共通契約のホスト検証は上記共通手順。
 - 正確な実装・検証支援パス：
-
   - `src/domain/models/parameters/fileMonitoringParameterHelpers.ts` （新規）
   - `src/domain/models/parameters/advancedSearchParameterFacts.ts` （新規）
   - `src/domain/services/diagnostics/MonitoringWaitDiagnosticRules.ts`
@@ -197,7 +195,6 @@
   再開の契約は workspace ストア再生成で証明し、ホスト固有の差がある場合のみ実ホストの固有境界を
   既存非UI検査で検証する。共通契約のホスト検証は上記共通手順。
 - 正確な実装・検証支援パス：
-
   - `src/application/viewer-search/advancedSearchProfiles.ts` （新規）
   - `src/presentation/vscode/webview/advancedSearchProfileStore.ts` （新規）
   - `src/presentation/vscode/webview/viewerMessageRouting.ts`
@@ -244,7 +241,6 @@
   既存メッセージ捕捉で SAVE を決定論的に評価し、実ホストで同じ一般 UI 操作を反復しない。
   共通契約のホスト検証は上記共通手順。
 - 正確な実装・検証支援パス：
-
   - `src/application/unit-list/exportUnitListCsv.ts`
   - `src/application/viewer-search/exportAdvancedSearchCsv.ts` （新規）
   - `src/application/viewer-search/searchAdvancedDefinitionUnits.ts`
