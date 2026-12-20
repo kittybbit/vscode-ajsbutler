@@ -19,3 +19,8 @@
   README、テンプレートを対象とする。
   TASKS の正規所有者とコード・テストの対応、旧制約の対応記録、
   Markdown、アンカー、横断独立レビューで検証する。
+
+- スライス 2 の旧規則 220 項目、関連する受入注記 29 件、責務境界表 3 行を
+  新しい箇条書きまたは正規参照先に対応付けた。
+  対応表は `/tmp/ajs-uc-rules-impl/final-mapping.json`、
+  検証結果は `/tmp/ajs-uc-rules-impl/manifest.json`。

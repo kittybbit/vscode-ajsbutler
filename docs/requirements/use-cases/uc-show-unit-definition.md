@@ -37,13 +37,12 @@
 
 ## 規則
 
-- 定義の表示用入力には Application 向けの安定したデータを使用し、
-  パーサーに近いオブジェクトや表示固有のオブジェクトには依存しない。
+- 定義表示用入力の境界と安定したデータは [アーキテクチャ](../../specs/architecture.md) と [AJS
+  文書の正規化](../domain-rules/normalize-ajs-document.md#rules) に従う。
 - テーブルとフローのビューは同じ選択ユニットに対し同じ定義内容を開けるようにする。
 - プラットフォーム固有のダイアログ描画は Presentation コードに置く。
-- 対応する `ajs` コマンドは共通の [AJS コマンドの生成](../domain-rules/generate-ajs-commands.md)
-  契約に従い、表示コンポーネントで直接組み立てない。
-- コマンド対応は JP1/AJS3 Version 13 のコマンドリファレンス契約に準拠した状態にする。
+- 対応する `ajs` コマンドの生成責務と JP1/AJS3 Version 13 の準拠は [AJS
+  コマンドの生成](../domain-rules/generate-ajs-commands.md#rules) に従う。
 
 <a id="behavioral-scenarios-gherkin"></a>
 
