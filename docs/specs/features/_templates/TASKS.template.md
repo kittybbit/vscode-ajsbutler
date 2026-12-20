@@ -60,6 +60,7 @@
 - 依存関係・リスク・停止条件: {{only material items}}
 - スタックの層: {{order, PR URL/publication update, target and predecessor
   branches, base and current PR-head identities}}
+- テスト計画: {{対象、階層、手法、実行範囲、選択理由。対象外の場合は理由}}
 - 検証: {{local evidence and exact PR-head GitHub/CI and applicable Cloud
   gate results; predecessor readiness reference before dependent work}}
 - 本番利用への準備状況: {{relevant failure, JP1/AJS, input-size,
@@ -80,6 +81,8 @@
 - 不足する事実・更新または例外: {{decision-relevant reason/reference;
   omit when absent}}
 
+[テスト戦略](../../validation.md#test-organization-and-repair)、
+[変更面の検証](../../validation.md#validation-by-changed-surface)、
 [証跡の契約](../../evidence.md#evidence-contract)と
 [修正ループ](../../validation.md#correction-loop-for-deterministic-failures)を適用する。
 

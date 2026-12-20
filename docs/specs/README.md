@@ -25,7 +25,10 @@ SDD は JP1/AJS の動作、Desktop・Web の互換性、[アーキテクチャ]
 - **基本:** [ライフサイクルと承認](#lifecycle-and-approval-gates)、
   [引き継ぎ](#handoff-record)、[機能の所有権](#selected-feature-ownership)、
   [文書の責務](#document-roles)。
-- **検証:** [リスクと変更面の検査](validation.md#risk-based-validation-and-review)、
+- **検証:** [基本原則](validation.md#risk-based-validation-and-review)、
+  [テスト戦略](validation.md#test-organization-and-repair)、
+  [変更面ごとの検証](validation.md#validation-by-changed-surface)、
+  [独立レビュー](validation.md#independent-review)、
   [修正ループ](validation.md#correction-loop-for-deterministic-failures)、
   [qlty の品質契約と実行手順](validation.md#qlty-evidence-format)。
 - **証跡:** [識別情報](evidence.md#identity-and-required-facts)、
@@ -299,6 +302,7 @@ amend、reset、discard、force-push、証跡の編集によって権限を作�
 
 <!-- markdownlint-enable MD013 MD060 -->
 
+不足・失敗の判定は [検証ポリシー](validation.md#validation-by-changed-surface) に従う。
 失敗した検査を説明なしに残したり、明示的な今後の対応判断なしに先送りしたりしない。
 
 <a id="evidence-reuse-principle"></a>
@@ -314,9 +318,9 @@ amend、reset、discard、force-push、証跡の編集によって権限を作�
 
 [`architecture.md`](architecture.md#solution-shape) の定義に従い、計画、実装、
 レビュー時に `Solution Shape` を記録する。
-アーキテクチャ依存テストはカタログに登録された規則のみの自動証跡である。
-意味的な責務、抽象化の価値、フレームワークの十分性、独自実装の不足補完の根拠、
-qlty 指摘の処置は独立レビュー担当者が判断する。
+意味的な設計判断と自動アーキテクチャ検査の境界は
+[Solution Shape](architecture.md#solution-shape) に従う。
+検証の合否と独立レビューの評価範囲は [検証ポリシー](validation.md#independent-review) が担う。
 
 直接および推移的な影響、該当する場合は追加・変更・削除した動作シナリオ、
 影響するテストを記録する。意味的なナビゲーションツールは参照の特定を支援できる。
@@ -416,7 +420,7 @@ Gherkin は観測可能な動作をシナリオで明確にする場合のみ使
 残るリスクを解決、受容または担当者に割り当てていること。
 以上を満たした時点で機能は完了する。
 
-コードのスライスでは[リスクに基づく検証とレビュー](validation.md#risk-based-validation-and-review)に
+各スライスでは [検証の基本原則](validation.md#risk-based-validation-and-review) に
 従って該当するリスクを評価する。
 利用者向け文書は利用者が観測する動作が変わる場合のみ変更する。
 
