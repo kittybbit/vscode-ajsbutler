@@ -1,3 +1,9 @@
+import {
+  readAdvancedSearchProfileRequestId,
+  type AdvancedSearchProfileResult,
+} from "../../../application/viewer-search/advancedSearchProfiles";
+import type { AdvancedSearchProfileStore } from "./advancedSearchProfileStore";
+import { createViewerAdvancedSearchProfileResultMessage } from "../../webview/viewerHostMessages";
 import * as vscode from "vscode";
 import {
   createCsvExportedEvent,
@@ -10,6 +16,8 @@ import {
   isInvalidViewerSaveRequest,
   isInvalidViewerFlowPngSaveRequest,
   FLOW_PNG_SAVE,
+  ADVANCED_SEARCH_PROFILE,
+  type ViewerAdvancedSearchProfileRequest,
   NAVIGATE,
   parseViewerRequest,
   READY,
@@ -80,6 +88,7 @@ type ViewerMessageRoutingDeps = {
   onUnifiedSave?: ViewerPanelHandlers["onUnifiedSave"];
   onSavePng?: (bytes: ArrayBuffer, sourceUri: vscode.Uri) => Promise<boolean>;
   showErrorMessage: (message: string) => Thenable<string | undefined>;
+  profileStore?: Pick<AdvancedSearchProfileStore, "execute">;
 };
 
 const SAVE_DATA_ERROR_MESSAGE = "Data is not a string and cannot be saved.";
@@ -216,6 +225,45 @@ const handleFlowPngSaveMessage = (
     });
 };
 
+type ProfileRouting = Pick<
+  ViewerMessageRoutingDeps,
+  "panel" | "isActivePanel" | "profileStore"
+>;
+
+const liveUnifiedPanel = ({ panel, isActivePanel }: ProfileRouting): boolean =>
+  panel.viewType === AJS_UNIFIED_VIEWER_TYPE && isActivePanel();
+
+const replyProfileResult = (
+  deps: ProfileRouting,
+  requestId: number,
+  result: AdvancedSearchProfileResult,
+): void => {
+  if (!liveUnifiedPanel(deps)) return;
+  runViewerHostOperationSafely(async () => {
+    await deps.panel.webview.postMessage(
+      createViewerAdvancedSearchProfileResultMessage(requestId, result),
+    );
+  });
+};
+
+const handleProfileRequest = (
+  { data }: ViewerAdvancedSearchProfileRequest,
+  deps: ProfileRouting,
+): void => {
+  if (!liveUnifiedPanel(deps)) return;
+  const report = (result: AdvancedSearchProfileResult) =>
+    replyProfileResult(deps, data.requestId, result);
+  const failure = () => report({ status: "error", code: "unavailable" });
+  const store = deps.profileStore;
+  if (!store) {
+    failure();
+    return;
+  }
+  runViewerHostOperationSafely(async () => {
+    report(await store.execute(data.operation));
+  }, failure);
+};
+
 const createViewerMessageRoutes = ({
   document,
   panel,
@@ -229,6 +277,7 @@ const createViewerMessageRoutes = ({
   onUnifiedSave,
   onSavePng,
   showErrorMessage,
+  profileStore,
 }: ViewerMessageRoutingDeps): ViewerMessageRouteMap => ({
   [RESOURCE]: (event) => {
     runViewerHostOperationSafely(
@@ -273,6 +322,8 @@ const createViewerMessageRoutes = ({
       createCsvExportedEvent("copy"),
     ),
   [DISPLAY]: (event) => onDisplay(event.data),
+  [ADVANCED_SEARCH_PROFILE]: (event) =>
+    handleProfileRequest(event, { panel, isActivePanel, profileStore }),
   [NAVIGATE]: (event) => {
     if (panel.viewType === AJS_UNIFIED_VIEWER_TYPE) return;
     runViewerHostOperationSafely(
@@ -312,6 +363,26 @@ const showInvalidViewerRequestError = (
   if (message) showErrorMessageSafely(showErrorMessage, message);
 };
 
+const invalidProfileRequestId = (value: unknown): number | undefined => {
+  const envelope = value as
+    | { type?: unknown; data?: unknown }
+    | undefined
+    | null;
+  return envelope?.type === ADVANCED_SEARCH_PROFILE
+    ? readAdvancedSearchProfileRequestId(envelope.data)
+    : undefined;
+};
+
+const handleInvalidRequest = (
+  value: unknown,
+  deps: ViewerMessageRoutingDeps,
+): void => {
+  const id = invalidProfileRequestId(value);
+  if (id !== undefined)
+    replyProfileResult(deps, id, { status: "error", code: "invalid" });
+  else showInvalidViewerRequestError(value, deps.showErrorMessage);
+};
+
 export const createViewerMessageHandler = (
   deps: ViewerMessageRoutingDeps,
 ): ((value: unknown) => void) => {
@@ -322,7 +393,7 @@ export const createViewerMessageHandler = (
   return (value: unknown): void => {
     const event = parseViewerRequest(value);
     if (!event) {
-      showInvalidViewerRequestError(value, deps.showErrorMessage);
+      handleInvalidRequest(value, deps);
       return;
     }
     dispatchViewerRequest(routes, event);
@@ -341,6 +412,7 @@ type ViewerPanelDisposeDeps = {
 type ViewerPanelRegistrationDeps = ViewerPanelRegistrationRequest & {
   telemetry: TelemetryPort;
   store: Pick<ViewerPanelDisposeDeps["store"], "removeByUri">;
+  profileStore?: ViewerMessageRoutingDeps["profileStore"];
   showErrorMessage: (message: string) => Thenable<string | undefined>;
 };
 
@@ -389,6 +461,7 @@ export const registerViewerPanel = ({
   isActivePanel,
   telemetry,
   store,
+  profileStore,
   showErrorMessage,
 }: ViewerPanelRegistrationDeps): void => {
   const runActivePanelOperation = <TResult>(
@@ -401,6 +474,7 @@ export const registerViewerPanel = ({
     document,
     panel,
     telemetry,
+    profileStore,
     isActivePanel,
     onReady: (receivedDocument, receivedPanel) =>
       runActivePanelOperation(() =>

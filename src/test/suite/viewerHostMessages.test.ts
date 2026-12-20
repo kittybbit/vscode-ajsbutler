@@ -3,6 +3,7 @@ import { toUnitListDocumentDto } from "../../application/unit-list/unitListDocum
 import type { AjsDocument } from "../../domain/models/ajs/AjsDocument";
 import {
   createViewerDocumentChangedMessage,
+  createViewerAdvancedSearchProfileResultMessage,
   createViewerResourceStateMessage,
   createViewerRevealUnitMessage,
   parseViewerHostMessage,
@@ -41,6 +42,10 @@ const createEveryViewerHostMessage = (): ViewerHostMessage[] => [
   }),
   createViewerDocumentChangedMessage(toUnitListDocumentDto(document)),
   createViewerRevealUnitMessage("/root"),
+  createViewerAdvancedSearchProfileResultMessage(1, {
+    status: "success",
+    record: { version: 1, profiles: [] },
+  }),
 ];
 
 const messagesResourceData = (): Record<string, unknown> => ({
@@ -50,6 +55,50 @@ const messagesResourceData = (): Record<string, unknown> => ({
 });
 
 suite("Viewer host messages", () => {
+  test("reports unusable correlated profile results without exposing data", () => {
+    const success = createViewerAdvancedSearchProfileResultMessage(2, {
+      status: "success",
+      record: { version: 1, profiles: [] },
+    });
+    const failure = createViewerAdvancedSearchProfileResultMessage(2, {
+      status: "error",
+      code: "writeFailed",
+    });
+    assert.deepStrictEqual(parseViewerHostMessage(failure), failure);
+    for (const data of [
+      {
+        ...success.data,
+        result: { status: "success", record: { version: 2, profiles: [] } },
+      },
+      {
+        ...success.data,
+        result: {
+          status: "success",
+          record: { version: 1, profiles: [], results: [] },
+        },
+      },
+      { ...failure.data, result: { status: "error", code: "private-error" } },
+      {
+        ...failure.data,
+        result: { status: "error", code: "writeFailed", detail: "private" },
+      },
+    ])
+      assert.deepStrictEqual(
+        parseViewerHostMessage({ ...success, data }),
+        createViewerAdvancedSearchProfileResultMessage(2, {
+          status: "error",
+          code: "unavailable",
+        }),
+      );
+    assert.equal(
+      parseViewerHostMessage({
+        ...success,
+        data: { ...success.data, requestId: 0 },
+      }),
+      undefined,
+    );
+  });
+
   test("inventories every builder and round-trips plain JSON", () => {
     const messages = createEveryViewerHostMessage();
 

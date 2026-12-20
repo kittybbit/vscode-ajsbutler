@@ -8,6 +8,7 @@ import {
   type RefObject,
 } from "react";
 import type { FlowGraphUnitDto } from "../../../../application/flow-graph/flowGraphDocument";
+import { normalizeAdvancedSearchProfileDraft } from "../../../../application/viewer-search/advancedSearchProfiles";
 import type { AdvancedSearchQuery } from "../../../../application/viewer-search/advancedSearchQuery";
 import { searchDefinitionUnits } from "../../../../application/viewer-search/searchDefinitionUnits";
 import {
@@ -59,6 +60,7 @@ export type ViewerSearch = {
     submit: (query: AdvancedSearchQuery) => void;
     navigate: (direction: HeaderSearchDirection) => void;
     complete: boolean;
+    lastCompleted?: { query: AdvancedSearchQuery };
   }>;
   projection: ViewerSearchProjection;
   reveal?: ViewerPathReveal;
@@ -171,6 +173,7 @@ type SearchUpdateContext = SearchStorage & {
   update: SearchUpdate;
   reveal: SearchReveal;
   input: SearchInput;
+  onAdvancedComplete?: VoidFunction;
 };
 
 const createSearchSession = (
@@ -188,14 +191,16 @@ type SearchPublication = {
   submission: ViewerSearchSession;
   update: SearchUpdate;
   revealResult: SearchReveal;
+  onComplete?: VoidFunction;
 };
 
 const publishMatches = (
-  { submission, update, revealResult }: SearchPublication,
+  { submission, update, revealResult, onComplete }: SearchPublication,
   matches: ViewerSearchMatches,
 ): void => {
   const path = firstMatchingPath(matches, submission.path);
   update({ ...submission, path, matches });
+  onComplete?.();
   if (path) revealResult(path);
 };
 
@@ -329,7 +334,16 @@ const runSearch = (
     update(submission);
     return;
   }
-  runInDefinition(context, { submission, update, revealResult }, rootUnits);
+  runInDefinition(
+    context,
+    {
+      submission,
+      update,
+      revealResult,
+      onComplete: context.onAdvancedComplete,
+    },
+    rootUnits,
+  );
 };
 
 const refreshSearch = (context: SearchUpdateContext): void => {
@@ -396,6 +410,9 @@ const useSearchSession = (
   reveal: SearchUpdateContext["reveal"],
 ) => {
   const [session, setSession] = useState(createSearchSession);
+  const [lastCompleted, setLastCompleted] = useState<{
+    query: AdvancedSearchQuery;
+  }>();
   const latest = useRef(session);
   const pending = useRef<SearchStorage["pending"]["current"]>(undefined);
   const accepted = useRef<SearchDocument>(input);
@@ -419,12 +436,20 @@ const useSearchSession = (
     clear: clearSearch.bind(undefined, context),
     toggle: changeSearchMode.bind(undefined, context),
     draftChanged: editSearchDraft.bind(undefined, context),
-    submitAdvanced: (advanced: AdvancedSearchQuery) =>
+    lastCompleted,
+    submitAdvanced: (advanced: AdvancedSearchQuery) => {
+      const query = normalizeAdvancedSearchProfileDraft(advanced);
       runSearch(
-        context,
+        {
+          ...context,
+          onAdvancedComplete: query
+            ? () => setLastCompleted({ query })
+            : undefined,
+        },
         { ...createSearchSession(latest.current.patternMode), advanced },
         reveal,
-      ),
+      );
+    },
     navigate: (direction: HeaderSearchDirection) =>
       navigateSearch(context, latest.current, direction),
   };
@@ -484,6 +509,7 @@ export const useViewerSearch = (input: SearchInput): ViewerSearch => {
       submit: actions.submitAdvanced,
       navigate: actions.navigate,
       complete: Boolean(input.rootUnits && session.advanced && session.matches),
+      lastCompleted: actions.lastCompleted,
     },
     controls: {
       matchedTargetId: notice.projection.currentPath,

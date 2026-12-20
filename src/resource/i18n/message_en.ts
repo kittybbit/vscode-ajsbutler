@@ -395,6 +395,30 @@ export const en = {
   "advancedSearch.notApplicable": "Not applicable",
   "advancedSearch.uninterpretable": "Uninterpretable",
   "advancedSearch.unknown": "Unknown",
+  "advancedSearch.profileName": "Search name",
+  "advancedSearch.savedProfiles": "Saved searches",
+  "advancedSearch.profileSelect": "Select saved search",
+  "advancedSearch.profileSave": "Save search",
+  "advancedSearch.profileOverwrite": "Overwrite saved search",
+  "advancedSearch.profileLoad": "Run saved search",
+  "advancedSearch.profileDelete": "Delete saved search",
+  "advancedSearch.profilePrivacy":
+    "Named searches are stored in this VS Code workspace and may contain sensitive condition values.",
+  "advancedSearch.profileError.invalid":
+    "The search name or conditions are invalid.",
+  "advancedSearch.profileError.unavailable":
+    "Saved searches could not be loaded.",
+  "advancedSearch.profileError.duplicate":
+    "A search with this name already exists.",
+  "advancedSearch.profileError.missing": "The saved search no longer exists.",
+  "advancedSearch.profileError.capacity":
+    "Saved searches exceed the storage limit.",
+  "advancedSearch.profileError.writeFailed":
+    "Saved searches could not be updated.",
+  "advancedSearch.history": "Search history",
+  "advancedSearch.historySelect": "Select recent search",
+  "advancedSearch.historyLoad": "Run recent search",
+  "advancedSearch.historyClear": "Clear search history",
   "advancedSearch.negate": "Negate",
   "advancedSearch.add": "Add condition",
   "advancedSearch.remove": "Remove condition",
