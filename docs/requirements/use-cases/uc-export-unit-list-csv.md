@@ -37,9 +37,13 @@
 
 - CSV 生成は Application 向けの安定した行と表示列のメタデータを使用する。
 - CSV 出力のロジックはホストのクリップボードと保存の仕組みから独立させる。
-- CSV のエスケープと列順は現在の利用者から見た動作を維持する。
-- 出力の入力はパーサーに近いオブジェクト、表示フレームワーク固有やホスト固有の
-  オブジェクトを公開しない。
+- CSV のエスケープは既存の利用者から見た動作を維持する。
+- 表示順に従う列順を維持する。
+- 出力入力の境界は [アーキテクチャ](../../specs/architecture.md) と [AJS
+  文書の正規化](../domain-rules/normalize-ajs-document.md#rules) に従う。
+- CSV 出力が利用する行とフィールドの意味は別の動作変更が承認されるまで維持する。
+- CSV 出力イベントは
+  [テレメトリーの横断要件](../cross-cutting/telemetry.md#exclusions-and-behavior) に従う。
 
 <a id="behavioral-scenarios-gherkin"></a>
 
@@ -68,8 +72,7 @@ Scenario: エスケープした値は現在の CSV の動作を維持する
 
 ## 受入時の注記
 
-- Desktop と Web のビューアーはプラットフォーム固有の保存・コピーの工程前に
-  同じ構造の CSV ペイロードを要求できる。
+- Desktop と Web のビューアーはプラットフォーム固有の保存・コピーの工程前に同じ構造の CSV ペイロードを要求できる。
 - 自動回帰テストではエスケープ規則、表示列の動作、Application の行入力の構造を維持する。
 
 <a id="risks-or-edge-cases"></a>

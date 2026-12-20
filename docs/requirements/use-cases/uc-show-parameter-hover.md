@@ -34,13 +34,13 @@
 
 ## 規則
 
-- Application の出力は `vscode.Hover`、`vscode.Range`、`vscode.MarkdownString`、
-  その他の VS Code API オブジェクトから独立させる。
+- ホバーの Application 出力は [アーキテクチャ](../../specs/architecture.md)
+  のホスト非依存境界に従い、`vscode.Hover`、`vscode.Range`、`vscode.MarkdownString` を含めない。
 - VS Code アダプターが Application のホバー内容をエディターのオブジェクトに対応付ける。
 - 既存の認識可能なトークンの構文内容を維持する。
 - ローカライズした内容はホストが提供する現在のエディター言語を使用する。
-- 現行ホバーは `JP1-PARAM-*` の規則 ID に依存せず、実効値、既定値、範囲、
-  依存関係、文脈上の妥当性を返さない。
+- 現行ホバーは `JP1-PARAM-*` の規則 ID に依存しない。
+- 現行ホバーは実効値、既定値、範囲、依存関係、文脈上の妥当性を返さない。
 - Desktop と Web のエントリーポイントは同じホバー判断を共有する。
 
 <a id="behavioral-scenarios"></a>
