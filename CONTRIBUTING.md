@@ -13,7 +13,8 @@
 - Node.js 24.18.0 以降を使用する。拡張機能は Prism CLI の要件を満たすため `node >=24.18.0` を宣言している。
 - リポジトリの `packageManager` フィールドで宣言された pnpm 10.33.0 を使用する。
 - `pnpm install` で依存関係をインストールする。
-- PR の作成前に該当する検査を実行し、ファイルを整形するコマンドの後は作業ツリーを確認する。
+- PR の作成前に [検証ポリシー](docs/specs/validation.md#validation-by-changed-surface) に従って
+  必要な検査を実行し、ファイルを整形するコマンドの後は作業ツリーを確認する。
 
 リポジトリは Desktop と Web の拡張機能ホストに対応する。共通コードはブラウザーで安全に動作させ、`package.json` の VS Code エンジンの対応範囲を維持する。
 
@@ -30,7 +31,7 @@
 | `pnpm run watch`       | ソースファイルの変更時に両ホスト向けに再ビルドする。                 |
 | `pnpm test`            | stable Desktop、最小サポート Desktop、Web で非 UI の検査を実行する。 |
 | `pnpm run test:ui`     | 明示的にローカル UI とアクセシビリティのテストスイートを実行する。   |
-| `pnpm run lint:md`     | SDD と要求事項の Markdown を lint する。                             |
+| `pnpm run lint:md`     | スクリプトの既定範囲の Markdown を lint する。                       |
 | `pnpm run qlty`        | qlty でリポジトリを整形し検査する。                                  |
 
 `pnpm run qlty` は整形を含む。実行後に `git status` と `git diff` を確認し、無関係な文書を誤って含めないようにする。
@@ -45,7 +46,8 @@ Web テストランナーとローカル UI の検査にはヘッドレス Chrom
 pnpm exec playwright install chromium-headless-shell
 ```
 
-`pnpm test` は本番用拡張機能バンドルを両方ビルドし、テストランナーをコンパイルして Web スモーク用フィクスチャをビルドする。その後、stable Desktop のコアスイート、VS Code 1.75.0 Desktop のスモークスイート、Web のスモークスイートを実行する。失敗すると以降の工程を中止する。`pnpm run test:ui` はアクセシビリティ用フィクスチャをビルドし、ローカル UI スイートおよびパッケージ化されたワークベンチの検査を実行する。CI ではこれらの UI 検査を実行しない。手動でブラウザー側をデバッグする場合は[リポジトリの起動構成](https://github.com/kittybbit/vscode-ajsbutler/blob/main/.vscode/launch.json)の `Launch Extension(web)` を使用する。
+`pnpm test` は本番用拡張機能バンドルを両方ビルドし、テストランナーをコンパイルして Web スモーク用フィクスチャをビルドする。その後、stable Desktop のコアスイート、VS Code 1.75.0 Desktop のスモークスイート、Web のスモークスイートを実行する。失敗すると以降の工程を中止する。`pnpm run test:ui` はアクセシビリティ用フィクスチャをビルドし、ローカル UI スイートおよびパッケージ化されたワークベンチの検査を実行する。CI ではこれらの UI 検査を実行しない。テストの手法選択、合否とビジュアルテストの扱いは
+[テスト戦略](docs/specs/validation.md#test-organization-and-repair) に従う。手動でブラウザー側をデバッグする場合は[リポジトリの起動構成](https://github.com/kittybbit/vscode-ajsbutler/blob/main/.vscode/launch.json)の `Launch Extension(web)` を使用する。
 
 Desktop SDK は手動で実行ファイル、エイリアス、define ラッパーを指定せずに stable VS Code をダウンロードして起動する。Desktop テストにはグラフィカルセッションが必要であり、Linux では `xvfb-run -a pnpm test` で Xvfb 配下の全手順を実行する。ホストとブラウザーの初回ダウンロードにはネットワーク接続が必要である。
 

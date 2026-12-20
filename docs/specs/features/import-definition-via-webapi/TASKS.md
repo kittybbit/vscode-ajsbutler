@@ -22,7 +22,8 @@
 - 範囲: 提供済みの読み取り専用 Desktop インポートのベータ版を実環境でスモーク検証した記録を作成する。
 - 受入条件: 製品・バージョン、シナリオ、観測結果、ホストの制限、
   `searchTarget=DEFINITION` による属性が十分かを記録する。ベータ表示と現在の範囲を保持する。
-- 検証: 証跡文書の変更には `rtk pnpm run qlty` を実行する。
+- 検証: 実環境スモークの証跡を取得し、証跡文書の変更は
+  [変更面ごとの検証](../../validation.md#validation-by-changed-surface) に従う。
 
 <a id="human-approval"></a>
 

@@ -10,5 +10,5 @@
 `.codex/agents/*.toml` が担う。
 
 CLI の作業は Main が割り当てる範囲と権限に従い、他の役割を装う権限は持たない。
-検証の網羅性は[検証ポリシー](../docs/specs/validation.md#validation-by-changed-surface)、
-再利用可能な成果は[証跡ポリシー](../docs/specs/evidence.md)が担う。
+検証戦略・実行・合否・独立レビューは [検証ポリシー](../docs/specs/validation.md)、
+証跡の識別と再利用は [証跡ポリシー](../docs/specs/evidence.md) が担う。
