@@ -8,13 +8,17 @@
 
 ## 現在の状態
 
-- ライフサイクル状態：SLICE_APPROVED（追加スライス2、先行層の現行先端確認待ち）。
+- ライフサイクル状態：SLICE_COMMITTED（スライス2）。
+- 次の判断：層2の現行先端の必須検査を確認してスライス3を開始する。
+- スライス2の独立実装レビューは指摘なしの Ready。
+  レビュー済みパッチ：`e25e8edc0523a77e9da1b789f3f38311f949ab70171dae9ab3648cb44306eb0a`。
+  ユーザーのレビュー優先方針による完了承認を適用する。
 - 残スライス2～4の独立計画レビューは指摘なしの Ready。計画識別子は
   `60c0bd06fe33b0387f7611c3cf7ceeacc41c1fcf41db553d806f0532e137c142`。
   証跡：`/private/tmp/ajs-advanced-search-jp-replan.5empp2st/manifest.json`。
 - スライス1は SLICE_COMMITTED。旧 PR #366 は閉鎖済み。
 - 現行先行層： [PR #372](https://github.com/kittybbit/vscode-ajsbutler/pull/372)、
-  `codex/advanced-search-rebased`、先端 `db399a7ff09d1974e174141da0cdc82cd220cdfc`。
+  `codex/advanced-search-rebased`、先端 `4647d019846e995a410fac1efca3b19e13d2d772`。
 - 現行比較基点：main `048a38acbea6fab452818333a4161aab37d51fc9`。
 - Main による先端確認：Verify、CodeQL 両分析、Qlty check/fmt の全6必須チェック成功。
 - 従来計画・完了証跡は上記先端の旧 TASKS と以下の履歴索引に保持する。
@@ -23,7 +27,8 @@
 
 - 状態：Approved（ユーザーのレビュー優先方針による）。
 - 承認時点：現在の会話で作業を許可。
-- 承認範囲：レビュー済みスライス2の正確なパス・検証計画。
+- 承認範囲：レビュー済みスライス2・3の正確なパス・検証計画。
+  スライス3の着手は層2の現行先端の必須検査成功後に限る。
 - ユーザーは新 SDD に適合する残スライスを、独立レビューで指摘が解消された後に進めることを指示した。
 - Main は各スライスの独立計画レビュー後に正確なパス・承認来歴を記録する。
   独立実装レビュー Ready 後に個別のコミット・PR の追加人承認を要求しない。
@@ -36,12 +41,12 @@
 
 <!-- markdownlint-disable MD013 MD060 -->
 
-| 層  | ブランチ                        | PR 対象 | 基点・先端                           |
-| --- | ------------------------------- | ------- | ------------------------------------ |
-| 1   | `codex/advanced-search-rebased` | main    | PR #372、上記先端                    |
-| 2   | `codex/advanced-search-origins` | 層1     | 再計画公開後の先行先端、PR・先端待ち |
-| 3   | `codex/advanced-search-reuse`   | 層2     | 層2完了先端、PR・先端待ち            |
-| 4   | `codex/advanced-search-csv`     | 層3     | 層3完了先端、PR・先端待ち            |
+| 層  | ブランチ                        | PR 対象 | 基点・先端                       |
+| --- | ------------------------------- | ------- | -------------------------------- |
+| 1   | `codex/advanced-search-rebased` | main    | PR #372、上記先端                |
+| 2   | `codex/advanced-search-origins` | 層1     | 上記基点、実装済み、PR・先端待ち |
+| 3   | `codex/advanced-search-reuse`   | 層2     | 層2完了先端、PR・先端待ち        |
+| 4   | `codex/advanced-search-csv`     | 層3     | 層3完了先端、PR・先端待ち        |
 
 <!-- markdownlint-enable MD013 MD060 -->
 
@@ -137,7 +142,7 @@
 
 ## スライス2. 宣言有無・由来
 
-- 状態：SLICE_APPROVED。層1に依存する。
+- 状態：SLICE_COMMITTED。層1の正確な基点の必須ゲート通過を確認済み。
 - 価値・受入：AS-2。適用する欠落、明示、既定、継承と未知・解釈不能を区別し、
   不適用・不正・重複値が否定値条件を満たさない。ローカライズした有効な演算子を提示する。
 - Solution Shape：Domain `models/parameters` が純粋な `AdvancedSearchParameterFact` を所有する。
@@ -172,9 +177,32 @@
 - 境界：`flwf`、`flwc`、`rg` のみ。表示一覧・診断の契約を保持し、恒久反映は終了時。
 - リスク：不確実な型・祖先を誤って確定すること、共通判定変更で診断が変わること。
 
+<a id="slice-2-implementation-evidence"></a>
+
+### スライス2の実装証跡
+
+- 上記の承認済み11パスと TASKS・TRACEABILITY のみを変更した。
+  Domain の宣言・由来・有効値、共有判定、Application の明示型・解析親子経路による根拠確認、
+  Presentation のローカライズした有限フィールド・演算子を実装した。
+- 基点：`4647d019846e995a410fac1efca3b19e13d2d772`。
+  製品差分 SHA-256：`c95631b4c9a9033ad3e7fdcf73fdbf37ef67719d5520d0f07c693e7e92c87693`。
+  [証跡マニフェスト](/private/tmp/ajs-as2-evidence/manifest.md) に全入力・最終差分・検証ログを索引化した。
+- 最終検証：対象限定15件、`rtk pnpm test`（Desktop stable 1,008件、最低1.75.0、
+  Chromium Web、型・production build・アーキテクチャ）成功。
+  UI は同じ成功済み準備成果物に `test:ui` の残り2段階を適用した。
+  ローカル DOM/a11y 84件と既存 Desktop stable・最低版・Web workbench が成功。
+- qlty 0.645.0 の全リポジトリ基点・最終公式 SARIF と品質集約を記録。
+  check 1→1、smells 99→99、対応付けた指摘の悪化・新規なし。
+  check の非ゼロは基点から不変の YAML 文書開始指摘。集約は成功。
+- 初回検証の検索走査ステップ回帰を承認境界内で修正し、関連検査と最終非 UI 検証で成功した。
+  同じ初回実行の既存 bootstrap の描画通知タイミング失敗は無変更の再実行で成功し、因果関係は未確定。
+  初回 UI 準備中断を含む失敗証跡を保存した。
+- 独立レビューは指摘なしの Ready。完了承認を適用し、現行 PR ゲートを確認する。
+  既存診断・意味差分の動作、VS Code 1.75、JP1 の解釈可能範囲、プライバシー契約を検証対象とした。
+
 ## スライス3. 名前付き検索とセッション履歴
 
-- 状態：PLANNED。層2に依存する。
+- 状態：SLICE_APPROVED。層2の現行先端の必須ゲート通過後に開始する。
 - 価値・受入：AS-3。再開時の保存名、明示更新・削除、現定義での再評価、パネル内履歴。
   不正保存値、競合、重複、複数パネル、プライバシーを扱う。
 - Solution Shape：Application は版付き保存レコード・共通検索検証・名前と条件の正規化を所有する。
