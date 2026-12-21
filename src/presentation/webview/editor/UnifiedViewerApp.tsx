@@ -14,11 +14,13 @@ import {
   toUnitListTableData,
   type UnitListDocumentDto,
 } from "../../../application/unit-list/unitListDocument";
+import { exportAdvancedSearchCsv } from "../../../application/viewer-search/exportAdvancedSearchCsv";
 import { toUnitDefinitionByPath } from "../../../application/unit-definition/unitDefinitionDocument";
 import type { UnitDefinitionDialogDto } from "../../../application/unit-definition/buildUnitDefinition";
 import { CHANGE_DOCUMENT } from "../viewerHostMessages";
 import {
   createViewerDisplayAcknowledgementRequest,
+  createUnifiedViewerSaveRequest,
   createViewerReadyRequest,
   type NavigationTargetView,
 } from "../viewerRequestMessages";
@@ -590,6 +592,22 @@ const UnifiedSearchToolbar = ({
   );
 };
 
+const saveAdvancedSearchCsv = (
+  capture: ViewerSearch["advanced"]["captureResults"],
+  language: string,
+): string | undefined => {
+  const result = exportAdvancedSearchCsv(capture());
+  if (result.status !== "complete")
+    return unitInformationMessage(
+      `advancedSearch.csv.${result.status}`,
+      language,
+    );
+  window.vscode.postMessage(
+    createUnifiedViewerSaveRequest("csv", result.content),
+  );
+  return undefined;
+};
+
 const UnifiedViewer = () => {
   const { isDarkMode, lang } = useMyAppContext();
   const theme = useViewerToolbarTheme(isDarkMode);
@@ -651,6 +669,9 @@ const UnifiedViewer = () => {
             advanced={advanced}
             controls={search.controls}
             profiles={profiles}
+            saveCsv={() =>
+              saveAdvancedSearchCsv(search.advanced.captureResults, lang)
+            }
             listActive={mode.active === "table"}
           />
         }

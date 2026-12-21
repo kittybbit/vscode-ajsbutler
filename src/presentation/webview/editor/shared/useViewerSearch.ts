@@ -9,8 +9,12 @@ import {
 } from "react";
 import type { FlowGraphUnitDto } from "../../../../application/flow-graph/flowGraphDocument";
 import { normalizeAdvancedSearchProfileDraft } from "../../../../application/viewer-search/advancedSearchProfiles";
+import { captureAdvancedSearchCsvResults } from "../../../../application/viewer-search/exportAdvancedSearchCsv";
 import type { AdvancedSearchQuery } from "../../../../application/viewer-search/advancedSearchQuery";
-import { searchDefinitionUnits } from "../../../../application/viewer-search/searchDefinitionUnits";
+import {
+  searchDefinitionUnits,
+  type DefinitionSearchResult,
+} from "../../../../application/viewer-search/searchDefinitionUnits";
 import {
   announcementForTransition,
   firstMatchingPath,
@@ -60,6 +64,7 @@ export type ViewerSearch = {
     submit: (query: AdvancedSearchQuery) => void;
     navigate: (direction: HeaderSearchDirection) => void;
     complete: boolean;
+    captureResults: () => readonly DefinitionSearchResult[] | undefined;
     lastCompleted?: { query: AdvancedSearchQuery };
   }>;
   projection: ViewerSearchProjection;
@@ -437,6 +442,15 @@ const useSearchSession = (
     toggle: changeSearchMode.bind(undefined, context),
     draftChanged: editSearchDraft.bind(undefined, context),
     lastCompleted,
+    captureResults: () =>
+      captureAdvancedSearchCsvResults({
+        displayed: session.matches?.results,
+        latest: latest.current.matches?.results,
+        advanced: Boolean(latest.current.advanced),
+        revision: input.revision,
+        acceptedRevision: accepted.current.revision,
+        revisionCurrent: input.isAcceptedRevision?.(input.revision) !== false,
+      }),
     submitAdvanced: (advanced: AdvancedSearchQuery) => {
       const query = normalizeAdvancedSearchProfileDraft(advanced);
       runSearch(
@@ -510,6 +524,7 @@ export const useViewerSearch = (input: SearchInput): ViewerSearch => {
       navigate: actions.navigate,
       complete: Boolean(input.rootUnits && session.advanced && session.matches),
       lastCompleted: actions.lastCompleted,
+      captureResults: actions.captureResults,
     },
     controls: {
       matchedTargetId: notice.projection.currentPath,

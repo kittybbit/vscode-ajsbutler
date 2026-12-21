@@ -42,6 +42,29 @@ suite("Export Unit List CSV", () => {
     );
   });
 
+  test("applies only requested formula protection and a byte limit without changing ordinary CSV", () => {
+    const input = {
+      headerRows: [[], ["=Heading", "Name"]],
+      rows: [{ values: ["=unsafe", " +unchanged"] }],
+    };
+    const ordinary = '\n"=Heading","Name"\n"1","=unsafe"," +unchanged"';
+    const protectedCsv = '\n"=Heading","Name"\n"1","\'=unsafe"," +unchanged"';
+    assert.equal(exportUnitListCsv(input), ordinary);
+    const maxBytes = new TextEncoder().encode(protectedCsv).length;
+    assert.equal(
+      exportUnitListCsv(input, { maxBytes, formulaProtectedColumns: [1] }),
+      protectedCsv,
+    );
+    assert.equal(
+      exportUnitListCsv(input, {
+        maxBytes: maxBytes - 1,
+        formulaProtectedColumns: [1],
+      }),
+      undefined,
+    );
+    assert.equal(exportUnitListCsv(input), ordinary);
+  });
+
   test("exports representative large plain row and column input", () => {
     const rowCount = 500;
     const columnCount = 20;

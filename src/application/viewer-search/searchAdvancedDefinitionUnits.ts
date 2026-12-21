@@ -26,7 +26,9 @@ const suggestionKeyLimit = 64;
 
 type Truth = boolean | undefined;
 type FieldTruth = Truth | "fieldLimit";
-type SearchStep = DefinitionSearchResult | "fieldLimit" | undefined;
+export type AdvancedDefinitionSearchResult = DefinitionSearchResult &
+  Readonly<{ unitType: FlowGraphUnitDto["unitType"] }>;
+type SearchStep = AdvancedDefinitionSearchResult | "fieldLimit" | undefined;
 
 const compareText = (
   text: string,
@@ -107,7 +109,7 @@ const compareOccurrence = (
 };
 
 const unitResult = (
-  { absolutePath, name }: FlowGraphUnitDto,
+  { absolutePath, name, unitType }: FlowGraphUnitDto,
   query: AdvancedSearchQuery,
   values: FieldTruth[],
 ): SearchStep => {
@@ -116,7 +118,7 @@ const unitResult = (
     applyNegation(value, query.conditions[index].negated),
   );
   return combineConditions(truths, query.combine) === true
-    ? { absolutePath, name }
+    ? { absolutePath, name, unitType }
     : undefined;
 };
 
