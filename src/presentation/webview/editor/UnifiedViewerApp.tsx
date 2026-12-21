@@ -586,7 +586,12 @@ const UnifiedSearchToolbar = ({
         aria-expanded={advanced.open}
         onClick={advanced.toggle}
       >
-        {unitInformationMessage("advancedSearch.title", lang)}
+        {unitInformationMessage(
+          (["advancedSearch.title", "advancedSearch.backToBasic"] as const)[
+            Number(advanced.open)
+          ],
+          lang,
+        )}
       </Button>
     </>
   );

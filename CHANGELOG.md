@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Added Advanced Search to Unified Viewer with up to 12 combined conditions,
+  declaration and effective-value filters for supported JP1 parameters, match
+  filtering and highlighting, session history, workspace-saved searches, and
+  CSV export of all matches from either view.
+
 - Added the **View: Open JP1/AJS Unified Viewer** command. Switch between
   List and Flow in one panel with a common toolbar, export controls, unit tree,
   and detail region. Each view keeps its display context and reveals the

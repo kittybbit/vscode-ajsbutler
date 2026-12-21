@@ -1004,7 +1004,11 @@ suite("Unified Viewer integration", function () {
   test("reuses saved and successful recent searches, preserves confirmation on failure and ignores stale replies", async () => {
     const { view, deliver, posted } = await renderUnifiedViewer();
     deliver(toViewerDocument(definition));
-    const openButton = view.getByRole("button", { name: "Advanced search" });
+    const openButton = () =>
+      view.getByRole("button", { name: "Advanced search" });
+    const backButton = () =>
+      view.getByRole("button", { name: "Back to basic search" });
+    assert.equal(openButton().getAttribute("aria-expanded"), "false");
     const latestRequest = () => {
       const request = posted
         .map(parseViewerRequest)
@@ -1021,10 +1025,14 @@ suite("Unified Viewer integration", function () {
       status: "success" as const,
       record: { version: 1 as const, profiles },
     });
-    fireEvent.click(openButton);
+    fireEvent.click(openButton());
+    assert.equal(backButton().getAttribute("aria-expanded"), "true");
     const originalList = latestRequest().requestId;
-    fireEvent.click(openButton);
-    fireEvent.click(openButton);
+    fireEvent.click(backButton());
+    assert.equal(openButton().getAttribute("aria-expanded"), "false");
+    assert.ok(view.getByPlaceholderText(/search definition/i));
+    fireEvent.click(openButton());
+    assert.equal(backButton().getAttribute("aria-expanded"), "true");
     const editor = within(view.getByRole("form", { name: "Advanced search" }));
     const change = (label: string, value: string) =>
       fireEvent.change(editor.getByLabelText(label), { target: { value } });
@@ -1034,6 +1042,22 @@ suite("Unified Viewer integration", function () {
       within(editor.getByLabelText(label))
         .getAllByRole("option")
         .map((option) => option.textContent);
+    const assertSelection = (
+      label: string,
+      value: string,
+      emptyOption: string,
+    ): void => {
+      const select = editor.getByRole("combobox", {
+        name: label,
+      }) as HTMLSelectElement;
+      assert.equal(select.value, value);
+      assert.equal(select.labels?.length, 1);
+      assert.equal(select.labels?.[0].getAttribute("data-shrink"), "true");
+      assert.equal(select.options[0].value, "");
+      assert.equal(select.options[0].textContent, emptyOption);
+    };
+    assertSelection("Saved searches", "", "Select saved search");
+    assertSelection("Search history", "", "Select recent search");
     const stale = {
       name: "Stale",
       query: {
@@ -1066,6 +1090,7 @@ suite("Unified Viewer integration", function () {
     assert.deepStrictEqual(choices("Saved searches"), ["Select saved search"]);
     reply(success([savedOperation.profile]));
     change("Saved searches", "Daily");
+    assertSelection("Saved searches", "Daily", "Select saved search");
 
     change("Search text", "absent");
     click("Run search");
@@ -1086,11 +1111,13 @@ suite("Unified Viewer integration", function () {
       "job",
     );
     assert.equal(choices("Search history").length, 3);
-    change(
-      "Search history",
-      (editor.getByLabelText("Search history") as HTMLSelectElement).options[2]
-        .value,
-    );
+    const recentValue = (
+      editor.getByRole("combobox", {
+        name: "Search history",
+      }) as HTMLSelectElement
+    ).options[2].value;
+    change("Search history", recentValue);
+    assertSelection("Search history", recentValue, "Select recent search");
     click("Run recent search");
     await editor.findByLabelText("0 / 0");
     assert.equal(
@@ -1099,6 +1126,7 @@ suite("Unified Viewer integration", function () {
     );
     click("Clear search history");
     assert.equal(choices("Search history").length, 1);
+    assertSelection("Search history", "", "Select recent search");
 
     change("Search text", "job2");
     click("Overwrite saved search");
@@ -1114,6 +1142,24 @@ suite("Unified Viewer integration", function () {
     click("Delete saved search");
     reply(success([]));
     assert.deepStrictEqual(choices("Saved searches"), ["Select saved search"]);
+    assertSelection("Saved searches", "", "Select saved search");
+    deliver(
+      createViewerResourceStateMessage({
+        isDarkMode: false,
+        lang: "ja",
+        scrollType: "table",
+        flowSaveMode: "download",
+      }),
+    );
+    const japaneseBack = view.getByRole("button", { name: "通常検索に戻る" });
+    assert.equal(japaneseBack.getAttribute("aria-expanded"), "true");
+    fireEvent.click(japaneseBack);
+    assert.equal(
+      view
+        .getByRole("button", { name: "詳細検索" })
+        .getAttribute("aria-expanded"),
+      "false",
+    );
   });
 
   test("runs compound searches from Flow and shares cursor, List filtering and ordinary CSV", async () => {
@@ -1265,7 +1311,7 @@ suite("Unified Viewer integration", function () {
     assert.equal(saveReport().disabled, true);
     assert.ok(!editor.queryByLabelText("2 / 2"));
     assert.ok(view.getByRole("gridcell", { name: "start-job" }));
-    fireEvent.click(view.getByRole("button", { name: "Advanced search" }));
+    fireEvent.click(view.getByRole("button", { name: "Back to basic search" }));
     assert.ok(view.getByPlaceholderText(/search definition/i));
     assert.equal(
       posted.some((message) => (message as { type: string }).type === "search"),

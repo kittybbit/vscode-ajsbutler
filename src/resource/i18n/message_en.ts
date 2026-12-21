@@ -366,6 +366,7 @@ export const en = {
   "unified.relationshipFocusUnavailable":
     "Relationship focus is unavailable for the selected unit.",
   "advancedSearch.title": "Advanced search",
+  "advancedSearch.backToBasic": "Back to basic search",
   "advancedSearch.combine": "Match conditions",
   "advancedSearch.all": "All (AND)",
   "advancedSearch.any": "Any (OR)",
