@@ -8,6 +8,9 @@ import Typography from "@mui/material/Typography";
 import {
   advancedSearchConditionLimit,
   advancedSearchFields,
+  advancedSearchOperators,
+  advancedSearchOrigins,
+  interpretedParameterKeys,
   type AdvancedSearchCondition,
   type AdvancedSearchQuery,
 } from "../../../../application/viewer-search/advancedSearchQuery";
@@ -42,6 +45,90 @@ type ConditionEditorProps = {
   remove?: VoidFunction;
 };
 
+const retainedChoice = <T extends string>(
+  choices: readonly T[],
+  value: T,
+): T => (choices.includes(value) ? value : (choices[0] ?? value));
+
+const fieldChange = (
+  row: DraftRow,
+  field: AdvancedSearchCondition["field"],
+): Partial<AdvancedSearchCondition> => ({
+  field,
+  parameterKey: retainedChoice(
+    interpretedParameterKeys(field),
+    row.parameterKey,
+  ),
+  operator: retainedChoice(advancedSearchOperators(field), row.operator),
+  operand: field === "parameterOrigin" ? advancedSearchOrigins[0] : row.operand,
+});
+
+type ConditionInputProps = Pick<
+  ConditionEditorProps,
+  "translate" | "change"
+> & {
+  condition: AdvancedSearchCondition;
+};
+
+const InterpretedParameter = ({
+  condition,
+  translate,
+  change,
+}: ConditionInputProps) => {
+  const keys = interpretedParameterKeys(condition.field);
+  if (!keys.length) return null;
+  return (
+    <TextField
+      select
+      size="small"
+      label={translate("advancedSearch.parameterKey")}
+      value={condition.parameterKey}
+      slotProps={selectProps}
+      onChange={(event) => change({ parameterKey: event.target.value })}
+    >
+      {keys.map((key) => (
+        <option key={key} value={key}>
+          {key}
+        </option>
+      ))}
+    </TextField>
+  );
+};
+
+const ConditionOperand = ({
+  condition,
+  translate,
+  change,
+}: ConditionInputProps) => {
+  if (condition.field === "parameterPresence") return null;
+  if (condition.field === "parameterOrigin")
+    return (
+      <TextField
+        select
+        size="small"
+        label={translate("advancedSearch.originValue")}
+        value={condition.operand}
+        slotProps={selectProps}
+        onChange={(event) => change({ operand: event.target.value })}
+      >
+        {advancedSearchOrigins.map((origin) => (
+          <option key={origin} value={origin}>
+            {translate(`advancedSearch.${origin}`)}
+          </option>
+        ))}
+      </TextField>
+    );
+  return (
+    <TextField
+      size="small"
+      label={translate("advancedSearch.operand")}
+      value={condition.operand}
+      onChange={(event) => change({ operand: event.target.value })}
+      sx={{ flex: "1 1 8rem", minWidth: "min(100%, 8rem)" }}
+    />
+  );
+};
+
 const ConditionEditor = ({
   row,
   label,
@@ -74,7 +161,10 @@ const ConditionEditor = ({
       value={row.field}
       onChange={(event) =>
         change({
-          field: event.target.value as AdvancedSearchCondition["field"],
+          ...fieldChange(
+            row,
+            event.target.value as AdvancedSearchCondition["field"],
+          ),
         })
       }
       slotProps={selectProps}
@@ -96,6 +186,11 @@ const ConditionEditor = ({
         slotProps={{ htmlInput: { list: suggestionsId, autoComplete: "off" } }}
       />
     )}
+    <InterpretedParameter
+      condition={row}
+      translate={translate}
+      change={change}
+    />
     <TextField
       select
       size="small"
@@ -108,16 +203,13 @@ const ConditionEditor = ({
       }
       slotProps={selectProps}
     >
-      <option value="contains">{translate("advancedSearch.contains")}</option>
-      <option value="equals">{translate("advancedSearch.equals")}</option>
+      {advancedSearchOperators(row.field).map((operator) => (
+        <option key={operator} value={operator}>
+          {translate(`advancedSearch.${operator}`)}
+        </option>
+      ))}
     </TextField>
-    <TextField
-      size="small"
-      label={translate("advancedSearch.operand")}
-      value={row.operand}
-      onChange={(event) => change({ operand: event.target.value })}
-      sx={{ flex: "1 1 8rem", minWidth: "min(100%, 8rem)" }}
-    />
+    <ConditionOperand condition={row} translate={translate} change={change} />
     <FormControlLabel
       control={
         <Checkbox

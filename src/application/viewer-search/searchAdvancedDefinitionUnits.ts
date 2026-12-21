@@ -1,15 +1,26 @@
+import {
+  resolveJobnetSearchScope,
+  resolveSearchJobnetChain,
+  type SearchJobnetChain,
+} from "../../domain/models/parameters/advancedSearchParameterFacts";
+import type { AjsParameter } from "../../domain/models/ajs/AjsDocument";
 import { isParamSymbol } from "../../domain/values/AjsType";
 import type { FlowGraphUnitDto } from "../flow-graph/flowGraphDocument";
-import type {
-  AdvancedSearchCondition,
-  AdvancedSearchQuery,
+import {
+  isInterpreted,
+  compareInterpreted,
+  collectFactParameter,
+  explicitType,
+  type FactContext,
+  advancedSearchSelectedFieldLimit,
+  type AdvancedSearchCondition,
+  type AdvancedSearchQuery,
 } from "./advancedSearchQuery";
 import {
   definitionSearchUnitSteps,
   type DefinitionSearchResult,
 } from "./searchDefinitionUnits";
 
-const selectedFieldLimit = 16_384;
 const suggestionStepLimit = 5_000;
 const suggestionKeyLimit = 64;
 
@@ -26,13 +37,16 @@ const compareText = (
 const compareField = (
   field: string | undefined,
   condition: AdvancedSearchCondition,
-): FieldTruth => {
+): boolean | undefined | "fieldLimit" => {
   if (field === undefined) return undefined;
-  if (field.length > selectedFieldLimit) return "fieldLimit";
+  if (field.length > advancedSearchSelectedFieldLimit) return "fieldLimit";
   return compareText(field.toLowerCase(), condition);
 };
 
-const keepOccurrence = (prior: FieldTruth, current: FieldTruth): FieldTruth => {
+const keepOccurrence = (
+  prior: FieldTruth,
+  current: FieldTruth,
+): boolean | undefined | "fieldLimit" => {
   if (current === "fieldLimit") return current;
   return prior || current;
 };
@@ -51,6 +65,7 @@ const combineConditions = (
 
 type SearchConditions = AdvancedSearchQuery & {
   parameterIndexes: ReadonlyMap<string, number[]>;
+  interpreted: boolean;
 };
 
 const indexParameterConditions = (
@@ -69,10 +84,16 @@ const indexParameterConditions = (
 const initialConditionValue = (
   unit: FlowGraphUnitDto,
   condition: AdvancedSearchCondition,
-): FieldTruth =>
-  condition.field === "parameterText"
-    ? undefined
-    : compareField(unit[condition.field], condition);
+): boolean | undefined | "fieldLimit" =>
+  fixedField(condition.field)
+    ? compareField(unit[condition.field], condition)
+    : undefined;
+
+const fixedFields = ["name", "absolutePath", "unitType", "comment"] as const;
+const fixedField = (
+  field: AdvancedSearchCondition["field"],
+): field is (typeof fixedFields)[number] =>
+  fixedFields.some((key) => key === field);
 
 const compareOccurrence = (
   values: FieldTruth[],
@@ -99,20 +120,119 @@ const unitResult = (
     : undefined;
 };
 
+type UnitFacts = Map<string, AjsParameter[]>;
+type Parent = { id: string; chain?: SearchJobnetChain };
+
+const parentChain = (
+  unit: FlowGraphUnitDto,
+  parent?: Parent,
+): SearchJobnetChain | undefined =>
+  parent?.id === unit.parentId ? parent?.chain : undefined;
+
+const groupMember = (unit: FlowGraphUnitDto, parent?: Parent): boolean =>
+  parent
+    ? parentChain(unit, parent)?.kind === "group"
+    : unit.parentId === undefined;
+
+const interpretConditions = (
+  values: FieldTruth[],
+  query: SearchConditions,
+  context: FactContext,
+): void => {
+  query.conditions.forEach((condition, index) => {
+    if (isInterpreted(condition))
+      values[index] = compareInterpreted(condition, context);
+  });
+};
+
+function* scanParameters(
+  unit: FlowGraphUnitDto,
+  query: SearchConditions,
+  values: FieldTruth[],
+): Generator<SearchStep, UnitFacts> {
+  const facts: UnitFacts = new Map();
+  for (const parameter of unit.parameters) {
+    compareOccurrence(values, query, parameter);
+    if (query.interpreted) collectFactParameter(facts, parameter);
+    yield undefined;
+  }
+  return facts;
+}
+
+const generationParameters = (facts: UnitFacts): readonly AjsParameter[] =>
+  facts.get("rg") ?? [];
+
 function* compareUnit(
   unit: FlowGraphUnitDto,
   query: SearchConditions,
-): Generator<SearchStep> {
+  parent?: Parent,
+): Generator<SearchStep, SearchJobnetChain | undefined> {
   const values = query.conditions.map((condition) =>
     initialConditionValue(unit, condition),
   );
-  if (query.parameterIndexes.size) {
-    for (const parameter of unit.parameters) {
-      compareOccurrence(values, query, parameter);
-      yield undefined;
-    }
-  }
+  const facts =
+    query.parameterIndexes.size || query.interpreted
+      ? yield* scanParameters(unit, query, values)
+      : new Map<string, AjsParameter[]>();
+  const unitType = explicitType(unit, facts);
+  const scope = resolveJobnetSearchScope(parentChain(unit, parent));
+  interpretConditions(values, query, { facts, unitType, scope });
   yield unitResult(unit, query, values);
+  return resolveSearchJobnetChain({
+    type: unitType,
+    groupMember: groupMember(unit, parent),
+    scope,
+    rg: generationParameters(facts),
+  });
+}
+
+type SearchLevel = { units: Iterator<FlowGraphUnitDto>; parent?: Parent };
+
+const childLevel = (
+  unit: FlowGraphUnitDto,
+  chain?: SearchJobnetChain,
+): SearchLevel => ({
+  units: unit.children.values(),
+  parent: { id: unit.id, chain },
+});
+
+function* interpretedUnitSteps(
+  roots: readonly FlowGraphUnitDto[],
+  query: SearchConditions,
+): Generator<SearchStep> {
+  const levels: SearchLevel[] = [{ units: roots.values() }];
+  const visited = new Set<string>();
+  while (levels.length) yield* advanceLevel(levels, visited, query);
+}
+
+function* compareUniqueUnit(
+  unit: FlowGraphUnitDto,
+  visited: Set<string>,
+  context: { query: SearchConditions; parent?: Parent },
+): Generator<SearchStep, SearchJobnetChain | undefined> {
+  if (visited.has(unit.absolutePath)) {
+    yield undefined;
+    return undefined;
+  }
+  visited.add(unit.absolutePath);
+  return yield* compareUnit(unit, context.query, context.parent);
+}
+
+function* advanceLevel(
+  levels: SearchLevel[],
+  visited: Set<string>,
+  query: SearchConditions,
+): Generator<SearchStep> {
+  const { units, parent } = levels[levels.length - 1];
+  const next = units.next();
+  if (next.done) {
+    levels.pop();
+    yield undefined;
+    return;
+  }
+  const unit = next.value;
+  const chain = yield* compareUniqueUnit(unit, visited, { query, parent });
+  if (unit.children.length) levels.push(childLevel(unit, chain));
 }
 
 export function* advancedDefinitionMatches(
@@ -122,11 +242,9 @@ export function* advancedDefinitionMatches(
   const indexed = {
     ...query,
     parameterIndexes: indexParameterConditions(query.conditions),
+    interpreted: query.conditions.some(isInterpreted),
   };
-  for (const unit of definitionSearchUnitSteps(roots)) {
-    if (unit) yield* compareUnit(unit, indexed);
-    else yield undefined;
-  }
+  yield* interpretedUnitSteps(roots, indexed);
 }
 
 function* parameterKeys(unit: FlowGraphUnitDto): Generator<string> {

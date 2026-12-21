@@ -958,6 +958,40 @@ suite("Unified Viewer integration", function () {
     assert.equal(group().getAttribute("data-unit-tree-unit-id"), "/other");
   });
 
+  test("selects interpreted parameter operators and displays their search results", async () => {
+    const { view, deliver } = await renderUnifiedViewer();
+    deliver(toViewerDocument(definition));
+    fireEvent.click(view.getByRole("button", { name: "Advanced search" }));
+    const editor = within(view.getByRole("form", { name: "Advanced search" }));
+    fireEvent.change(editor.getByLabelText("Field"), {
+      target: { value: "parameterPresence" },
+    });
+    fireEvent.change(editor.getByLabelText("Exact JP1 parameter key"), {
+      target: { value: "rg" },
+    });
+    fireEvent.change(editor.getByLabelText("Operator"), {
+      target: { value: "missing" },
+    });
+    const choices = within(editor.getByLabelText("Operator")).getAllByRole(
+      "option",
+    );
+    assert.deepEqual(
+      choices.map((option) => option.textContent),
+      ["Declared", "Missing"],
+    );
+    assert.equal(editor.queryByLabelText("Search text"), null);
+    fireEvent.click(editor.getByRole("button", { name: "Run search" }));
+    await editor.findByLabelText("1 / 1");
+    fireEvent.change(editor.getByLabelText("Field"), {
+      target: { value: "parameterOrigin" },
+    });
+    fireEvent.change(editor.getByLabelText("Origin"), {
+      target: { value: "default" },
+    });
+    fireEvent.click(editor.getByRole("button", { name: "Run search" }));
+    await editor.findByLabelText("1 / 1");
+  });
+
   test("runs compound searches from Flow and shares cursor, List filtering and ordinary CSV", async () => {
     const { view, deliver, posted, list, flow } = await renderUnifiedViewer();
     deliver(toViewerDocument(definition + secondHierarchy));
