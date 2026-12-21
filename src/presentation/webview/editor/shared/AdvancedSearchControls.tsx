@@ -320,6 +320,7 @@ export const useAdvancedSearchEditor = (
     submit,
     navigate,
     suggestions,
+    captureResults: search.advanced.captureResults,
     filterPaths: listMatchFilter(search, filter),
     canFilter,
     changeFilter,
@@ -330,6 +331,7 @@ type AdvancedSearchControlsProps = Pick<ViewerSearch, "controls"> & {
   advanced: ReturnType<typeof useAdvancedSearchEditor>;
   listActive: boolean;
   profiles: ReturnType<typeof useAdvancedSearchProfiles>;
+  saveCsv: () => string | undefined;
 };
 
 type SearchActionsProps = AdvancedSearchControlsProps & {
@@ -348,12 +350,42 @@ const searchStatus = (
   return undefined;
 };
 
+const SearchCsvAction = ({
+  generation,
+  save,
+  translate,
+}: {
+  generation: ReturnType<ViewerSearch["advanced"]["captureResults"]>;
+  save: () => string | undefined;
+  translate: Translate;
+}) => {
+  const [notice, setNotice] = useState<string>();
+  useLayoutEffect(() => setNotice(undefined), [generation]);
+  return (
+    <>
+      <Button
+        type="button"
+        size="small"
+        disabled={!generation}
+        onClick={() => setNotice(save())}
+        sx={searchActionSx}
+      >
+        {translate("advancedSearch.csv.save")}
+      </Button>
+      <Typography role="status" color="error" variant="caption">
+        {notice}
+      </Typography>
+    </>
+  );
+};
+
 const SearchActions = ({
   advanced,
   controls,
   listActive,
   translate,
   clear,
+  saveCsv,
 }: SearchActionsProps) => {
   const position = controls.resultPosition;
   const hasResults = Boolean(position?.total);
@@ -412,6 +444,11 @@ const SearchActions = ({
           label={translate("advancedSearch.onlyMatches")}
         />
       )}
+      <SearchCsvAction
+        generation={advanced.captureResults()}
+        save={saveCsv}
+        translate={translate}
+      />
       <Typography variant="caption">
         {searchStatus(controls, translate)}
       </Typography>

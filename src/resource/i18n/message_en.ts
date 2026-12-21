@@ -419,6 +419,11 @@ export const en = {
   "advancedSearch.historySelect": "Select recent search",
   "advancedSearch.historyLoad": "Run recent search",
   "advancedSearch.historyClear": "Clear search history",
+  "advancedSearch.csv.save": "Save search results CSV",
+  "advancedSearch.csv.limit":
+    "Search results CSV exceeds the 4 MiB export limit.",
+  "advancedSearch.csv.unavailable":
+    "Current search results are unavailable for export.",
   "advancedSearch.negate": "Negate",
   "advancedSearch.add": "Add condition",
   "advancedSearch.remove": "Remove condition",

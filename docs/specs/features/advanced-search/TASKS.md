@@ -8,8 +8,8 @@
 
 ## 現在の状態
 
-- ライフサイクル状態：SLICE_COMMITTED（スライス3）。
-- 次の判断：層3の現行先端の必須検査を確認してスライス4を開始する。
+- ライフサイクル状態：IMPLEMENTED（スライス4、独立実装レビュー待ち）。
+- 次の判断：スライス4の最終パッチを独立実装レビューする。
 - スライス3の独立再レビューは指摘なしの Ready。
   レビュー済みパッチ：`c088dfbda32cddf460d8707c09dfc489b3ea69e16825f1e8ea46811d03f36414`。
   ユーザーのレビュー優先方針による完了承認を適用する。
@@ -25,6 +25,9 @@
 - 上位先行層： [PR #373](https://github.com/kittybbit/vscode-ajsbutler/pull/373)、
   `codex/advanced-search-origins`、先端 `9e7db0b36e8447e9f36b8b8f5d4d83e782e7ad67`。
   Main がこの正確な先端の全6必須検査成功を確認した。
+- 直前の先行層： [PR #375](https://github.com/kittybbit/vscode-ajsbutler/pull/375)、
+  `codex/advanced-search-reuse`、先端 `efedba69cce0da73b2433c275007367a482b2015`。
+  Main が正確な先端の全6必須検査成功を確認した。初回 Verify の外部接続失敗は同一先端で成功した。
 - 現行比較基点：main `048a38acbea6fab452818333a4161aab37d51fc9`。
 - Main による先端確認：Verify、CodeQL 両分析、Qlty check/fmt の全6必須チェック成功。
 - 従来計画・完了証跡は上記先端の旧 TASKS と以下の履歴索引に保持する。
@@ -51,8 +54,8 @@
 | --- | ------------------------------- | ------- | -------------------------- |
 | 1   | `codex/advanced-search-rebased` | main    | PR #372、上記先端          |
 | 2   | `codex/advanced-search-origins` | 層1     | PR #373、上記先端          |
-| 3   | `codex/advanced-search-reuse`   | 層2     | 上記基点、実装済み、PR待ち |
-| 4   | `codex/advanced-search-csv`     | 層3     | 層3完了先端、PR・先端待ち  |
+| 3   | `codex/advanced-search-reuse`   | 層2     | PR #375、上記先端          |
+| 4   | `codex/advanced-search-csv`     | 層3     | 上記基点、実装済み、PR待ち |
 
 <!-- markdownlint-enable MD013 MD060 -->
 
@@ -298,7 +301,7 @@
 
 ## スライス4. 現行結果の CSV
 
-- 状態：SLICE_APPROVED。層3の現行先端の必須ゲート通過後に開始する。
+- 状態：IMPLEMENTED。層3の正確な現行先端の必須ゲート通過を確認済み。
 - 価値・受入：AS-4。両モードから同一順序・形式で全一致結果を出力する。
   失効・保留・利用不能・0件は要求不可。通常の一覧出力はフィルターを含む表示仕様を維持する。
 - Solution Shape：Application の `exportAdvancedSearchCsv` が不変の結果識別と型を固定レポートに投影する。
@@ -333,6 +336,28 @@
 
 - 境界：既存のホスト保存と CSV フォーマッターを使用する結果保存のみ。
 - リスク：UTF-8/引用の過少計測、古い結果の保存、通常 CSV の意図しない変更。
+
+<a id="slice-4-implementation-evidence"></a>
+
+### スライス4の実装証跡
+
+- 承認済み11製品・検証パスと TASKS・TRACEABILITY を変更した。
+  最新完全結果の固定4列、検索先行順の出力、版と公開世代の保存前確認を実装した。
+  共有フォーマッターでUTF-8の全出力を事前計測し、指定列の数式接頭辞を無害化する。
+  通常一覧は既存の表示行・列・番号・引用・改行規約を維持する。
+- 基点：`efedba69cce0da73b2433c275007367a482b2015`。
+  製品差分 SHA-256：`6010d4dd3430ba5292c741781e98cb3da6957c513a3aa879974bb86e12efdd72`。
+  [証跡マニフェスト](/private/tmp/ajs-as4-evidence/manifest.md) に全入力・最終差分・検証を索引化した。
+- 最終非 UI の `pnpm test` 全構成段階が成功した。
+  Desktop stable 1,025件、最低1.75.0、Chromium Web、型・production build・アーキテクチャ。
+  Web は検証済みの既存 stable キャッシュを使用した。
+- ローカル DOM の影響する3ケース成功。両モードの同一ペイロード、通常CSVとフィルター・列・
+  ソートからの独立、失効・上限拒否を既存メッセージ捕捉で確認した。
+- qlty 0.645.0 の前スライス修正後証跡を基点として再利用した。
+  基点差分はゲートメタデータ2パスのみ。最終公式 SARIF は check 1→1、smells 99→99。
+  全指摘が一致し新規・悪化なし。集約成功、既存 YAML 指摘の全体check非ゼロを保持した。
+- 独立実装レビュー、完了承認とコミット、現行PRゲートは次工程。
+  解釈・データ保護・通常一覧/既存ホスト保存の互換性を維持した。
 
 ## Feature Exit
 

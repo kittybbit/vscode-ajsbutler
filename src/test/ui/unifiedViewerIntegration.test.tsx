@@ -1131,6 +1131,20 @@ suite("Unified Viewer integration", function () {
     fireEvent.click(flow);
     fireEvent.click(view.getByRole("button", { name: "Advanced search" }));
     const editor = within(view.getByRole("form", { name: "Advanced search" }));
+    const saveReport = () =>
+      editor.getByRole("button", {
+        name: "Save search results CSV",
+      }) as HTMLButtonElement;
+    const saves = () =>
+      (posted as { type: string; data?: { format: string; content: string } }[])
+        .filter(({ type, data }) => type === "save" && data?.format === "csv")
+        .map(({ data }) => data!.content);
+    const report = [
+      '"Index","Unit Name","Absolute Path","Unit Type"',
+      '"1","job","/group/main/job","j"',
+      '"2","inner-job","/other/other-net/inner-net/inner-job","j"',
+    ].join("\n");
+    assert.equal(saveReport().disabled, true);
     const change = (label: string, value: string) =>
       fireEvent.change(editor.getByLabelText(label), { target: { value } });
     change("Field", "comment");
@@ -1142,12 +1156,16 @@ suite("Unified Viewer integration", function () {
     });
     fireEvent.click(second.getByRole("checkbox", { name: "Negate" }));
     fireEvent.click(editor.getByRole("button", { name: "Run search" }));
+    assert.equal(saveReport().disabled, true);
     await editor.findByLabelText("1 / 2");
+    assert.equal(saveReport().disabled, false);
     fireEvent.click(
       editor.getByRole("button", { name: "Previous search result." }),
     );
     await editor.findByLabelText("2 / 2");
     await view.findByRole("group", { name: "inner-job" });
+    fireEvent.click(saveReport());
+    assert.deepStrictEqual(saves(), [report]);
     assert.ok(
       !editor.queryByRole("checkbox", { name: "Show only matching rows" }),
     );
@@ -1169,18 +1187,21 @@ suite("Unified Viewer integration", function () {
       view.getByRole("button", { name: "Close column selector." }),
     );
 
-    const saves = () =>
-      (posted as { type: string; data?: { format: string; content: string } }[])
-        .filter(({ type, data }) => type === "save" && data?.format === "csv")
-        .map(({ data }) => data!.content);
     const exportCsv = async (): Promise<string> => {
       const count = copies.length;
+      const saveCount = saves().length;
       await act(async () => {
-        fireEvent.click(view.getByRole("button", { name: /copy.*csv/i }));
-        fireEvent.click(view.getByRole("button", { name: /save.*csv/i }));
+        fireEvent.click(
+          view.getByRole("button", {
+            name: "Copy the contents to clipboard as CSV.",
+          }),
+        );
+        fireEvent.click(
+          view.getByRole("button", { name: "Save the contents as CSV." }),
+        );
       });
       assert.equal(copies.length, count + 1);
-      assert.equal(saves()[count], copies[count]);
+      assert.equal(saves()[saveCount], copies[count]);
       return copies[count];
     };
 
@@ -1193,6 +1214,8 @@ suite("Unified Viewer integration", function () {
     assert.doesNotMatch(unfiltered, /Comment/);
     fireEvent.click(onlyMatches);
     const filtered = await exportCsv();
+    fireEvent.click(saveReport());
+    assert.equal(saves().at(-1), report);
     assert.doesNotMatch(filtered, /start-job/);
     const nameCells = [',"job",', ',"inner-job",'];
     const sorted = nameCells.map((name) => filtered.indexOf(name));
@@ -1225,9 +1248,21 @@ suite("Unified Viewer integration", function () {
       editor.getByRole("checkbox", { name: "Show only matching rows" }),
     );
     assert.equal(await exportCsv(), unfiltered);
+    fireEvent.click(saveReport());
+    const captured = saves().at(-1);
+    fireEvent.change(
+      within(editor.getByRole("group", { name: "Condition 1" })).getByLabelText(
+        "Search text",
+      ),
+      { target: { value: "different" } },
+    );
+    assert.equal(saveReport().disabled, true);
+    assert.equal(saves().at(-1), captured);
+    assert.equal(captured, report);
     fireEvent.click(
       editor.getByRole("button", { name: "Clear advanced search" }),
     );
+    assert.equal(saveReport().disabled, true);
     assert.ok(!editor.queryByLabelText("2 / 2"));
     assert.ok(view.getByRole("gridcell", { name: "start-job" }));
     fireEvent.click(view.getByRole("button", { name: "Advanced search" }));
@@ -1239,12 +1274,16 @@ suite("Unified Viewer integration", function () {
   });
 
   test("invalidates stale queries and suggestions across edits and definition refresh", async () => {
-    const { view, deliver } = await renderUnifiedViewer();
+    const { view, deliver, posted } = await renderUnifiedViewer();
     const initial = toViewerDocument(definition + secondHierarchy);
     const replacement = toViewerDocument("unit=new,,jp1admin,;{ty=g;rg=1;}");
     deliver(initial);
     fireEvent.click(view.getByRole("button", { name: "Advanced search" }));
     const editor = within(view.getByRole("form", { name: "Advanced search" }));
+    const saveReport = () =>
+      editor.getByRole("button", {
+        name: "Save search results CSV",
+      }) as HTMLButtonElement;
     const field = editor.getByLabelText("Field");
     fireEvent.change(field, { target: { value: "parameterText" } });
     const key = editor.getByLabelText(
@@ -1267,21 +1306,25 @@ suite("Unified Viewer integration", function () {
     enterKey("not-registered");
     run();
     await editor.findByText(/Check the search fields/);
+    assert.equal(saveReport().disabled, true);
     assert.ok(!editor.queryByLabelText("0 / 0"));
     enterKey("flwf");
     run();
     await editor.findByLabelText("0 / 0");
+    assert.equal(saveReport().disabled, true);
     assert.ok(editor.getByText("No matching units in the definition."));
 
     enterKey("cm");
     run();
     await editor.findByLabelText("1 / 3");
+    assert.equal(saveReport().disabled, false);
     fireEvent.click(
       editor.getByRole("button", { name: "Previous search result." }),
     );
     await editor.findByLabelText("3 / 3");
     await act(async () => key.focus());
     deliver(createViewerDocumentChangedMessage(undefined));
+    assert.equal(saveReport().disabled, true);
     assert.ok(!editor.queryByLabelText("3 / 3"));
     assert.equal(key.value, "cm");
     assert.deepEqual(suggestions(), []);
@@ -1302,6 +1345,48 @@ suite("Unified Viewer integration", function () {
     assert.equal(operand.value, "right-now");
     assert.ok(!editor.queryByLabelText("1 / 3"));
     assert.ok(!editor.queryByLabelText("0 / 0"));
+    assert.equal(saveReport().disabled, true);
+    fireEvent.click(saveReport());
+    assert.ok(
+      !posted.some((message) => (message as { type: string }).type === "save"),
+    );
+  });
+
+  test("rejects an oversized current search report before posting a save request", async () => {
+    const { view, deliver, posted } = await renderUnifiedViewer();
+    const parsed = parseAjsDocumentForTest("unit=root,,jp1admin,;{ty=g;}");
+    // A large accepted definition path can exceed a report's byte budget
+    // even when the search itself selects a small type field.
+    const name = "large";
+    const absolutePath = "/" + "あ".repeat(1_400_000);
+    const document = {
+      ...parsed,
+      rootUnits: [
+        { ...parsed.rootUnits[0], id: absolutePath, absolutePath, name },
+      ],
+    };
+    deliver(
+      createViewerDocumentChangedMessage(toUnitListDocumentDto(document)),
+    );
+    fireEvent.click(view.getByRole("button", { name: "Advanced search" }));
+    const editor = within(view.getByRole("form", { name: "Advanced search" }));
+    fireEvent.change(editor.getByLabelText("Field"), {
+      target: { value: "unitType" },
+    });
+    fireEvent.change(editor.getByLabelText("Search text"), {
+      target: { value: "g" },
+    });
+    fireEvent.click(editor.getByRole("button", { name: "Run search" }));
+    await editor.findByLabelText("1 / 1");
+    fireEvent.click(
+      editor.getByRole("button", { name: "Save search results CSV" }),
+    );
+    assert.ok(
+      editor.getByText("Search results CSV exceeds the 4 MiB export limit."),
+    );
+    assert.ok(
+      !posted.some((message) => (message as { type: string }).type === "save"),
+    );
   });
 
   test("routes saves from the active export group with its existing format and content", async () => {
