@@ -1,3 +1,4 @@
+import { performance } from "node:perf_hooks";
 import * as path from "path";
 import Mocha from "mocha";
 import { glob } from "glob";
@@ -218,6 +219,8 @@ export function run(selection: "suite" | "ui"): Promise<void> {
       console.error("[desktop-test] test-file loading failed", error);
       throw error;
     }
+    // Release development instrumentation retained after each case teardown.
+    mocha.rootHooks({ afterEach: () => performance.clearMeasures() });
     console.log("[desktop-test] executing test cases");
 
     await new Promise<void>((resolve, reject) => {

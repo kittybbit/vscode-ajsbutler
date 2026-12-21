@@ -46,7 +46,7 @@ const claimUnit = (
   return unit;
 };
 
-function* searchableUnits(
+export function* definitionSearchUnitSteps(
   roots: readonly FlowGraphUnitDto[],
 ): Generator<FlowGraphUnitDto | undefined> {
   const levels: SearchLevels = [roots.values()];
@@ -88,7 +88,7 @@ export function* definitionSearchFields(
   roots: readonly FlowGraphUnitDto[],
 ): Generator<DefinitionSearchField | undefined> {
   let token = 0;
-  for (const unit of searchableUnits(roots)) {
+  for (const unit of definitionSearchUnitSteps(roots)) {
     if (unit) yield* fieldsForUnit(unit, ++token);
     else yield undefined;
   }
@@ -117,7 +117,7 @@ const collectLiteralMatches = (
   query: string,
 ): DefinitionSearchResult[] => {
   const results: DefinitionSearchResult[] = [];
-  for (const unit of searchableUnits(roots))
+  for (const unit of definitionSearchUnitSteps(roots))
     recordLiteralMatch(results, unit, query);
   return results;
 };

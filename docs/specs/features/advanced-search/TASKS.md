@@ -1,0 +1,276 @@
+# 機能タスク：詳細検索
+
+## エージェントへの要点
+
+- [仕様](SPECS.md) の AS-1～AS-4 を Unified Viewer に提供する。
+- 残スライス2～4を新しい [検証ポリシー](../../validation.md) に適合させる。
+- 既存の基本検索、単独ビューワー、プライバシー、VS Code 1.75 の契約を保持する。
+
+## 現在の状態
+
+- ライフサイクル状態：SLICE_APPROVED（追加スライス2、先行層の現行先端確認待ち）。
+- 残スライス2～4の独立計画レビューは指摘なしの Ready。計画識別子は
+  `60c0bd06fe33b0387f7611c3cf7ceeacc41c1fcf41db553d806f0532e137c142`。
+  証跡：`/private/tmp/ajs-advanced-search-jp-replan.5empp2st/manifest.json`。
+- スライス1は SLICE_COMMITTED。旧 PR #366 は閉鎖済み。
+- 現行先行層： [PR #372](https://github.com/kittybbit/vscode-ajsbutler/pull/372)、
+  `codex/advanced-search-rebased`、先端 `db399a7ff09d1974e174141da0cdc82cd220cdfc`。
+- 現行比較基点：main `048a38acbea6fab452818333a4161aab37d51fc9`。
+- Main による先端確認：Verify、CodeQL 両分析、Qlty check/fmt の全6必須チェック成功。
+- 従来計画・完了証跡は上記先端の旧 TASKS と以下の履歴索引に保持する。
+
+## 人による承認
+
+- 状態：Approved（ユーザーのレビュー優先方針による）。
+- 承認時点：現在の会話で作業を許可。
+- 承認範囲：レビュー済みスライス2の正確なパス・検証計画。
+- ユーザーは新 SDD に適合する残スライスを、独立レビューで指摘が解消された後に進めることを指示した。
+- Main は各スライスの独立計画レビュー後に正確なパス・承認来歴を記録する。
+  独立実装レビュー Ready 後に個別のコミット・PR の追加人承認を要求しない。
+  最終人承認は Feature Close に集約する。
+- [承認契約](../../README.md#human-approval) に従う。
+  各スライスには TASKS.md・TRACEABILITY.md の記録更新を含む。
+  パーサー、生成物、設定、依存関係、CI、アーキテクチャ例外の変更は対象外。
+
+## 標準スタック
+
+<!-- markdownlint-disable MD013 MD060 -->
+
+| 層  | ブランチ                        | PR 対象 | 基点・先端                           |
+| --- | ------------------------------- | ------- | ------------------------------------ |
+| 1   | `codex/advanced-search-rebased` | main    | PR #372、上記先端                    |
+| 2   | `codex/advanced-search-origins` | 層1     | 再計画公開後の先行先端、PR・先端待ち |
+| 3   | `codex/advanced-search-reuse`   | 層2     | 層2完了先端、PR・先端待ち            |
+| 4   | `codex/advanced-search-csv`     | 層3     | 層3完了先端、PR・先端待ち            |
+
+<!-- markdownlint-enable MD013 MD060 -->
+
+- Main が再計画コミットを層1に公開し、現行先端の必須 GitHub・Cloud ゲート成功後に依存層を開始する。
+  各層を `gh stack link` で連結し基点・先端・PR URL・ゲートを記録する。
+- 各スライスは既存チェックアウトで検証する。変更 Markdown の lint、リンク・構造、承認パスと
+  `rtk git diff --check`、製品コード変更に対する
+  [品質契約](../../validation.md#quality-contract) の基点・最終 SARIF 観測、
+  最終 `rtk pnpm run qlty` を行う。
+  同一条件の有効な証跡を再利用し、新規・悪化指摘を解消する。
+- テストピラミッドに従い最も低い十分な階層で決定論的検証を行う。
+  既存ケースを再利用し、追加は未検証の契約と固有リスクに限定する。
+  合否はランナー・アサーションに従う。UI は主にローカル DOM・a11y、
+  ビジュアルは必要な開発スポット検証のみで必須証跡・CI の対象外とする。
+- 共通契約・ホスト・エントリー変更には Desktop stable・最低1.75と Web の非 UI ホスト検査・本番バンドルを適用する。
+  残3スライスは共通の viewer-search・Webview 経路を変更するため、
+  現行 `rtk pnpm test`（非 UI、型、ビルド、アーキテクチャ、両ホスト）を最終実行する。
+  ローカル UI の変更は `rtk pnpm run test:ui` の既存決定論的 DOM/a11y 経路で検証する。
+  既存ランナーを変更せず、ホスト間で同じUI契約の新規ケースを重複させない。
+- 非決定的なハーネス中断時は同じ現行コマンドの完全な構成段階の成功を同一入力・設定・ツール・成果物で示す。
+  失敗ログを保持し、意味的失敗・必須検査不足は修正ループを適用する。
+  `Verify` の分類をローカル検証範囲の根拠としない。
+- 変更境界・設計・検証戦略の新判断は Main に戻す。記録は
+  [証跡契約](../../evidence.md#evidence-contract) と
+  [修正ループ](../../validation.md#correction-loop-for-deterministic-failures) に従う。
+
+<!-- markdownlint-disable MD033 -->
+
+<a id="slice-1-field-and-compound-search"></a>
+
+## スライス1. フィールド・複合検索（完了済み）
+
+- AS-1。Application は三値条件・定義先行順・既存走査、Presentation はフォーム、処理世代、カーソル、焦点を担当する。
+- 候補は最初の5,000走査ステップから最大64キー、1ターン128ステップまたは8ms、10秒、
+  選択値16,384 UTF-16単位、20,000結果の制限を維持する。
+- グループの自動 reveal は焦点要求を抑制し選択・範囲を維持する。明示ナビゲーションは従来通り。
+- 旧承認パス（履歴。再編集許可ではない）：
+  - `src/application/viewer-search/advancedSearchQuery.ts` （新規）
+  - `src/application/viewer-search/searchAdvancedDefinitionUnits.ts` （新規）
+  - `src/application/viewer-search/searchDefinitionUnits.ts`
+  - `src/presentation/webview/editor/UnifiedViewerApp.tsx`
+  - `src/presentation/webview/editor/UnifiedViewerLayout.tsx`
+  - `src/presentation/webview/editor/shared/AdvancedSearchControls.tsx` （新規）
+  - `src/presentation/webview/editor/shared/runAdvancedViewerSearch.ts` （新規）
+  - `src/presentation/webview/editor/shared/useViewerSearch.ts`
+  - `src/presentation/webview/editor/shared/headerSearchControlModel.ts`
+  - `src/presentation/webview/editor/ajsTable/TableContents.tsx`
+  - `src/presentation/webview/editor/shared/embeddedViewer.ts`
+  - `src/presentation/webview/editor/ajsFlow/useFlowViewerController.ts`
+  - `src/presentation/webview/editor/ajsFlow/flowInteractionController.ts`
+  - `src/resource/i18n/message_en.ts`
+  - `src/resource/i18n/message_ja.ts`
+  - `src/test/suite/searchAdvancedDefinitionUnits.test.ts` （新規）
+  - `src/test/suite/runAdvancedViewerSearch.test.ts` （新規）
+  - `src/test/suite/unifiedViewerIntegration.test.tsx`
+  - `src/test/support/unifiedViewerWorkbench.ts`
+
+- 旧ローカル検証は同一入力の6構成段階で Pass、1,086ケース、1.75/Web と420px操作、アーキテクチャ、
+  CSV・焦点回帰を検証した。4件の中断した集約実行は Failed のまま記録した。
+- [先行品質・検証証跡](/private/tmp/ajs-advanced-search-slice1-host-matrix/manifest.md)、
+  [焦点修正](/private/tmp/ajs-advanced-search-slice1-focus/manifest.md)、
+  [初回検証](/private/tmp/ajs-advanced-search-slice1/manifest.md) を保持する。
+- 前回の独立実装レビューと対象限定の二次レビューは Ready。
+  最新リベースの現先端必須チェックは成功済み。変化のない契約の再検証は要求しない。
+  当時の UI 統合テストは現行 `src/test/ui/unifiedViewerIntegration.test.tsx` に移動済み。
+
+<a id="layer-1-verify-follow-up"></a>
+
+### 層1 Verify の修正履歴
+
+- 旧 PR #366 の異なる既存テストの2秒制限失敗と Node performance measure 蓄積を観測した。
+  `src/test/suite/index.ts` のルート teardown で measure のみを消去した。
+  既存のマーク、時計、observer、合否・teardown、測定を保持した。
+- 旧1,086ケース・workbench・全品質検証は Pass、警告は1から0になった。
+  ホストタイムアウトとの因果関係は未証明。
+  [修正証跡](/private/tmp/ajs-advanced-search-slice1-verify-stabilization/manifest.md)
+  と旧実装レビュー Ready を保持する。現行 PR #372 の必須ゲート成功で後続を再開する。
+- 旧計画・パッチ・比較基点の識別子（履歴）：
+  - `d971949a8f0bf68817a952386f2a000f7ac00c98`
+  - `ce06c44cdb4d585cedb03981bad2555a35b1dd085b56f96d42323d9d864f50c8`
+  - `4bac45e0aee32f64cbe74be4bdf35a03dbad81d1795ab7d949cad4e71509bf95`
+  - `9bc7137c2eb728baa2159688b29370a6b622fce2`
+  - `ba20df6540a4acf509534171aae01a861d8f327f`
+  - `03af4ecfe8f46b46505d0a8a2b3816fc45d15c459fc6377df49cf7e75dbb0d8a`
+  - `5c3859007b7aade2f5cb4b687d7f514df4c051c5`
+  - `891a2ce8d24c1bd02765466d78faf09f6d9dc588`
+  - `7c512f95d9722e08d2ab89279a36cd081f6b5634`
+  - `4b0dd610a674c87e2408adca4d4c6e9be8bbf95d1ca5c6c5ed88ca532a824f94`
+  - `8b0e5890f52d0858a998807df88ed370a6da488ad378d961b9e283535fe4e7f0`
+  - `790348a45814f5e59ab301df68e3fb83467879ba1a07b200a1438136bf31b821`
+  - `c8d446062e1999bbebea4acf70b3354d792dcead923c0000c9d717b77cc40fcb`
+  - `b34ed3ef3672fa6633c764f99df7467b4c88ed28be1728bdb0e80ea1afcdd2f7`
+
+## スライス2. 宣言有無・由来
+
+- 状態：SLICE_APPROVED。層1に依存する。
+- 価値・受入：AS-2。適用する欠落、明示、既定、継承と未知・解釈不能を区別し、
+  不適用・不正・重複値が否定値条件を満たさない。ローカライズした有効な演算子を提示する。
+- Solution Shape：Domain `models/parameters` が純粋な `AdvancedSearchParameterFact` を所有する。
+  `DEFAULTS.Flwc` と `resolveRootJobnetDefaultRawValue` を再利用する。
+  2件の監視値判定を診断から共通パラメーターへ移し、診断の既存 export と raw/unquoted の
+  意味・意味差分結果を保持する。厳密引用復号後に既存バイト長判定を使用する。
+  Application の `AdvancedSearchQuery` は有限な解釈フィールド・演算子を追加する。
+  単一の正常な保持 `ty` と DTO の一致を確認し、実際の解析木の親子関係を歩く。
+  トップレベルから連続する明示 `g` が最初の `n` を証明し、連続 `n` のみ継承する。
+  孤立・不確実は不明。正規化ルートフラグ・最寄りのキーは証明にならない。
+  既存走査制限と三値を維持し、フォームは Application の能力情報を利用する。
+- 検証対象・階層・手法：
+  Domain の同値分割・境界値・決定表で適用性、空・裸・不正・重複、由来、否定を検証する。
+  Application の既存テストで解析済み `g`/`n`・孤立・祖先型欠落・誤型・フォールバック、
+  引用と双方のエスケープ、裸・空引用・保持不正・解析拒否、ルートと継承を検証する。
+  既存診断・意味差分の回帰を再利用する。
+  ローカル DOM のゴールデンケースはフィールド・演算子の選択と結果表示を検証し、
+  解釈規則の組み合わせをUIで反復しない。共通契約のホスト検証は上記共通手順。
+- 正確な実装・検証支援パス：
+  - `src/domain/models/parameters/fileMonitoringParameterHelpers.ts` （新規）
+  - `src/domain/models/parameters/advancedSearchParameterFacts.ts` （新規）
+  - `src/domain/services/diagnostics/MonitoringWaitDiagnosticRules.ts`
+  - `src/application/viewer-search/advancedSearchQuery.ts`
+  - `src/application/viewer-search/searchAdvancedDefinitionUnits.ts`
+  - `src/presentation/webview/editor/shared/AdvancedSearchControls.tsx`
+  - `src/resource/i18n/message_en.ts`
+  - `src/resource/i18n/message_ja.ts`
+  - `src/test/suite/advancedSearchParameterFacts.test.ts` （新規）
+  - `src/test/suite/searchAdvancedDefinitionUnits.test.ts`
+  - `src/test/ui/unifiedViewerIntegration.test.tsx`
+
+- 境界：`flwf`、`flwc`、`rg` のみ。表示一覧・診断の契約を保持し、恒久反映は終了時。
+- リスク：不確実な型・祖先を誤って確定すること、共通判定変更で診断が変わること。
+
+## スライス3. 名前付き検索とセッション履歴
+
+- 状態：PLANNED。層2に依存する。
+- 価値・受入：AS-3。再開時の保存名、明示更新・削除、現定義での再評価、パネル内履歴。
+  不正保存値、競合、重複、複数パネル、プライバシーを扱う。
+- Solution Shape：Application は版付き保存レコード・共通検索検証・名前と条件の正規化を所有する。
+  最大24件、JSON UTF-8 512 KiB。Bootstrap が VS Code workspace `Memento` を注入する。
+  既存 Unified Viewer 経路の型付き有限 list/save/delete を使い、活性化ごとに一つの直列ストアで
+  最新状態へのキュー順更新を行い、成功書込みのみ確認する。
+  パネル・要求を対応付け、破棄済・旧応答・非 Unified を除外する。
+  不明版・境界違反は適用せず入力未記録のエラーコードを通知する。
+  Webview はメモリー履歴、重複除外、再利用状態を担当する。
+  開くと更新し、成功確認済み集合を維持、条件順を変更せず正規化し、既存検索経路で呼出す。
+- 検証対象・階層・手法：
+  Application の境界値・同値分割で版、容量、重複、クエリー検証。
+  ストアのコントラクト・状態遷移・ネガティブテストで workspace 注入、再生成時の永続値、
+  同時更新順、失敗と再試行、他 workspace 分離を検証する。
+  既存メッセージ・routing・wiring で Desktop/Web 共通の型・相関・境界拒否・データ隔離を検証する。
+  ローカル DOM では保存・呼出し・削除・履歴クリア、再評価、失敗時表示と遅延応答を検証し、
+  容量等の下位階層の網羅性を反復しない。
+  再開の契約は workspace ストア再生成で証明し、ホスト固有の差がある場合のみ実ホストの固有境界を
+  既存非UI検査で検証する。共通契約のホスト検証は上記共通手順。
+- 正確な実装・検証支援パス：
+  - `src/application/viewer-search/advancedSearchProfiles.ts` （新規）
+  - `src/presentation/vscode/webview/advancedSearchProfileStore.ts` （新規）
+  - `src/presentation/vscode/webview/viewerMessageRouting.ts`
+  - `src/presentation/webview/viewerHostMessages.ts`
+  - `src/presentation/webview/viewerRequestMessages.ts`
+  - `src/bootstrap/extension/viewerWiring.ts`
+  - `src/presentation/webview/editor/UnifiedViewerApp.tsx`
+  - `src/presentation/webview/editor/shared/AdvancedSearchControls.tsx`
+  - `src/presentation/webview/editor/shared/useAdvancedSearchProfiles.ts` （新規）
+  - `src/presentation/webview/editor/shared/useViewerSearch.ts`
+  - `src/resource/i18n/message_en.ts`
+  - `src/resource/i18n/message_ja.ts`
+  - `src/test/suite/advancedSearchProfiles.test.ts` （新規）
+  - `src/test/suite/advancedSearchProfileStore.test.ts` （新規）
+  - `src/test/suite/viewerHostMessages.test.ts`
+  - `src/test/suite/viewerRequestMessages.test.ts`
+  - `src/test/suite/viewerMessageRouting.test.ts`
+  - `src/test/suite/viewerWiring.test.ts`
+  - `src/test/ui/unifiedViewerIntegration.test.tsx`
+
+- 境界：ワークスペースに限定した名前付き保存。同期・履歴の永続化・新テレメトリーなし。
+- リスク：保存失敗・競合でのデータ損失、異なるパネルへの誤応答、機密情報の送出。
+
+## スライス4. 現行結果の CSV
+
+- 状態：PLANNED。層3に依存する。
+- 価値・受入：AS-4。両モードから同一順序・形式で全一致結果を出力する。
+  失効・保留・利用不能・0件は要求不可。通常の一覧出力はフィルターを含む表示仕様を維持する。
+- Solution Shape：Application の `exportAdvancedSearchCsv` が不変の結果識別と型を固定レポートに投影する。
+  `exportUnitListCsv` の既存引用・行番号・区切りを再利用し、任意の4 MiB事前計測を追加する。
+  構築前に全セル、ヘッダー、二重引用、区切り、番号、LF の UTF-8 バイトを計測する。
+  `TextEncoder.encodeInto` と上限以下の再利用バッファで残容量を基準に停止する。
+  数式接頭辞も長い値を先に複製せず計測する。
+  空白に続く場合も含め、名前・パスの `=+-@`、タブ、CR、LF をアポストロフィで無害化する。
+  通常一覧のフォーマットは上限・接頭辞・保存検証を追加しない。
+  Unified Viewer の明示 Save 時の版・世代確認から既存
+  `createUnifiedViewerSaveRequest("csv", content)` を利用する。
+  既存ホスト保存・ファイルシステム・成功テレメトリーを再利用する。
+- 検証対象・階層・手法：
+  Application ゴールデンケース・境界値で順序、引用、複数行、式接頭辞、多バイト長値、
+  4 MiB 正確境界と1バイト超、構築前拒否を検証する。既存一覧CSVテストを保持する。
+  ローカル DOM では両モードの同一保存ペイロード、列・ソートからの独立、失効・0件・送信前拒否、
+  通常 Copy/Save の一致フィルター on/off と保存開始後の編集からの独立を検証する。
+  既存メッセージ捕捉で SAVE を決定論的に評価し、実ホストで同じ一般 UI 操作を反復しない。
+  共通契約のホスト検証は上記共通手順。
+- 正確な実装・検証支援パス：
+  - `src/application/unit-list/exportUnitListCsv.ts`
+  - `src/application/viewer-search/exportAdvancedSearchCsv.ts` （新規）
+  - `src/application/viewer-search/searchAdvancedDefinitionUnits.ts`
+  - `src/presentation/webview/editor/UnifiedViewerApp.tsx`
+  - `src/presentation/webview/editor/shared/AdvancedSearchControls.tsx`
+  - `src/presentation/webview/editor/shared/useViewerSearch.ts`
+  - `src/resource/i18n/message_en.ts`
+  - `src/resource/i18n/message_ja.ts`
+  - `src/test/suite/exportUnitListCsv.test.ts`
+  - `src/test/suite/exportAdvancedSearchCsv.test.ts` （新規）
+  - `src/test/ui/unifiedViewerIntegration.test.tsx`
+
+- 境界：既存のホスト保存と CSV フォーマッターを使用する結果保存のみ。
+- リスク：UTF-8/引用の過少計測、古い結果の保存、通常 CSV の意図しない変更。
+
+## Feature Exit
+
+- 全受入条件と現行先端の必須ゲートを確認する。既存スライスの有効な証跡を再利用し、
+  具体的統合懸念がある場合のみ影響する検証を追加する。
+- 恒久反映の予定：
+  `docs/requirements/use-cases/uc-navigate-between-unit-list-and-flow-graph.md`、
+  `docs/requirements/use-cases/uc-export-advanced-search-csv.md`（新規）、
+  `docs/requirements/use-cases/README.md`、
+  `docs/requirements/domain-rules/interpret-jp1-parameters.md`、
+  `README.md` と `CHANGELOG.md`。既存一覧 CSV の責務は保持する。
+- 終了承認後の削除範囲：
+  `docs/specs/features/advanced-search/SPECS.md`、
+  `docs/specs/features/advanced-search/TASKS.md`、
+  `docs/specs/features/advanced-search/TRACEABILITY.md`。
+- 最上層 PR に完了・承認・統合証跡を残す。
+  [Feature Exit](../../README.md#feature-exit-review-output) と
+  [標準スタック](../../README.md#github-standard-stacked-pull-requests) に従う。
+  全範囲の Closure Approval と Human Merge Approval を最終ゲートで取得する。

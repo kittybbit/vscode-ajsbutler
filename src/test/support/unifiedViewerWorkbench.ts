@@ -508,6 +508,96 @@ const exerciseNarrowSearch = async (frame: Frame): Promise<void> => {
   }
 };
 
+const exerciseNarrowAdvancedSearch = async (frame: Frame): Promise<void> => {
+  const open = frame.getByRole("button", {
+    name: en["advancedSearch.title"],
+    exact: true,
+  });
+  await open.focus();
+  await open.press("Enter");
+  const editor = frame.getByRole("form", { name: en["advancedSearch.title"] });
+  const field = editor.getByLabel(en["advancedSearch.field"], { exact: true });
+  await field.focus();
+  await field.press("Tab");
+  const operator = editor.getByLabel(en["advancedSearch.operator"], {
+    exact: true,
+  });
+  assert.ok(
+    await operator.evaluate((element) => element === document.activeElement),
+  );
+  await operator.press("Tab");
+  const operand = editor.getByLabel(en["advancedSearch.operand"], {
+    exact: true,
+  });
+  assert.ok(
+    await operand.evaluate((element) => element === document.activeElement),
+  );
+  const bounds = await editor.evaluate((element) => ({
+    scroll: element.scrollWidth,
+    client: element.clientWidth,
+  }));
+  assert.ok(bounds.scroll <= bounds.client + 1, JSON.stringify(bounds));
+  await operand.fill("narrowtarget");
+  await operand.press("Enter");
+  await editor.locator('[aria-label="1 / 2"]').waitFor({ state: "visible" });
+  const previous = editor.getByRole("button", {
+    name: en["a11y.search.previous"],
+    exact: true,
+  });
+  await previous.focus();
+  await previous.press("Enter");
+  await editor.locator('[aria-label="2 / 2"]').waitFor({ state: "visible" });
+  await open.focus();
+  await open.press("Enter");
+  await editor.waitFor({ state: "hidden" });
+};
+
+const exerciseAdvancedFlowGroupFocus = async (frame: Frame): Promise<void> => {
+  await frame.getByRole("button", { name: flowLabel, exact: true }).click();
+  await ensureTreeExpanded(frame, true);
+  const open = frame.getByRole("button", {
+    name: en["advancedSearch.title"],
+    exact: true,
+  });
+  await open.click();
+  const editor = frame.getByRole("form", { name: en["advancedSearch.title"] });
+  const operand = editor.getByLabel(en["advancedSearch.operand"], {
+    exact: true,
+  });
+  await operand.fill("unified-check");
+  await operand.press("Enter");
+
+  await editor.locator('[aria-label="1 / 1"]').waitFor({ state: "visible" });
+  const group = frame
+    .getByRole("tree")
+    .locator('[role="treeitem"][data-unit-tree-unit-id="/unified-check"]');
+  await group
+    .and(frame.locator('[aria-selected="true"]'))
+    .waitFor({ state: "visible" });
+  await frame
+    .getByRole("group", { name: "narrowtarget-primary-job", exact: true })
+    .waitFor({ state: "visible" });
+  await awaitFrames(frame);
+  assert.ok(
+    await operand.evaluate((element) => element === document.activeElement),
+  );
+
+  const next = editor.getByRole("button", {
+    name: en["a11y.search.next"],
+    exact: true,
+  });
+  await next.focus();
+  await next.press("Enter");
+  await frame.waitForFunction(
+    () =>
+      document.activeElement?.getAttribute("data-unit-tree-unit-id") ===
+      "/unified-check",
+  );
+  await editor.locator('[aria-label="1 / 1"]').waitFor({ state: "visible" });
+  await open.click();
+  await editor.waitFor({ state: "hidden" });
+};
+
 const unifiedSearchToolbar = (frame: Frame) =>
   frame.locator('[data-viewer-region="toolbar"]');
 
@@ -1524,6 +1614,8 @@ export const exerciseUnifiedViewerWorkbench = async (
     await exerciseNarrowTableDetailFocus(frame);
     await exerciseDefinitionDialog(frame);
     await exerciseNarrowSearch(frame);
+    await exerciseNarrowAdvancedSearch(frame);
+    await exerciseAdvancedFlowGroupFocus(frame);
     await exerciseOverlayIsolation(frame);
     await exerciseModeRoundTripState(frame);
     const themePicker = await openColorThemePicker(page);

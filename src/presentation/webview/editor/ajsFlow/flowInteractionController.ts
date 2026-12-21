@@ -32,6 +32,7 @@ type FlowPathRevealAction = {
   target: FlowNavigationTargetDto;
   unitById: ReadonlyMap<string, FlowGraphUnitDto>;
   source: "search" | "navigation";
+  preserveFocus?: boolean;
 };
 
 export type FlowInteractionAction =
@@ -310,22 +311,26 @@ const expandForReveal = (
 const focusEmbeddedReveal = (
   state: FlowInteractionState,
   { activeFlowScopeUnitId, revealedUnitId }: FlowNavigationTargetDto,
-  focusInTree: boolean,
+  {
+    focusInTree,
+    preserveFocus,
+  }: { focusInTree: boolean; preserveFocus?: boolean },
 ): FlowInteractionState => {
-  if (focusInTree) {
-    return {
-      ...state,
-      selectorFocusRequest: {
-        revision: state.selectorFocusRequest.revision + 1,
-        targetUnitId: revealedUnitId,
-      },
-    };
+  if (!focusInTree) {
+    return nextGraphFocusRequest(state, {
+      expectedScopeUnitId: activeFlowScopeUnitId,
+      targetUnitId: revealedUnitId,
+      selectTarget: true,
+    });
   }
-  return nextGraphFocusRequest(state, {
-    expectedScopeUnitId: activeFlowScopeUnitId,
-    targetUnitId: revealedUnitId,
-    selectTarget: true,
-  });
+  if (preserveFocus) return state;
+  return {
+    ...state,
+    selectorFocusRequest: {
+      revision: state.selectorFocusRequest.revision + 1,
+      targetUnitId: revealedUnitId,
+    },
+  };
 };
 
 const revealExpansion = (
@@ -348,7 +353,7 @@ const shouldCenterSearchResult = (
 
 const applyFlowPathReveal = (
   state: FlowInteractionState,
-  { target, unitById, source }: FlowPathRevealAction,
+  { target, unitById, source, preserveFocus }: FlowPathRevealAction,
 ): FlowInteractionState => {
   const { activeFlowScopeUnitId, revealedUnitId } = target;
   const focusInTree = unitById.get(revealedUnitId)?.unitType === "g";
@@ -374,7 +379,7 @@ const applyFlowPathReveal = (
       },
     },
     target,
-    focusInTree,
+    { focusInTree, preserveFocus },
   );
 };
 
