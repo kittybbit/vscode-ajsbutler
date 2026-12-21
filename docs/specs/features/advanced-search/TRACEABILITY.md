@@ -69,3 +69,8 @@
   最近・保存済み検索の空選択時ラベル配置・名前・選択・クリアは既存の
   `src/test/ui/unifiedViewerIntegration.test.tsx` の影響する2ケースを拡張して検証する。
   型、翻訳対応、ビルド、品質の証跡を TASKS に索引化する。
+- AS-5 の開閉名変更と既存狭幅・Flow の操作契約は
+  `src/test/support/unifiedViewerWorkbench.ts` の
+  `exerciseNarrowAdvancedSearch` と
+  `exerciseAdvancedFlowGroupFocus` を既存 Desktop stable・最低1.75.0・Chromium Web の
+  packaged workbench 構成段階で確認する。キーボード・クリック操作、焦点、閉鎖を保持する。

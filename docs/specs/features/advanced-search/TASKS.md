@@ -8,14 +8,24 @@
 
 ## 現在の状態
 
-- ライフサイクル状態：SLICE_APPROVED（追加スライス5、先行層の必須検査待ち）。
-- 次の判断：追加計画を公開し、先行層の必須検査を確認する。
+- ライフサイクル状態：SLICE_APPROVED（スライス5の再計画を承認済み）。
+- 次の判断：再計画コミット後、追加検証パスの実装と検証。
+- 再計画の独立計画レビューは指摘なしの Ready。
+  計画識別子：`5e2357cee7d911da2ef2498a3d14e79ad5bc4a60e0e45bb152647694937ecdae`。
+  証跡：`/private/tmp/ajs-as5-workbench-replan.mmmaz775/manifest.json`。
+- スライス5の独立実装レビューは Findings。基点 `2010a9064e15b65cbbd18e879ae39e4095eeafb2`、
+  レビュー済みパッチ SHA-256 `9a5a389af3c24f6d507ae60973698d33459280cf0e38b48ecbf57aa5834b5812`。
+  既存 workbench の2操作が旧ボタン名で閉じるためタイムアウトする P2 指摘に対応する。
+  既存5製品・検証パスの未コミット実装差分と
+  [修正前証跡](/private/tmp/ajs-as5-evidence/manifest.md) を保持する。
+  追加パス・検証範囲には再計画の承認を要する。
 - 追加スライス5の独立計画レビューは指摘なしの Ready。
   計画識別子：`35df16b70932b51edc47656e37856e5cea331f92ebc416eb159bdbfa2b785864`。
   証跡：`/private/tmp/ajs-advanced-search-ui-plan.o6tow8y4/manifest.json`。
 - スライス1～4は SLICE_COMMITTED。第4層 [PR #376](https://github.com/kittybbit/vscode-ajsbutler/pull/376)
   の先端 `462f221d16dd0aa067e01bcfda33eb6e50feadbd` を追加計画基点とする。
-  Main が全4層の正確な先端の全6必須検査成功を確認した。
+  Main が再計画公開後の層4先端 `2010a9064e15b65cbbd18e879ae39e4095eeafb2` の
+  全6必須検査成功を確認した。
 - 追加 UI 要求により旧 Feature Exit の Close は失効した。
   未承認の恒久反映差分は Main が別途保持している。新しい終了ゲートで再確認する。
 - スライス4の独立実装レビューは指摘なしの Ready。
@@ -47,7 +57,9 @@
 
 - 状態：Approved（ユーザーのレビュー優先方針による）。
 - 承認時点：現在の会話で作業を許可。
-- 承認範囲：レビュー済みスライス2～5の正確なパス・検証計画。
+- 承認範囲：レビュー済みスライス2～5の従来の正確なパス・検証計画。
+  スライス5の追加検証パスと Desktop stable・最低版1.75・Web の該当検証は、
+  独立計画レビュー Ready 後に現在の会話で人が明示承認した。
   スライス4の着手は層3の現行先端の必須検査成功後に限る。
 - ユーザーは新 SDD に適合する残スライスを、独立レビューで指摘が解消された後に進めることを指示した。
 - Main は各スライスの独立計画レビュー後に正確なパス・承認来歴を記録する。
@@ -67,11 +79,12 @@
 | 2   | `codex/advanced-search-origins` | 層1     | PR #373、上記先端                       |
 | 3   | `codex/advanced-search-reuse`   | 層2     | PR #375、上記先端                       |
 | 4   | `codex/advanced-search-csv`     | 層3     | PR #376、上記先端                       |
-| 5   | `codex/advanced-search-ui`      | 層4     | 再計画公開後の層4先端、PR・実装先端待ち |
+| 5   | `codex/advanced-search-ui`      | 層4     | 上記層4先端、再計画・PR待ち |
 
 <!-- markdownlint-enable MD013 MD060 -->
 
-- Main が今回の再計画コミットを層4に公開し、現行先端の必須 GitHub・Cloud ゲート成功後に依存層を開始する。
+- 層4の先端の必須 GitHub・Cloud ゲートは確認済み。
+  Main が今回の再計画の承認後に層5の計画コミットを確定し、承認済み実装を再開する。
   各層を `gh stack link` で連結し基点・先端・PR URL・ゲートを記録する。
 - 各スライスは既存チェックアウトで検証する。変更 Markdown の lint、リンク・構造、承認パスと
   `rtk git diff --check`、製品コード変更に対する
@@ -85,7 +98,7 @@
 - 共通契約・ホスト・エントリー変更には Desktop stable・最低1.75と Web の非 UI ホスト検査・本番バンドルを適用する。
   スライス2～4は共通の viewer-search・Webview 経路を変更したため、
   現行 `rtk pnpm test`（非 UI、型、ビルド、アーキテクチャ、両ホスト）を最終実行する。
-  スライス5は下記の影響範囲に限定したローカル DOM/a11y 検証を適用する。
+  スライス5は下記の影響範囲のローカル DOM/a11y と既存 packaged workbench 検証を適用する。
   既存ランナーを変更せず、ホスト間で同じUI契約の新規ケースを重複させない。
 - 非決定的なハーネス中断時は同じ現行コマンドの完全な構成段階の成功を同一入力・設定・ツール・成果物で示す。
   失敗ログを保持し、意味的失敗・必須検査不足は修正ループを適用する。
@@ -373,7 +386,7 @@
 
 ## スライス5. 詳細検索の切替と選択欄
 
-- 状態：SLICE_APPROVED。層4の新たな現行先端の必須ゲート成功に依存する。
+- 状態：SLICE_APPROVED。層4の現行先端の必須ゲートと追加範囲の人承認を確認済み。
 - 価値・受入：AS-5。使用者が通常検索への戻り方を認識でき、
   最近の検索・保存済み検索のラベルと空選択肢を判別できる。
 - Solution Shape：Presentation の既存 `UnifiedSearchToolbar` が
@@ -385,12 +398,17 @@
   これらの欄に既存の `slotProps`（`select.native` と `inputLabel.shrink`）を適用し、
   空値でもラベルを浮上させる。その他の選択欄の表示や状態、検索条件・履歴・保存の契約を保持する。
   新しい抽象化、依存関係、状態管理は必要ない。
+  既存 workbench の `exerciseNarrowAdvancedSearch` と
+  `exerciseAdvancedFlowGroupFocus` の
+  開く操作は従来の `advancedSearch.title`、閉じる操作は別の locator で
+  `advancedSearch.backToBasic` を参照する。既存の keyboard・click 操作と全アサーションを維持する。
 - 正確な実装・検証支援パス：
   - `src/presentation/webview/editor/UnifiedViewerApp.tsx`
   - `src/presentation/webview/editor/shared/AdvancedSearchControls.tsx`
   - `src/resource/i18n/message_en.ts`
   - `src/resource/i18n/message_ja.ts`
   - `src/test/ui/unifiedViewerIntegration.test.tsx`
+  - `src/test/support/unifiedViewerWorkbench.ts`（追加承認対象）
 
 - 検証対象・階層・手法：
   - 既存 DOM ケース `reuses saved and successful recent searches` を拡張し、
@@ -406,14 +424,24 @@
     日英の対応順序と文言を確認する。開発中の実際の配置のスポット確認は任意とする。
   - 品質契約に基づく基点・最終の公式 SARIF、最終 qlty 集約、変更文書 lint、
     承認パス、リンク・構造と diff check を記録する。基点証跡の再利用は鮮度契約に従う。
-  - 本変更は共通契約・ホスト・エントリー・設定・検索動作を変更しないため、
-    全 UI スイートや全ホストのローカル再実行を求めない。
+  - 既存 packaged workbench が2つの操作を Desktop stable・最低1.75.0 と Chromium Web で
+    共通実行するため、その3構成段階を既存のコンパイル済みランナーで実行する。
+    `runDesktopClipboardSmoke` を両版、`runFlowImageWebSmoke` を Web で使用し、
+    既存の Web アクセシビリティバンドルを含む準備入力・成果物を確認する。
+    420px でのキーボードによる開閉と非表示状態、Flow の明示クリックによる閉鎖と焦点の
+    既存アサーションを成功させる。既存ランナーの段階単位で実行し、テストの分離・ランナー変更は行わない。
+    過去の同一構成段階の起動・キャッシュ利用手順は `/private/tmp/ajs-as3-evidence/manifest.md` にある。
+  - 修正前のスライス5の本番ビルド、該当 DOM 2件、翻訳対応の結果は関連入力・設定・ツール・
+    網羅性の一致を確認できる場合に限り再利用する。テストソース変更後の型検査と
+    変更範囲を含む最終品質検査を実行し、基点証跡は新しい計画基点との一致を評価する。
+    共通契約・ホスト・エントリー・設定・検索動作は従来どおりである。
     GitHub の現行先端の必須非 UI、CodeQL と Qlty Cloud ゲートを維持する。
-- 境界：操作表示と MUI ラベル配置のみ。恒久文書・検索状態・CSV・ストア・ホスト・CI を変更しない。
-- 承認：独立計画レビュー Ready 後に Main が正確な範囲を記録する。
+- 境界：操作表示、MUI ラベル配置、既存テストの閉鎖時 locator。恒久文書・検索状態・CSV・ストア・ホスト・CI を変更しない。
+- 承認：追加パスと検証範囲は独立計画レビュー Ready 後に人が明示承認した。
   独立実装レビュー Ready 後に追加の個別人承認を求めず、最終承認は Feature Close に集約する。
 - リスク：呼称変更による誤った開閉操作・a11y 名、翻訳キーの位置ずれ、
-  空選択時の表示回帰。既存の DOM・型・対応順確認で抑える。
+  空選択時の表示回帰、既存狭幅・Flow workbench の閉鎖時 locator 不整合。
+  既存の DOM・型・対応順と上記 packaged workbench 検査で抑える。
 
 ## Feature Exit
 
