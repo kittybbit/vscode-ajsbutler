@@ -74,3 +74,6 @@
   `exerciseNarrowAdvancedSearch` と
   `exerciseAdvancedFlowGroupFocus` を既存 Desktop stable・最低1.75.0・Chromium Web の
   packaged workbench 構成段階で確認する。キーボード・クリック操作、焦点、閉鎖を保持する。
+- 修正後は上記3構成段階と型検査が成功した。変更のない関連入力を確認し、
+  修正前の DOM 2件・ビルド・日英対応の成功記録を再利用した。
+  [スライス5の記録](TASKS.md#slice-5-implementation-evidence) が最終差分と検証を索引化する。

@@ -547,8 +547,12 @@ const exerciseNarrowAdvancedSearch = async (frame: Frame): Promise<void> => {
   await previous.focus();
   await previous.press("Enter");
   await editor.locator('[aria-label="2 / 2"]').waitFor({ state: "visible" });
-  await open.focus();
-  await open.press("Enter");
+  const close = frame.getByRole("button", {
+    name: en["advancedSearch.backToBasic"],
+    exact: true,
+  });
+  await close.focus();
+  await close.press("Enter");
   await editor.waitFor({ state: "hidden" });
 };
 
@@ -594,7 +598,11 @@ const exerciseAdvancedFlowGroupFocus = async (frame: Frame): Promise<void> => {
       "/unified-check",
   );
   await editor.locator('[aria-label="1 / 1"]').waitFor({ state: "visible" });
-  await open.click();
+  const close = frame.getByRole("button", {
+    name: en["advancedSearch.backToBasic"],
+    exact: true,
+  });
+  await close.click();
   await editor.waitFor({ state: "hidden" });
 };
 

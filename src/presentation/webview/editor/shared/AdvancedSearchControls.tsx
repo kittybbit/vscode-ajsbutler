@@ -644,7 +644,7 @@ const ProfileControls = (props: ProfileControlsProps) => {
           setChosen(event.target.value);
           setName(event.target.value);
         }}
-        slotProps={selectProps}
+        slotProps={{ ...selectProps, inputLabel: { shrink: true } }}
         sx={{ maxWidth: "100%" }}
       >
         <option value="">{translate("advancedSearch.profileSelect")}</option>
@@ -713,7 +713,7 @@ const HistoryControls = ({
         label={translate("advancedSearch.history")}
         value={selected ? key : ""}
         onChange={(event) => setKey(event.target.value)}
-        slotProps={selectProps}
+        slotProps={{ ...selectProps, inputLabel: { shrink: true } }}
         sx={{ maxWidth: "100%" }}
       >
         <option value="">{translate("advancedSearch.historySelect")}</option>

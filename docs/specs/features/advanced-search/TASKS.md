@@ -8,8 +8,11 @@
 
 ## 現在の状態
 
-- ライフサイクル状態：SLICE_APPROVED（スライス5の再計画を承認済み）。
-- 次の判断：再計画コミット後、追加検証パスの実装と検証。
+- ライフサイクル状態：SLICE_COMMITTED（スライス5）。
+- 次の判断：層5の PR を公開し、現行先端の必須ゲートを確認する。
+- スライス5の独立再レビューは指摘なしの Ready。
+  レビュー済みパッチ：`171bf776681ff8e1a50b13293e0014832f62c4a737fb415367ad665fc93f7c9f`。
+  ユーザーのレビュー優先方針による完了承認を適用する。
 - 再計画の独立計画レビューは指摘なしの Ready。
   計画識別子：`5e2357cee7d911da2ef2498a3d14e79ad5bc4a60e0e45bb152647694937ecdae`。
   証跡：`/private/tmp/ajs-as5-workbench-replan.mmmaz775/manifest.json`。
@@ -18,7 +21,7 @@
   既存 workbench の2操作が旧ボタン名で閉じるためタイムアウトする P2 指摘に対応する。
   既存5製品・検証パスの未コミット実装差分と
   [修正前証跡](/private/tmp/ajs-as5-evidence/manifest.md) を保持する。
-  追加パス・検証範囲には再計画の承認を要する。
+  追加パス・検証範囲の承認後、修正と検証を完了した。
 - 追加スライス5の独立計画レビューは指摘なしの Ready。
   計画識別子：`35df16b70932b51edc47656e37856e5cea331f92ebc416eb159bdbfa2b785864`。
   証跡：`/private/tmp/ajs-advanced-search-ui-plan.o6tow8y4/manifest.json`。
@@ -73,13 +76,13 @@
 
 <!-- markdownlint-disable MD013 MD060 -->
 
-| 層  | ブランチ                        | PR 対象 | 基点・先端                              |
-| --- | ------------------------------- | ------- | --------------------------------------- |
-| 1   | `codex/advanced-search-rebased` | main    | PR #372、上記先端                       |
-| 2   | `codex/advanced-search-origins` | 層1     | PR #373、上記先端                       |
-| 3   | `codex/advanced-search-reuse`   | 層2     | PR #375、上記先端                       |
-| 4   | `codex/advanced-search-csv`     | 層3     | PR #376、上記先端                       |
-| 5   | `codex/advanced-search-ui`      | 層4     | 上記層4先端、再計画・PR待ち |
+| 層  | ブランチ                        | PR 対象 | 基点・先端                 |
+| --- | ------------------------------- | ------- | -------------------------- |
+| 1   | `codex/advanced-search-rebased` | main    | PR #372、上記先端          |
+| 2   | `codex/advanced-search-origins` | 層1     | PR #373、上記先端          |
+| 3   | `codex/advanced-search-reuse`   | 層2     | PR #375、上記先端          |
+| 4   | `codex/advanced-search-csv`     | 層3     | PR #376、上記先端          |
+| 5   | `codex/advanced-search-ui`      | 層4     | 再計画後、実装済み、PR待ち |
 
 <!-- markdownlint-enable MD013 MD060 -->
 
@@ -386,7 +389,7 @@
 
 ## スライス5. 詳細検索の切替と選択欄
 
-- 状態：SLICE_APPROVED。層4の現行先端の必須ゲートと追加範囲の人承認を確認済み。
+- 状態：SLICE_COMMITTED。層4の現行先端の必須ゲートと追加範囲の人承認を確認済み。
 - 価値・受入：AS-5。使用者が通常検索への戻り方を認識でき、
   最近の検索・保存済み検索のラベルと空選択肢を判別できる。
 - Solution Shape：Presentation の既存 `UnifiedSearchToolbar` が
@@ -442,6 +445,27 @@
 - リスク：呼称変更による誤った開閉操作・a11y 名、翻訳キーの位置ずれ、
   空選択時の表示回帰、既存狭幅・Flow workbench の閉鎖時 locator 不整合。
   既存の DOM・型・対応順と上記 packaged workbench 検査で抑える。
+
+<a id="slice-5-implementation-evidence"></a>
+
+### スライス5の実装証跡
+
+- 承認済み6製品・検証パスと TASKS・TRACEABILITY を変更した。
+  通常検索に戻る日英の切替表示・開閉状態の維持、2選択欄の常時ラベル浮上を実装した。
+  独立レビュー P2 に対して既存2操作の閉じる locator を修正し、既存アサーションを維持した。
+- 基点：`41970bb33c10e32c5afff9322f8f377ccc37d582`。
+  製品差分 SHA-256：`5133c9dc3f8347cd11226eea0c43a1a7c1ba93c2a31c2a789a285750fb9bc5c3`。
+  [修正後証跡](/private/tmp/ajs-as5-repair-evidence/manifest.md) に最終差分と検証を索引化した。
+- 旧証跡との全追跡入力の SHA-256 比較で関連入力・設定・ツールの一致を確認し、
+  既存ローカル DOM 2件、本番ビルド、日英対応の成功結果を再利用した。
+  修正後の型検査と Web アクセシビリティ用バンドルが成功した。
+- 既存 packaged workbench の Desktop stable 1.151.1、最低1.75.0、Chromium Web の
+  全3構成段階が成功した。420px のキーボード開閉、Flow のクリック閉鎖と焦点を含む。
+- qlty 集約成功。初回のログ書込み権限エラーと再実行の記録を保持した。
+  再計画の仕様文書変更を含む正確な基点の公式 check を再取得した。
+  影響のない基点 smells の証跡を再利用し、最終公式 SARIF は check 2→1、smells 99→99 で新規・悪化なし。
+  基点の TASKS 整形指摘は解消した。
+- 独立再レビューは指摘なしの Ready。完了承認を適用し、現行 PR ゲートを確認する。
 
 ## Feature Exit
 
