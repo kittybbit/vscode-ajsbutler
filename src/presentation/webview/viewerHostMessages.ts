@@ -1,4 +1,10 @@
 import {
+  parseAdvancedSearchProfileResponseData,
+  readAdvancedSearchProfileRequestId,
+  type AdvancedSearchProfileResult,
+  type AdvancedSearchProfileResponseData,
+} from "../../application/viewer-search/advancedSearchProfiles";
+import {
   parseNavigationRequest,
   type NavigationRequestDto,
 } from "../../application/navigation/resolveNavigationTarget";
@@ -8,11 +14,13 @@ import type { UnitListDocumentDto } from "../../application/unit-list/unitListDo
 export const RESOURCE = "resource";
 export const CHANGE_DOCUMENT = "changeDocument";
 export const REVEAL_UNIT = "revealUnit";
+export const ADVANCED_SEARCH_PROFILE_RESULT = "advanced_search_profile_result";
 
 export const viewerHostMessageTypes = [
   RESOURCE,
   CHANGE_DOCUMENT,
   REVEAL_UNIT,
+  ADVANCED_SEARCH_PROFILE_RESULT,
 ] as const;
 
 export type ViewerHostMessageType = (typeof viewerHostMessageTypes)[number];
@@ -41,10 +49,16 @@ export type ViewerRevealUnitMessage = {
   data: NavigationRequestDto;
 };
 
+export type ViewerAdvancedSearchProfileResultMessage = {
+  type: typeof ADVANCED_SEARCH_PROFILE_RESULT;
+  data: AdvancedSearchProfileResponseData;
+};
+
 export type ViewerHostMessage =
   | ViewerDocumentChangedMessage
   | ViewerResourceStateMessage
-  | ViewerRevealUnitMessage;
+  | ViewerRevealUnitMessage
+  | ViewerAdvancedSearchProfileResultMessage;
 
 export type ViewerHostMessageData = ViewerHostMessage["data"];
 
@@ -209,6 +223,26 @@ const revealUnitMessage = (
   return { type: REVEAL_UNIT, data: result.request };
 };
 
+const invalidProfileResponse = (
+  data: unknown,
+): AdvancedSearchProfileResponseData | undefined => {
+  const requestId = readAdvancedSearchProfileRequestId(data);
+  return requestId === undefined
+    ? undefined
+    : { requestId, result: { status: "error", code: "unavailable" } };
+};
+
+const parseProfileResultMessage = (
+  data: unknown,
+): ViewerAdvancedSearchProfileResultMessage | undefined => {
+  const parsed =
+    parseAdvancedSearchProfileResponseData(data) ??
+    invalidProfileResponse(data);
+  return parsed
+    ? { type: ADVANCED_SEARCH_PROFILE_RESULT, data: parsed }
+    : undefined;
+};
+
 type ViewerMessageParser = (data: unknown) => ViewerHostMessage | undefined;
 
 const viewerMessageParsers: Partial<
@@ -220,6 +254,7 @@ const viewerMessageParsers: Partial<
   },
   [CHANGE_DOCUMENT]: parseViewerDocumentChangedMessage,
   [REVEAL_UNIT]: parseViewerRevealUnitMessage,
+  [ADVANCED_SEARCH_PROFILE_RESULT]: parseProfileResultMessage,
 };
 
 const getViewerMessageParser = (
@@ -264,4 +299,12 @@ export const createViewerRevealUnitMessage = (
 ): ViewerRevealUnitMessage => ({
   type: REVEAL_UNIT,
   data: { absolutePath },
+});
+
+export const createViewerAdvancedSearchProfileResultMessage = (
+  requestId: number,
+  result: AdvancedSearchProfileResult,
+): ViewerAdvancedSearchProfileResultMessage => ({
+  type: ADVANCED_SEARCH_PROFILE_RESULT,
+  data: { requestId, result },
 });

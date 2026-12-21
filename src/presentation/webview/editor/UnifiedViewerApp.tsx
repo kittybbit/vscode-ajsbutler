@@ -46,6 +46,7 @@ import {
   useAdvancedSearchEditor,
 } from "./shared/AdvancedSearchControls";
 import { HeaderSearchControl } from "./shared/HeaderSearchControl";
+import { useAdvancedSearchProfiles } from "./shared/useAdvancedSearchProfiles";
 import { useViewerSearch, type ViewerSearch } from "./shared/useViewerSearch";
 import { unitInformationMessage } from "./unitInformationLocalization";
 
@@ -616,6 +617,10 @@ const UnifiedViewer = () => {
     rootUnits: state.document?.rootUnits,
     acceptedRevision: modeState.acceptedRevision,
   });
+  const profiles = useAdvancedSearchProfiles(
+    advanced.open,
+    search.advanced.lastCompleted,
+  );
   const currentMatch = search.projection.currentPath;
 
   const modeProps = {
@@ -645,6 +650,7 @@ const UnifiedViewer = () => {
           <AdvancedSearchControls
             advanced={advanced}
             controls={search.controls}
+            profiles={profiles}
             listActive={mode.active === "table"}
           />
         }

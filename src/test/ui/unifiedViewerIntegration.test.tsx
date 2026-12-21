@@ -18,8 +18,17 @@ import { VirtuosoMockContext } from "react-virtuoso";
 import { toUnitListDocumentDto } from "../../application/unit-list/unitListDocument";
 import {
   createViewerDocumentChangedMessage,
+  createViewerAdvancedSearchProfileResultMessage,
   createViewerResourceStateMessage,
 } from "../../presentation/webview/viewerHostMessages";
+import {
+  ADVANCED_SEARCH_PROFILE,
+  parseViewerRequest,
+} from "../../presentation/webview/viewerRequestMessages";
+import type {
+  AdvancedSearchProfile,
+  AdvancedSearchProfileResult,
+} from "../../application/viewer-search/advancedSearchProfiles";
 import { createViewerEventBridge } from "../../presentation/webview/editor/viewerEventBridge";
 import { parseAjsDocumentForTest } from "../support/parseAjs";
 
@@ -990,6 +999,121 @@ suite("Unified Viewer integration", function () {
     });
     fireEvent.click(editor.getByRole("button", { name: "Run search" }));
     await editor.findByLabelText("1 / 1");
+  });
+
+  test("reuses saved and successful recent searches, preserves confirmation on failure and ignores stale replies", async () => {
+    const { view, deliver, posted } = await renderUnifiedViewer();
+    deliver(toViewerDocument(definition));
+    const openButton = view.getByRole("button", { name: "Advanced search" });
+    const latestRequest = () => {
+      const request = posted
+        .map(parseViewerRequest)
+        .filter((item) => item?.type === ADVANCED_SEARCH_PROFILE)
+        .at(-1);
+      assert.ok(request?.type === ADVANCED_SEARCH_PROFILE);
+      return request.data;
+    };
+    const reply = (
+      result: AdvancedSearchProfileResult,
+      id = latestRequest().requestId,
+    ) => deliver(createViewerAdvancedSearchProfileResultMessage(id, result));
+    const success = (profiles: readonly AdvancedSearchProfile[]) => ({
+      status: "success" as const,
+      record: { version: 1 as const, profiles },
+    });
+    fireEvent.click(openButton);
+    const originalList = latestRequest().requestId;
+    fireEvent.click(openButton);
+    fireEvent.click(openButton);
+    const editor = within(view.getByRole("form", { name: "Advanced search" }));
+    const change = (label: string, value: string) =>
+      fireEvent.change(editor.getByLabelText(label), { target: { value } });
+    const click = (name: string) =>
+      fireEvent.click(editor.getByRole("button", { name }));
+    const choices = (label: string) =>
+      within(editor.getByLabelText(label))
+        .getAllByRole("option")
+        .map((option) => option.textContent);
+    const stale = {
+      name: "Stale",
+      query: {
+        combine: "all" as const,
+        conditions: [
+          {
+            field: "name" as const,
+            parameterKey: "",
+            operator: "equals" as const,
+            operand: "stale",
+            negated: false,
+          },
+        ],
+      },
+    };
+    reply(success([stale]), originalList);
+    assert.deepStrictEqual(choices("Saved searches"), ["Select saved search"]);
+    reply(success([]));
+    change("Operator", "equals");
+    change("Search text", "job");
+    click("Run search");
+    await editor.findByLabelText("1 / 1");
+    change("Search name", " Daily ");
+    click("Save search");
+    const savedOperation = latestRequest().operation;
+    assert.equal(savedOperation.kind, "save");
+    if (savedOperation.kind !== "save") throw Error("Expected save");
+    assert.equal(savedOperation.profile.name, "Daily");
+    assert.equal(savedOperation.overwrite, false);
+    assert.deepStrictEqual(choices("Saved searches"), ["Select saved search"]);
+    reply(success([savedOperation.profile]));
+    change("Saved searches", "Daily");
+
+    change("Search text", "absent");
+    click("Run search");
+    await editor.findByLabelText("0 / 0");
+    assert.equal(choices("Search history").length, 3);
+    deliver(
+      toViewerDocument(
+        definition
+          .replace("unit=job,,", "unit=job2,,")
+          .replace("el=job,j", "el=job2,j"),
+      ),
+    );
+    await editor.findByLabelText("0 / 0");
+    click("Run saved search");
+    await editor.findByLabelText("0 / 0");
+    assert.equal(
+      (editor.getByLabelText("Search text") as HTMLInputElement).value,
+      "job",
+    );
+    assert.equal(choices("Search history").length, 3);
+    change(
+      "Search history",
+      (editor.getByLabelText("Search history") as HTMLSelectElement).options[2]
+        .value,
+    );
+    click("Run recent search");
+    await editor.findByLabelText("0 / 0");
+    assert.equal(
+      (editor.getByLabelText("Search text") as HTMLInputElement).value,
+      "absent",
+    );
+    click("Clear search history");
+    assert.equal(choices("Search history").length, 1);
+
+    change("Search text", "job2");
+    click("Overwrite saved search");
+    const overwrite = latestRequest().operation;
+    assert.equal(overwrite.kind, "save");
+    if (overwrite.kind !== "save") throw Error("Expected overwrite");
+    assert.equal(overwrite.overwrite, true);
+    reply(success([overwrite.profile]));
+    click("Delete saved search");
+    reply({ status: "error", code: "writeFailed" });
+    assert.ok(editor.getByText("Saved searches could not be updated."));
+    assert.ok(choices("Saved searches").includes("Daily"));
+    click("Delete saved search");
+    reply(success([]));
+    assert.deepStrictEqual(choices("Saved searches"), ["Select saved search"]);
   });
 
   test("runs compound searches from Flow and shares cursor, List filtering and ordinary CSV", async () => {

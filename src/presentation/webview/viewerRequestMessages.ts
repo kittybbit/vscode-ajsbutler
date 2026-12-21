@@ -1,4 +1,9 @@
 import {
+  parseAdvancedSearchProfileRequestData,
+  type AdvancedSearchProfileOperation,
+  type AdvancedSearchProfileRequestData,
+} from "../../application/viewer-search/advancedSearchProfiles";
+import {
   parseNavigationRequest,
   type NavigationRequestDto,
 } from "../../application/navigation/resolveNavigationTarget";
@@ -11,6 +16,7 @@ export const SEARCH = "search";
 export const CSV_EXPORT = "csv_export";
 export const DISPLAY = "display";
 export const FLOW_PNG_SAVE = "flow_png_save";
+export const ADVANCED_SEARCH_PROFILE = "advanced_search_profile";
 export const FLOW_PNG_MIME_TYPE = "image/png";
 export const FLOW_PNG_MAX_DIMENSION = 8192;
 export const FLOW_PNG_MAX_PIXELS = 16_777_216;
@@ -25,6 +31,7 @@ export const viewerRequestTypes = [
   CSV_EXPORT,
   DISPLAY,
   FLOW_PNG_SAVE,
+  ADVANCED_SEARCH_PROFILE,
 ] as const;
 
 export type NavigationTargetView = "flow" | "table";
@@ -74,6 +81,11 @@ export type ViewerDisplayAcknowledgementRequest = {
   data: ViewerDisplayResult;
 };
 
+export type ViewerAdvancedSearchProfileRequest = {
+  type: typeof ADVANCED_SEARCH_PROFILE;
+  data: AdvancedSearchProfileRequestData;
+};
+
 export type ViewerRequest =
   | ViewerResourceRequest
   | ViewerReadyRequest
@@ -82,7 +94,8 @@ export type ViewerRequest =
   | ViewerNavigationRequest
   | ViewerSearchRequest
   | ViewerCsvExportRequest
-  | ViewerDisplayAcknowledgementRequest;
+  | ViewerDisplayAcknowledgementRequest
+  | ViewerAdvancedSearchProfileRequest;
 
 const isPlainRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" &&
@@ -277,35 +290,35 @@ export const parseViewerFlowPngSaveRequest = (
   return bytes ? { type: FLOW_PNG_SAVE, data: { bytes } } : undefined;
 };
 
+const parseProfileRequest = (
+  data: unknown,
+): ViewerAdvancedSearchProfileRequest | undefined => {
+  const parsed = parseAdvancedSearchProfileRequestData(data);
+  return parsed ? { type: ADVANCED_SEARCH_PROFILE, data: parsed } : undefined;
+};
+
 type ViewerRequestDataParser = (data: unknown) => ViewerRequest | undefined;
 
-const viewerRequestDataParsers: Readonly<
-  Record<string, ViewerRequestDataParser>
-> = {
-  [RESOURCE]: parseViewerResourceRequest,
-  [SAVE]: parseViewerSaveRequest,
-  [FLOW_PNG_SAVE]: parseViewerFlowPngSaveRequest,
-  [NAVIGATE]: parseViewerNavigationRequest,
-  [SEARCH]: parseViewerSearchRequest,
-  [CSV_EXPORT]: parseViewerCsvExportRequest,
-  [DISPLAY]: parseViewerDisplayRequest,
-};
+const viewerRequestDataParsers = new Map<unknown, ViewerRequestDataParser>([
+  [RESOURCE, parseViewerResourceRequest],
+  [READY, () => ({ type: READY })],
+  [SAVE, parseViewerSaveRequest],
+  [FLOW_PNG_SAVE, parseViewerFlowPngSaveRequest],
+  [NAVIGATE, parseViewerNavigationRequest],
+  [SEARCH, parseViewerSearchRequest],
+  [CSV_EXPORT, parseViewerCsvExportRequest],
+  [DISPLAY, parseViewerDisplayRequest],
+  [ADVANCED_SEARCH_PROFILE, parseProfileRequest],
+]);
 
 export const parseViewerRequest = (
   value: unknown,
 ): ViewerRequest | undefined => {
   if (!isPlainRecord(value)) return undefined;
-  const isReadyRequest = value.type === READY;
-  if (!hasOnlyKeys(value, isReadyRequest ? ["type"] : ["type", "data"])) {
-    return undefined;
-  }
-  const parser =
-    !isReadyRequest &&
-    typeof value.type === "string" &&
-    Object.prototype.hasOwnProperty.call(viewerRequestDataParsers, value.type)
-      ? viewerRequestDataParsers[value.type]
-      : undefined;
-  return isReadyRequest ? { type: READY } : parser?.(value.data);
+  const keys = value.type === READY ? ["type"] : ["type", "data"];
+  return hasOnlyKeys(value, keys)
+    ? viewerRequestDataParsers.get(value.type)?.(value.data)
+    : undefined;
 };
 
 const isInvalidSaveEnvelope = (
@@ -366,3 +379,11 @@ export const createViewerCsvExportRequest = (): ViewerCsvExportRequest => ({
 export const createViewerDisplayAcknowledgementRequest = (
   result: ViewerDisplayResult,
 ): ViewerDisplayAcknowledgementRequest => ({ type: DISPLAY, data: result });
+
+export const createViewerAdvancedSearchProfileRequest = (
+  requestId: number,
+  operation: AdvancedSearchProfileOperation,
+): ViewerAdvancedSearchProfileRequest => ({
+  type: ADVANCED_SEARCH_PROFILE,
+  data: { requestId, operation },
+});

@@ -1,3 +1,4 @@
+import { AdvancedSearchProfileStore } from "../../presentation/vscode/webview/advancedSearchProfileStore";
 import * as vscode from "vscode";
 import {
   createCsvExportedEvent,
@@ -445,6 +446,7 @@ const createViewerNavigationHandler =
     });
 
 type ViewerBundleOptions = ViewerWiringDeps & {
+  profileStore: AdvancedSearchProfileStore;
   previewDeps: OpenPreviewCommandDependencies;
   factoryByViewType: Map<string, ViewerFactory>;
   viewType: string;
@@ -506,15 +508,18 @@ const createPanelRegistrar =
   ({
     telemetry,
     store,
+    profileStore,
   }: Readonly<{
     telemetry: TelemetryPort;
     store: WebviewStore;
+    profileStore: AdvancedSearchProfileStore;
   }>): ViewerPanelRegistration =>
   (registration) => {
     registerViewerPanel({
       ...registration,
       telemetry,
       store,
+      profileStore,
       showErrorMessage: (message) => vscode.window.showErrorMessage(message),
     });
   };
@@ -676,6 +681,7 @@ const createViewerBundle = (
   const registerPanel = createPanelRegistrar({
     telemetry: options.telemetry,
     store,
+    profileStore: options.profileStore,
   });
   const factory = createViewerFactory({ ...options, store, registerPanel });
   if (options.viewType === AJS_FLOW_VIEWER_TYPE) {
@@ -712,12 +718,16 @@ export const createViewerSubscriptions = (
     deps.telemetry,
     displayStateByPanel,
   );
+  const profileStore = new AdvancedSearchProfileStore(
+    deps.context.workspaceState,
+  );
   const factoryByViewType = new Map<string, ViewerFactory>();
   const pendingRevealByPanel = new WeakMap<vscode.WebviewPanel, string>();
 
   return viewerConfigs.flatMap((config) =>
     createViewerBundle({
       ...deps,
+      profileStore,
       previewDeps,
       factoryByViewType,
       pendingRevealByPanel,

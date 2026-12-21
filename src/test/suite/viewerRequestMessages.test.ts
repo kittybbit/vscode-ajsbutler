@@ -1,6 +1,7 @@
 import * as assert from "assert";
 import {
   createViewerCsvExportRequest,
+  createViewerAdvancedSearchProfileRequest,
   createViewerDisplayAcknowledgementRequest,
   createViewerFlowPngSaveRequest,
   createViewerNavigationRequest,
@@ -26,6 +27,7 @@ const createEveryViewerRequest = (): ViewerRequest[] => [
   createViewerSearchRequest("table"),
   createViewerCsvExportRequest(),
   createViewerDisplayAcknowledgementRequest("success"),
+  createViewerAdvancedSearchProfileRequest(1, { kind: "list" }),
 ];
 
 const createPngBytes = (): ArrayBuffer => {
@@ -59,6 +61,59 @@ suite("Viewer request messages", () => {
       assert.equal(parseViewerRequest(request), undefined);
       assert.equal(isInvalidViewerSaveRequest(request), true);
     }
+  });
+
+  test("validates bounded named-search operations and rejects illicit payload fields", () => {
+    const profile = {
+      name: " Daily ",
+      query: {
+        combine: "all",
+        conditions: [
+          {
+            field: "name",
+            parameterKey: "",
+            operator: "equals",
+            operand: "  JOB ",
+            negated: false,
+          },
+        ],
+      },
+    };
+    const envelope = (operation: unknown, requestId: unknown = 3) => ({
+      type: "advanced_search_profile",
+      data: { requestId, operation },
+    });
+    assert.deepStrictEqual(
+      parseViewerRequest(envelope({ kind: "save", profile, overwrite: false })),
+      envelope({
+        kind: "save",
+        overwrite: false,
+        profile: {
+          name: "Daily",
+          query: {
+            combine: "all",
+            conditions: [{ ...profile.query.conditions[0], operand: "job" }],
+          },
+        },
+      }),
+    );
+    assert.deepStrictEqual(
+      parseViewerRequest(envelope({ kind: "delete", name: " Daily " })),
+      envelope({ kind: "delete", name: "Daily" }),
+    );
+    for (const value of [
+      envelope({ kind: "list", document: "/private" }),
+      envelope({ kind: "save", profile, overwrite: "yes" }),
+      envelope({
+        kind: "save",
+        profile: { ...profile, results: ["/private"] },
+        overwrite: false,
+      }),
+      envelope({ kind: "delete", name: "" }),
+      envelope({ kind: "list" }, -1),
+      envelope({ kind: "list" }, Number.MAX_SAFE_INTEGER + 1),
+    ])
+      assert.equal(parseViewerRequest(value), undefined);
   });
 
   test("round-trips the exact functional and completion protocol", () => {

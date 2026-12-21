@@ -1,3 +1,8 @@
+import { createViewerAdvancedSearchProfileRequest } from "../../presentation/webview/viewerRequestMessages";
+import {
+  ADVANCED_SEARCH_PROFILE_RESULT,
+  type ViewerAdvancedSearchProfileResultMessage,
+} from "../../presentation/webview/viewerHostMessages";
 import * as assert from "assert";
 import * as vscode from "vscode";
 import type { TelemetryPort } from "../../application/telemetry/TelemetryPort";
@@ -111,7 +116,7 @@ const registerWritableMemoryFileSystem = (
 const createViewerPanelFixture = (
   viewType: string,
   title: string,
-  postMessage: () => Thenable<boolean> = async () => true,
+  postMessage: (message: unknown) => Thenable<boolean> = async () => true,
 ): ViewerPanelFixture => {
   let receive: (message: unknown) => void = () => undefined;
   const disposeListeners: (() => void)[] = [];
@@ -148,7 +153,8 @@ const createViewerPanelFixture = (
 const createViewerLifecycleHarness = (
   options: {
     buildUnitList?: BuildUnitList;
-    postMessage?: () => Thenable<boolean>;
+    postMessage?: (message: unknown) => Thenable<boolean>;
+    workspaceState?: vscode.Memento;
     documentUri?: vscode.Uri;
     uiKind?: vscode.UIKind;
     onError?: (message: string) => void;
@@ -219,6 +225,7 @@ const createViewerLifecycleHarness = (
     context: {
       extensionUri: vscode.Uri.parse("file:///extension"),
       subscriptions: [],
+      workspaceState: options.workspaceState,
     } as unknown as vscode.ExtensionContext,
     telemetry,
     buildUnitList:
@@ -732,6 +739,86 @@ suite("Viewer wiring", () => {
     } finally {
       overrides.reverse().forEach(({ restore }) => restore());
       fileSystem?.dispose();
+    }
+  });
+
+  test("injects the same workspace-backed profile store across Unified Viewer panels", async () => {
+    let stored: unknown;
+    let writes = 0;
+    const pending = new Map<
+      number,
+      (message: ViewerAdvancedSearchProfileResultMessage) => void
+    >();
+    const response = (requestId: number) =>
+      new Promise<ViewerAdvancedSearchProfileResultMessage>((resolve) =>
+        pending.set(requestId, resolve),
+      );
+    const harness = createViewerLifecycleHarness({
+      workspaceState: {
+        get: () => stored,
+        update: async (_key: string, value: unknown) => {
+          stored = value;
+          writes++;
+        },
+      } as unknown as vscode.Memento,
+      postMessage: async (message) => {
+        const data = message as ViewerAdvancedSearchProfileResultMessage;
+        if (data.type === ADVANCED_SEARCH_PROFILE_RESULT)
+          pending.get(data.data.requestId)?.(data);
+        return true;
+      },
+    });
+    try {
+      const open = harness.commandHandlers.get(
+        `open.${AJS_UNIFIED_VIEWER_TYPE}`,
+      )!;
+      harness.setActiveDocument(harness.document);
+      open();
+      const first = harness.panels[0];
+      harness.setActiveDocument({
+        ...harness.document,
+        uri: vscode.Uri.parse("untitled:other-search"),
+      } as vscode.TextDocument);
+      open();
+      const second = harness.panels[1];
+      const profile = {
+        name: "Saved",
+        query: {
+          combine: "all" as const,
+          conditions: [
+            {
+              field: "name" as const,
+              parameterKey: "",
+              operator: "equals" as const,
+              operand: "job",
+              negated: false,
+            },
+          ],
+        },
+      };
+      const saved = response(1);
+      const listed = response(2);
+      first.receive(
+        createViewerAdvancedSearchProfileRequest(1, {
+          kind: "save",
+          profile,
+          overwrite: false,
+        }),
+      );
+      second.receive(
+        createViewerAdvancedSearchProfileRequest(2, { kind: "list" }),
+      );
+      const expected = {
+        status: "success",
+        record: { version: 1, profiles: [profile] },
+      };
+      assert.deepStrictEqual((await saved).data.result, expected);
+      assert.deepStrictEqual((await listed).data.result, expected);
+      assert.equal(writes, 1);
+      assert.deepStrictEqual(stored, expected.record);
+      assert.deepStrictEqual(harness.events, []);
+    } finally {
+      harness.restore();
     }
   });
 

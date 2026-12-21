@@ -14,6 +14,14 @@ import {
   type AdvancedSearchCondition,
   type AdvancedSearchQuery,
 } from "../../../../application/viewer-search/advancedSearchQuery";
+import {
+  advancedSearchProfileNameKey,
+  advancedSearchQueryKey,
+  normalizeAdvancedSearchProfileDraft,
+  normalizeAdvancedSearchProfileName,
+  type AdvancedSearchProfile,
+} from "../../../../application/viewer-search/advancedSearchProfiles";
+import type { useAdvancedSearchProfiles } from "./useAdvancedSearchProfiles";
 import { searchActionSx } from "./HeaderSearchField";
 import { useMyAppContext } from "../MyContexts";
 import { unitInformationMessage } from "../unitInformationLocalization";
@@ -321,6 +329,7 @@ export const useAdvancedSearchEditor = (
 type AdvancedSearchControlsProps = Pick<ViewerSearch, "controls"> & {
   advanced: ReturnType<typeof useAdvancedSearchEditor>;
   listActive: boolean;
+  profiles: ReturnType<typeof useAdvancedSearchProfiles>;
 };
 
 type SearchActionsProps = AdvancedSearchControlsProps & {
@@ -461,8 +470,249 @@ const useRestoreAddConditionFocus = (rows: readonly DraftRow[]) => {
   return { add, focusAdd };
 };
 
+type ProfileControlsProps = Pick<AdvancedSearchControlsProps, "profiles"> & {
+  draft: AdvancedSearchQuery;
+  translate: Translate;
+  load: (query: AdvancedSearchQuery) => void;
+};
+
+const profileNamed = (
+  profiles: readonly AdvancedSearchProfile[],
+  name?: string,
+): AdvancedSearchProfile | undefined => {
+  if (!name) return undefined;
+  return profiles.find(
+    (profile) =>
+      advancedSearchProfileNameKey(profile.name) ===
+      advancedSearchProfileNameKey(name),
+  );
+};
+
+const profileSectionSx = {
+  display: "flex",
+  flexWrap: "wrap",
+  gap: 0.5,
+  alignItems: "center",
+  minWidth: 0,
+} as const;
+
+type ProfileSaveProps = ProfileControlsProps & { name: string };
+
+const profileSaveAction = ({ profiles, draft, name }: ProfileSaveProps) => {
+  const validName = normalizeAdvancedSearchProfileName(name);
+  const query = normalizeAdvancedSearchProfileDraft(draft);
+  if (!validName || !query || profiles.busy) return undefined;
+  return (overwrite: boolean) =>
+    profiles.request({
+      kind: "save",
+      profile: { name: validName, query },
+      overwrite,
+    });
+};
+
+const ProfileSaveButtons = (props: ProfileSaveProps) => {
+  const { profiles, name, translate } = props;
+  const save = profileSaveAction(props);
+  const exists = profileNamed(
+    profiles.record?.profiles ?? [],
+    normalizeAdvancedSearchProfileName(name),
+  );
+  return (
+    <>
+      <Button
+        type="button"
+        size="small"
+        disabled={!save}
+        onClick={() => save?.(false)}
+        sx={searchActionSx}
+      >
+        {translate("advancedSearch.profileSave")}
+      </Button>
+      <Button
+        type="button"
+        size="small"
+        disabled={!save || !exists}
+        onClick={() => save?.(true)}
+        sx={searchActionSx}
+      >
+        {translate("advancedSearch.profileOverwrite")}
+      </Button>
+    </>
+  );
+};
+
+const removeProfileAction = (
+  profiles: ProfileControlsProps["profiles"],
+  selected?: AdvancedSearchProfile,
+): VoidFunction | undefined => {
+  if (profiles.busy) return undefined;
+  return selected
+    ? () => profiles.request({ kind: "delete", name: selected.name })
+    : undefined;
+};
+
+const ProfileUseButtons = ({
+  profiles,
+  translate,
+  load,
+  selected,
+}: ProfileControlsProps & { selected?: AdvancedSearchProfile }) => {
+  const run = selected ? load.bind(undefined, selected.query) : undefined;
+  const remove = removeProfileAction(profiles, selected);
+  return (
+    <>
+      <Button
+        type="button"
+        size="small"
+        disabled={!run}
+        onClick={run}
+        sx={searchActionSx}
+      >
+        {translate("advancedSearch.profileLoad")}
+      </Button>
+      <Button
+        type="button"
+        size="small"
+        disabled={!remove}
+        onClick={remove}
+        sx={searchActionSx}
+      >
+        {translate("advancedSearch.profileDelete")}
+      </Button>
+    </>
+  );
+};
+
+const ProfileControls = (props: ProfileControlsProps) => {
+  const { profiles, translate } = props;
+  const [chosen, setChosen] = useState("");
+  const [name, setName] = useState("");
+  const saved = profiles.record?.profiles ?? [];
+  const selected = profileNamed(saved, chosen);
+  return (
+    <Box sx={profileSectionSx}>
+      <TextField
+        size="small"
+        label={translate("advancedSearch.profileName")}
+        value={name}
+        onChange={(event) => setName(event.target.value)}
+        sx={{ maxWidth: "100%" }}
+      />
+      <TextField
+        select
+        size="small"
+        label={translate("advancedSearch.savedProfiles")}
+        value={selected?.name ?? ""}
+        onChange={(event) => {
+          setChosen(event.target.value);
+          setName(event.target.value);
+        }}
+        slotProps={selectProps}
+        sx={{ maxWidth: "100%" }}
+      >
+        <option value="">{translate("advancedSearch.profileSelect")}</option>
+        {saved.map((item) => (
+          <option key={item.name} value={item.name}>
+            {item.name}
+          </option>
+        ))}
+      </TextField>
+      <ProfileSaveButtons {...props} name={name} />
+      <ProfileUseButtons {...props} selected={selected} />
+      <Typography variant="caption" sx={{ flexBasis: "100%" }}>
+        {translate("advancedSearch.profilePrivacy")}
+      </Typography>
+      {profiles.error && (
+        <Typography role="status" color="error" variant="caption">
+          {translate(`advancedSearch.profileError.${profiles.error}`)}
+        </Typography>
+      )}
+    </Box>
+  );
+};
+
+const conditionLabel = (
+  condition: AdvancedSearchCondition,
+  translate: Translate,
+): string => {
+  const field = translate(`advancedSearch.${condition.field}`);
+  const operator = translate(`advancedSearch.${condition.operator}`);
+  const operand =
+    condition.operator === "origin"
+      ? translate(
+          `advancedSearch.${condition.operand as (typeof advancedSearchOrigins)[number]}`,
+        )
+      : condition.operand;
+  const prefix = condition.negated
+    ? translate("advancedSearch.negate") + " "
+    : "";
+  return [prefix + field, condition.parameterKey, operator, operand]
+    .filter(Boolean)
+    .join(" ");
+};
+
+const historyLabel = (
+  query: AdvancedSearchQuery,
+  translate: Translate,
+): string =>
+  query.conditions
+    .map((condition) => conditionLabel(condition, translate))
+    .join(query.combine === "all" ? " / AND / " : " / OR / ");
+
+const HistoryControls = ({
+  profiles,
+  translate,
+  load,
+}: Pick<ProfileControlsProps, "profiles" | "translate" | "load">) => {
+  const [key, setKey] = useState("");
+  const selected = profiles.history.find(
+    (query) => advancedSearchQueryKey(query) === key,
+  );
+  return (
+    <Box sx={profileSectionSx}>
+      <TextField
+        select
+        size="small"
+        label={translate("advancedSearch.history")}
+        value={selected ? key : ""}
+        onChange={(event) => setKey(event.target.value)}
+        slotProps={selectProps}
+        sx={{ maxWidth: "100%" }}
+      >
+        <option value="">{translate("advancedSearch.historySelect")}</option>
+        {profiles.history.map((query) => (
+          <option
+            key={advancedSearchQueryKey(query)}
+            value={advancedSearchQueryKey(query)}
+          >
+            {historyLabel(query, translate)}
+          </option>
+        ))}
+      </TextField>
+      <Button
+        type="button"
+        size="small"
+        disabled={!selected}
+        onClick={() => selected && load(selected)}
+        sx={searchActionSx}
+      >
+        {translate("advancedSearch.historyLoad")}
+      </Button>
+      <Button
+        type="button"
+        size="small"
+        disabled={!profiles.history.length}
+        onClick={profiles.clearHistory}
+        sx={searchActionSx}
+      >
+        {translate("advancedSearch.historyClear")}
+      </Button>
+    </Box>
+  );
+};
+
 export const AdvancedSearchControls = (props: AdvancedSearchControlsProps) => {
-  const { advanced } = props;
+  const { advanced, profiles } = props;
   const { lang } = useMyAppContext();
   const translate: Translate = (key) => unitInformationMessage(key, lang);
   const [rows, setRows] = useState(() => [newCondition(0)]);
@@ -478,6 +728,16 @@ export const AdvancedSearchControls = (props: AdvancedSearchControlsProps) => {
     setCombine("all");
     setRows([newCondition(0)]);
     advanced.clear();
+  };
+  const load = (query: AdvancedSearchQuery): void => {
+    setCombine(query.combine);
+    setRows(
+      query.conditions.map((condition) => ({
+        ...condition,
+        id: nextId.current++,
+      })),
+    );
+    advanced.submit(query);
   };
   if (!advanced.open) return null;
   return (
@@ -542,6 +802,13 @@ export const AdvancedSearchControls = (props: AdvancedSearchControlsProps) => {
         }}
       />
       <SearchActions {...props} translate={translate} clear={clear} />
+      <ProfileControls
+        profiles={profiles}
+        draft={{ combine, conditions: rows }}
+        translate={translate}
+        load={load}
+      />
+      <HistoryControls profiles={profiles} translate={translate} load={load} />
     </Box>
   );
 };

@@ -6,6 +6,7 @@ import {
 import type { TelemetryPort } from "../../application/telemetry/TelemetryPort";
 import {
   createViewerDisplayAcknowledgementRequest,
+  createViewerAdvancedSearchProfileRequest,
   createViewerFlowPngSaveRequest,
   createViewerNavigationRequest,
   createViewerReadyRequest,
@@ -21,6 +22,9 @@ import {
   registerViewerPanel,
   type ViewerPanelHandlers,
 } from "../../presentation/vscode/webview/viewerMessageRouting";
+
+import type { AdvancedSearchProfileResult } from "../../application/viewer-search/advancedSearchProfiles";
+import { createViewerAdvancedSearchProfileResultMessage } from "../../presentation/webview/viewerHostMessages";
 
 import { AJS_UNIFIED_VIEWER_TYPE } from "../../presentation/vscode/webview/constant";
 
@@ -40,6 +44,70 @@ const createPngHeader = (): ArrayBuffer => {
 };
 
 suite("Viewer message routing", () => {
+  test("correlates profile replies with live Unified panels and rejects invalid data without telemetry", async () => {
+    let resolve!: (value: AdvancedSearchProfileResult) => void;
+    const requestResult = new Promise<AdvancedSearchProfileResult>((done) => {
+      resolve = done;
+    });
+    const calls: unknown[] = [];
+    const telemetry: unknown[] = [];
+    const messages: unknown[][] = [[], [], []];
+    let active = true;
+    const handler = (viewType: string, index: number) =>
+      createViewerMessageHandler({
+        document: {} as never,
+        panel: {
+          viewType,
+          webview: {
+            postMessage: async (message: unknown) => {
+              messages[index].push(message);
+              return true;
+            },
+          },
+        } as never,
+        telemetry: { report: (event) => telemetry.push(event), dispose() {} },
+        isActivePanel: () => index !== 1 || active,
+        onReady() {},
+        onResource() {},
+        onNavigate() {},
+        onDisplay() {},
+        showErrorMessage: async () => undefined,
+        profileStore: {
+          execute: (operation) => {
+            calls.push(operation);
+            return requestResult;
+          },
+        },
+      });
+    const first = handler(AJS_UNIFIED_VIEWER_TYPE, 0);
+    const disposed = handler(AJS_UNIFIED_VIEWER_TYPE, 1);
+    const other = handler("ajsbutler.tableViewer", 2);
+    first(createViewerAdvancedSearchProfileRequest(10, { kind: "list" }));
+    disposed(createViewerAdvancedSearchProfileRequest(20, { kind: "list" }));
+    other(createViewerAdvancedSearchProfileRequest(30, { kind: "list" }));
+    first({
+      type: "advanced_search_profile",
+      data: { requestId: 11, operation: { kind: "list", path: "/private" } },
+    });
+    active = false;
+    const result = {
+      status: "success" as const,
+      record: { version: 1 as const, profiles: [] },
+    };
+    resolve(result);
+    await flushMicrotasks();
+    assert.deepStrictEqual(calls, [{ kind: "list" }, { kind: "list" }]);
+    assert.deepStrictEqual(messages[0], [
+      createViewerAdvancedSearchProfileResultMessage(11, {
+        status: "error",
+        code: "invalid",
+      }),
+      createViewerAdvancedSearchProfileResultMessage(10, result),
+    ]);
+    assert.deepStrictEqual(messages.slice(1), [[], []]);
+    assert.deepStrictEqual(telemetry, []);
+  });
+
   test("routes explicit text saves only on the Unified Viewer", async () => {
     const calls: string[] = [];
     for (const viewType of ["ajsbutler.tableViewer", AJS_UNIFIED_VIEWER_TYPE]) {
