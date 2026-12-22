@@ -38,14 +38,13 @@
 
 <a id="human-approval"></a>
 
-## 人による承認
+## 承認索引
 
-- 状態: Pending | Approved
-- 承認時点: {{none or approval result}}
-- 承認範囲: {{exact slice boundary}}
-- 承認済みパス: {{explicit product paths and needed validation-support paths}}
+- 方式・来歴: {{automatic independent review or explicitly required human approval; reference}}
+- ゲート: {{review verdict, reviewed identity, decision and commit reference}}
+- 境界: {{exact approved slice and product/validation-support paths}}
 
-[人による承認](../../README.md#human-approval)と
+[承認方式](../../README.md#human-approval)と
 [承認付きコミットポリシー](../../README.md#approval-gated-commit-policy)を適用する。
 
 <a id="implementation-slices"></a>
@@ -61,8 +60,7 @@
 - スタックの層: {{order, PR URL/publication update, target and predecessor
   branches, base and current PR-head identities}}
 - テスト計画: {{対象、階層、手法、実行範囲、選択理由。対象外の場合は理由}}
-- 検証: {{local evidence and exact PR-head GitHub/CI and applicable Cloud
-  gate results; predecessor readiness reference before dependent work}}
+- 検証選択: {{local checks, CI-covered contracts, reasons and predecessor gate reference}}
 - 本番利用への準備状況: {{relevant failure, JP1/AJS, input-size,
   desktop/web/VS Code, and documentation impact}}
 - 承認境界: {{concrete product and validation-support paths; excluded work}}
@@ -72,12 +70,15 @@
 #### 検証の索引
 
 - 識別情報・結果: {{validated content reference; Pass, Not Applicable with
-  reason, Missing, or Failed}}
+  reason, Pending for post-publication gates, Missing, or Failed}}
 - 網羅性: {{changed surfaces, required checks and coverage; omitted checks
   with non-applicability reasons, never reported as Pass}}
-- 証跡成果物: {{retained manifest, mechanical detail, and raw outputs}}
+- 共通マニフェスト: {{single reference including baseline/final, local and exact-head CI,
+  reuse and invalidation}}
 - レビュー・承認・コミット: {{exact patch and gate evidence references;
   sole commit executor under the core policy}}
+- 限定改訂（該当時のみ）: {{reason, expected result before/after, exact paths,
+  selected validation, review reference}}
 - 不足する事実・更新または例外: {{decision-relevant reason/reference;
   omit when absent}}
 

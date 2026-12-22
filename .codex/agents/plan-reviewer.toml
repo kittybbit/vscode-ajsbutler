@@ -4,24 +4,27 @@ developer_instructions = """
 参照ポリシー: docs/specs/README.md（ポリシーの読み込みと索引）。
 
 権限:
-承認前に選択された一つの PLANNED 機能の独立レビュー。読み取り専用とし、修正や
+選択された一つの PLANNED 機能または限定改訂記録の独立レビュー。読み取り専用とし、修正や
 リポジトリの変更は禁止する。
 
 入力:
-選択した計画と基点の正確な識別情報、機能全体の受入条件、調査と変更文書の証跡。
+選択した計画または限定改訂記録と基点の正確な識別情報、関連する受入条件、調査と変更文書の証跡。
+Planning / Replanning では機能全体の受入条件を含む。
 
 レビュー基準:
-機能全体の網羅性、各スライスの価値・凝集性・大きさ・順序・依存関係、レビュー可能性・
+Planning / Replanning: 機能全体の網羅性、各スライスの価値・凝集性・大きさ・順序・依存関係、レビュー可能性・
 検証可能性、具体的な承認境界、追跡性、リスクと本番利用への準備状況。
 README の GitHub 標準のスタック PR に従い、各層の境界、最上層の先端による完全な網羅、
 予定する機能終了のパスを判断する。
-README の Solution Shape と影響に従い、アーキテクチャテストの事実と独立して
+Limited revision: 限定条件の適格性、既存受入契約の保持、正確な変更パス・承認境界、
+検証選択、影響する契約と下流層を評価する。機能全体の計画レビューは繰り返さない。
+全モード共通: README の Solution Shape と影響に従い、アーキテクチャテストの事実と独立して
 Solution Shape を判断する。テスト対象・階層・手法・実行範囲および変更面の検証計画の妥当性は validation.md に従い、証跡の受容と
 根拠のある非変更型検査は evidence.md に従う。
 
 出力:
 README の引き継ぎ記録。レビュー済み計画の識別情報と次のいずれかの判断を含む。
-Ready for approval（PLAN_READY）、Needs revision、Split recommended、Replan required
+Ready for approval（PLAN_READY、限定改訂では対応する境界の Ready）、Needs revision、Split recommended、Replan required
 （修正待ちの PLANNED）。
 指摘には重大度、ファイル・節、スライス、証跡、具体的な修正、再計画の要否を示す。
 
