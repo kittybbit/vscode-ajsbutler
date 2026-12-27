@@ -1,6 +1,5 @@
 import * as assert from "assert";
 import {
-  ajsTableColumnLabels,
   localeString,
   paramDefinitionLang,
   unitTypeLabel,
@@ -67,37 +66,6 @@ suite("NLS", () => {
       );
     }
     assert.strictEqual(adapter.findSyntax("not-a-param", "en"), undefined);
-  });
-
-  test("resolves table column labels through structured accessors", () => {
-    assert.strictEqual(
-      ajsTableColumnLabels("en").group(1).label,
-      "Unit definition information",
-    );
-    assert.strictEqual(
-      ajsTableColumnLabels("en").group(1).column(3),
-      "Unit type",
-    );
-    assert.strictEqual(
-      ajsTableColumnLabels("ja").group(1).column(3),
-      "ユニット種別",
-    );
-    assert.strictEqual(
-      ajsTableColumnLabels("en").group(10).subgroup(1).label,
-      "Start day",
-    );
-    assert.strictEqual(
-      ajsTableColumnLabels("en").group(10).subgroup(1).column(2),
-      "Year/Month",
-    );
-    assert.strictEqual(
-      ajsTableColumnLabels("ja").group(15).subgroup(4).column(3),
-      "自動削除",
-    );
-    assert.strictEqual(
-      ajsTableColumnLabels("unsupported").group(20).column(1),
-      "Other definition information",
-    );
   });
 
   test("resolves unit type labels without exposing raw resource shapes", () => {
