@@ -5,9 +5,9 @@
 ## エージェントへの要点
 
 - 選択機能: `docs/specs/features/unified-viewer-multi-view`。Replanning、比較基準は `main` の `dc98b46f6831c392c991700fe262799a984622a0`。
-- ライフサイクル状態: `SLICE_APPROVED`。S0 の再計画コミットは `e987e550f12d6792cc9302ae40c73cf4cf4dd298`、独立実装レビュー Ready と Main の自動承認を取得、完了コミット待ち。S1 の未コミット実装は保留し、必須検査・独立レビューは未完了。
+- ライフサイクル状態: S0 は `SLICE_COMMITTED`、S1 は `IMPLEMENTING` のまま保全中。S0b の再計画は新たな独立レビュー・承認待ち。S0 PR #381 の現行先端 `12cdb6c4f6653d96a2400391afa5e283bbe32110` を S0b の基点とし、S1 は S0b のゲート通過後に新基点へ移す。S1 の必須証跡・独立レビューは未完了。
 - 目的・受入契約: [SPECS](SPECS.md)。Main は独立セッションの入口、復元範囲、競合順序、定義更新、Semantic Diff の対象と overlay を決定した。
-- 次: 再計画の独立レビューと承認後、S0 を実装・レビュー・コミットし PR の現行先端ゲートを確認する。その後 S1 の保留差分を再開する。
+- 次: S0b の再計画レビュー・承認・実装と現行先端ゲートを経て、S1 の新基点に対する検証と二人を含む独立実装レビューを受ける。S1 の品質 NG を保持する。
 - 旧シェルは S3 の同等性検証前に削除しない。共有対象は検索条件・結果・選択、個別対象は表示コンテキスト・履歴・diff overlay。別定義・独立セッションは隔離する。
 
 ## 根拠と Solution Shape
@@ -23,6 +23,12 @@
 
 ## スタックと承認
 
+S0b 完了レビュー: `implementation-reviewer` は基点 `bd248ae367d4b8768f00d08ae3fcb87f04c61a7b`、パッチ SHA-256 `0a818ff37bd8b5f8c835aac29a300ec79bc3f388df917d2d120e5c0c677c36e5` を Ready と判定。Main は依頼範囲と `/tmp/unified-s0b-implementation-manifest.txt` の証跡に基づき自動承認した。本段落はゲート記録である。
+
+S0b 重複整理の再計画レビュー: `plan-reviewer` は基点 `c57c77ffda667766515302f0c79f0d9a69a46711`、TASKS SHA-256 `f8fcc06cd7a75137f7a19f6f0d59c2a1d674cf4213af3b40cf15db81fa69c64f` を Ready for approval と判定。Main は利用者の非決定性対策依頼に基づき、記載された範囲を自動承認した。
+
+S0b 再計画レビュー: `plan-reviewer` は TASKS SHA-256 `6e91e64a757c6628648eda262ea643a395734de5fceff181147311b5edd79b6e` を Ready for approval と判定。Main は利用者の非決定性調査・再計画依頼の範囲内で自動承認した。実入力の適格性は実装時に検証し、不明は Missing とする。
+
 計画レビュー: `plan-reviewer` が基点 `dc98b46f6831c392c991700fe262799a984622a0`、SPECS SHA-256 `834f4e0cf3b7a4209ec4539079aa5d34332e21eee9e6d7c6b33e683621bfa4a0`、レビュー前 TASKS SHA-256 `1622c11012f384b8d5c5fee243e651e34134edfd1548ba5c82b5e50586b558dc` を対象に Ready for approval と判定。Main は利用者が依頼した Phase 5 の範囲として、SPECS と TASKS に記載した S1–S3 の計画と正確なパスを自動承認した。本段落と状態索引はゲート記録であり計画の実質的変更ではない。
 
 承認方式は依頼範囲に対する独立レビュー優先の自動承認。各層は各自の計画・実装差分、レビュー、承認、検証と完了コミットを持つ。既存の初回計画コミットは現在の S0 層に含まれる。以下の名前は予定であり PR や先端の存在を示さない。
@@ -31,12 +37,13 @@
 
 再計画の契機は公式 SARIF Multitool が対応付けを提供する一方、対応済み測定値の数値悪化を判定できず、現行の公式比較のみという品質契約では S1 の比較が Missing となったこと。Main は公式対応付けを維持し、固定サンプルで検証した汎用クエリによる限定的な数値判定を選択した。既存承認は当時の範囲の来歴として保持し、この再計画は独立レビューと新たな承認を要する。
 
-| 層  | ブランチと PR 基点                                            | 基点・先端と状態                                                                                                                                  |
-| --- | ------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
-| S0  | `feature/unified-viewer-multi-view` → `main`                  | 基点 `dc98b46f6831c392c991700fe262799a984622a0`、再計画コミット `e987e550f12d6792cc9302ae40c73cf4cf4dd298`、実装レビュー・完了コミット・PR は保留 |
-| S1  | `feature/unified-viewer-multi-view-independent` → S0 ブランチ | S0 の公開済み現行先端を基点に作成、先端・PR 未作成                                                                                                |
-| S2  | `feature/unified-viewer-multi-view-sync` → S1 ブランチ        | S1 の公開済み現行先端を基点に作成、先端・PR 未作成                                                                                                |
-| S3  | `feature/unified-viewer-multi-view-migration` → S2 ブランチ   | S2 の公開済み現行先端を基点に作成、先端・PR 未作成                                                                                                |
+| 層  | ブランチと PR 基点                                                  | 基点・先端と状態                                                                                                                            |
+| --- | ------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| S0  | `feature/unified-viewer-multi-view` → `main`                        | 基点 `dc98b46f6831c392c991700fe262799a984622a0`、PR #381 現行先端 `12cdb6c4f6653d96a2400391afa5e283bbe32110`、必須ゲート Pass               |
+| S0b | `feature/unified-viewer-multi-view-quality-stability` → S0 ブランチ | 基点 `12cdb6c4f6653d96a2400391afa5e283bbe32110`、計画先端 `c57c77ffda667766515302f0c79f0d9a69a46711`、PR 未作成、新再計画レビュー・承認待ち |
+| S1  | `feature/unified-viewer-multi-view-independent` → S0b ブランチ      | 旧基点 `12cdb6c4f6653d96a2400391afa5e283bbe32110`、未コミット差分を保全。新基点は S0b PR のゲート通過済み先端、PR 未作成                    |
+| S2  | `feature/unified-viewer-multi-view-sync` → S1 ブランチ              | S1 の公開済み現行先端を基点に作成、先端・PR 未作成                                                                                          |
+| S3  | `feature/unified-viewer-multi-view-migration` → S2 ブランチ         | S2 の公開済み現行先端を基点に作成、先端・PR 未作成                                                                                          |
 
 S0 の計画・完了コミットは S1 の未コミット製品差分を含めない。Main は既存差分と未追跡製品ファイルの内容・パスを識別して安全に保全し、S0 の検証入力とステージ済み差分から除外する。無関係な `sdd-progressive-disclosure` も変更しない。S0 の PR と正確な先端の必須 GitHub CI・適用 Cloud ゲートを確認してから S1 ブランチを作り、保全した差分を復元して範囲と内容を照合する。保全・分離・復元を確認できなければ停止する。以降も直前 PR の正確な先端に対するゲートを確認し、下層を先にマージしない。各層のレビュー・承認・検証・PR と基点・先端を共通マニフェストに記録する。
 
@@ -60,6 +67,26 @@ S0 の計画・完了コミットは S1 の未コミット製品差分を含め�
 
 **実装・準備状況:** `validation.md` のみを製品・恒久ポリシー変更とし、公式対応付けと全件分類、検証済み限定クエリ、Missing / NG を記載した。独立レビューの重複参照と重大度既定値の指摘に対応し、全 run の一意性と SARIF 既定値の解決または Missing を明記、固定サンプルを追加した。Solution Shape は既存の検証ポリシーが契約を所有し、公式 Multitool と既存の汎用ツールを利用する。新規プログラム、依存、製品動作、Desktop / Web、プライバシーへの変更はない。固定サンプルと静的シナリオ、検証・識別情報は `/tmp/unified-s0-manifest.txt`。追跡性は本書末尾の S0 行で維持し別ファイルは不要。独立再レビュー、完了承認・コミット、PR と現行先端ゲートは Pending。実データ全対象への適用可能性は S1 で確認し、不明なら Missing とする。
 
+## S0b — 未使用の Domain 列ラベル投影の整理
+
+**契機・価値:** S0b の先行計画は公式 Qlty の非決定的測定を補助観測で分類する方針だったが、承認済みの全入力に対する部分木の前提を公式出力から確認できず、実装不能となった。元の再計画承認・コミットの来歴と S1 の NG を保持し、当該方針を本計画に置き換える。利用されていない Domain 側の表示用列ラベル投影を取り除き、実製品が使う Presentation 側に責務を一本化する。検出回避のみの構文変更は行わない。S0 の完了・承認・PR #381 は変更しない。
+
+**現状と設計:** `ajsTableColumnLabels` とその専用型・`ajsTableColumnHeaderLang` は `nls.test.ts` と同じ Domain 実装内部以外に参照がなく、Presentation の表列定義は `unitInformationTableColumnLabels` を使用する。双方は同じ静的資源を参照するが Domain と Presentation の相互依存は許されず、共通層を追加しない。S0b は Domain の未使用投影、専用型と専用資源 import だけを削除し、現在の Presentation 実装・資源・一般的な `localeString` 等を保持する。export 削除はリポジトリ内部の未使用 API に限る。`package.json` は private、Desktop / Web の入口は拡張機能の bundle、`src/extension.ts` は activate / deactivate を公開し、配布対象から `src/` を除外するため、拡張機能の外部公開 API の削除ではない。リポジトリ内部パスを非公式に直接 import する外部利用は本契約の対象外。実装前に参照と配布境界が異なることが判明すれば停止し Main に戻す。
+
+変更前の両投影の 190 キー × en・ja・unsupported・ja-JP の 760 件と既存期待値 7 件が一致し、後二言語は英語へフォールバックした調査は `/tmp/unified-s0b-column-parity-prechange.json`（SHA-256 `9e69536e2fcd8a5a4f4aecfdc7ceae62f693b8f0713d078dee2ae6ab9906c87a`、HEAD `c57c77ffda667766515302f0c79f0d9a69a46711`、入力 hash・コマンド・版・出力・終了 0）を参照する。これは実装後のテストや品質 Pass を代替しない。
+
+**受入条件:** 利用者が観測する表ヘッダー、列・サブグループ、英語・日本語・未対応言語のフォールバック、Desktop / Web と VS Code 1.75 の動作を保持する。元の `nls.test.ts` の 7 期待値を Presentation 側契約へ移し、既存 3 値と重複しない 4 値を追加して全 7 値を保持する。構造化 accessor の group、column、subgroup、subgroup column と対象言語を検証し、未知言語・欠落キーの既存挙動を変更しない。Domain の他の翻訳関数と呼び出しを保持し、資源の削除や Domain から Presentation への依存、新規依存・レイヤー・設定変更は行わない。
+
+**正確な変更パス:** 製品は `src/domain/services/i18n/nls.ts` の未使用投影 `ajsTableColumnLabels`、その専用型群、専用 `ajsTableColumnHeaderLang` と `@resource/i18n/ajscolumn` import の除去に限る。検証支援は `src/test/suite/nls.test.ts`、`src/test/suite/unitInformationLocalization.test.ts`。計画は `docs/specs/features/unified-viewer-multi-view/TASKS.md`。除外: `src/presentation/webview/editor/unitInformationLocalization.ts`、列定義、資源、他の製品・設定・生成物・依存。追加パスや利用者向け動作の変更が必要なら Main に戻す。既存機能と利用者向け動作が変わらないため CHANGELOG の更新は不要。新しい恒久検証文書変更も不要とし、`docs/specs/validation.md` の現行契約を維持する。
+
+**検証とリスク:** 移管先で元の 7 期待値を重複なく保持し、en・ja・unsupported と ja-JP、group / column / subgroup / subgroup column、欠落・範囲外について既存実態に基づく境界テストを行う。元の 760 件の比較対象は、削除前にキー・言語・値の全組を入力 hash とともに保存し、実装後の Presentation の全組と機械照合する。既存の調査記録は各値を保存していないため代用しない。パリティテストを既存テストに重複なく組み込む。Domain の既存 NLS と unit definition の回帰、表列の DOM / a11y 境界、TypeScript・ビルド・全アーキテクチャ依存カタログ、Desktop stable / VS Code 1.75 / Web を検証する。公開前に影響 suite と UI、必須ホスト・ビルド・品質を実行し、公開後の現行先端の必須 GitHub / 該当 Cloud ゲートを確認する。過少な投影テスト、未知キーや fallback の差、内部参照漏れ、両層の誤った依存が主なリスク。
+
+**品質と証跡:** Qlty の通常設定・同一バージョン、`--all` と公式 `check` / `smells` の基点・最終 SARIF を使用し、公式 Multitool の全件対応と検証済み汎用クエリで新規・悪化をゼロとする。基点と最終の全対象・追跡 / 未追跡 / 無視入力・設定・依存・版・終了状態と全結果を記録し、最終集約を実行する。削除した重複群が absent であることだけでは全体 Pass としない。不明・曖昧は Missing、新規・悪化は NG。過去の S1 公式 NG は削除せず、再試行で上書きしない。新しい S1 基点・最終でも同じ全体品質比較を新規取得し、異なる非決定的指摘が残れば停止する。証跡は `evidence.md` の共通マニフェストに保持し、機能終了後も PR から参照可能にする。
+
+**依存・承認・保全:** 本実質的な再計画は独立 plan-reviewer の Ready、Main の承認と現行 S0b ブランチの新しい計画コミットが前提。S0b の旧承認 `6e91e64a757c6628648eda262ea643a395734de5fceff181147311b5edd79b6e` と旧計画コミット `c57c77ffda667766515302f0c79f0d9a69a46711` は履歴として保持し、新方針を承認したものとしない。S1 の保全 stash `47d3e2306e229973692dfb43eea74abb9f981dc3` と無関係な `docs/specs/features/sdd-progressive-disclosure/` を変更せず、Main が差分・内容 hash を照合する。S0b のレビュー・承認・完了コミット後、PR を S0 ブランチ向けに公開し、正確な先端の必須 GitHub / 適用 Cloud ゲートを通してから S1 をその先端に移し、保全内容を復元・照合する。S1 の基点依存品質観測と影響する全検証・レビューを更新し、S2 / S3 は各直前 PR のゲートに依存する。Feature Exit は最上層で必要な恒久文書反映と選択機能フォルダー削除を評価し、Closure Approval・Human Merge Approval を取得する。
+
+**S0b 実装・検証索引:** Domain の未使用列投影を削除し、7 期待値を Presentation の契約へ移管。全 190 キー・4 言語の変更前値と変更後の比較は `/tmp/s0b-760.json`、`/tmp/s0b-compare.cjs`。Desktop stable / 1.75 / Web の `pnpm test` は権限昇格後 Pass、初回のサンドボックス実行はホスト起動 SIGABRT。全 UI と Qlty 集約は Pass。変更前の公式基点・最終の照合は新規 0、対応済み数値は全件同値。基点対象は当時の一次記録と入力 hash・Git blob の照合で裏付けた。記録は実行中の一時的な内容変更を証明せず、境界の約 1.05ms の差を保持する。後日の no-cache 再観測と当初の観測差は補助証跡として保持し、独立再レビューは Pending。従来 S1 NG は保持する。追跡性は末尾の S0 行を継続し、別 TRACEABILITY は不要。詳細と最終識別は `/tmp/unified-s0b-implementation-manifest.txt` を参照。
+
 ## S1 — 同一定義の独立調査
 
 **価値:** 既存タブを維持しつつ、同一定義を独立した Unified Viewer として開き並べて調査できる。S2 がなくても、各ビューは既存の単一パネル検索・表示を独立に使用できる。
@@ -70,7 +97,7 @@ S0 の計画・完了コミットは S1 の未コミット製品差分を含め�
 
 **検証支援パス:** `src/test/suite/viewerFactory.test.ts`、`src/test/suite/viewerWiring.test.ts`、`src/test/suite/viewerMessageRouting.test.ts`、`src/test/suite/webviewMediator.test.ts`、`src/test/suite/openPreviewCommand.test.ts`、`src/test/suite/packageManifest.test.ts`、`src/test/suite/extension.test.ts`、`src/test/suite/webSmoke.ts`、`src/test/ui/extensionTabs.test.ts`、`src/test/support/unifiedViewerWorkbench.ts`、`src/test/support/flowImageDesktopWorkbench.ts`、`src/test/support/flowImageWebSmoke.ts`。
 
-**依存・境界:** S0 完了とその PR 現行先端ゲート。複製による同期、旧ビュー移行、永続復元は含めない。標準パネルが閉じた場合、次の既存コマンドは標準パネルを新規作成し、独立セッションを標準に昇格させない。生成途中の失敗は生成したパネルと登録のみ取り消す。
+**依存・境界:** S0b 完了とその PR 現行先端ゲート。複製による同期、旧ビュー移行、永続復元は含めない。標準パネルが閉じた場合、次の既存コマンドは標準パネルを新規作成し、独立セッションを標準に昇格させない。生成途中の失敗は生成したパネルと登録のみ取り消す。
 
 **検証:** 単体・ホスト契約の状態遷移と同値分割で標準・独立・異なる URI、複数閉鎖順序、更新、名前変更、登録・通知・破棄失敗を検査。DOM / 実ホストで各パネルの独立操作と非表示復帰を確認。公開前に対象 suite、影響 UI、ビルド・型、Desktop stable / 1.75 と Web の自動ホスト検査、アーキテクチャと品質証跡を共通規則どおり実行。リスクは URI map の置換による古いパネル処分・イベント送信漏れ、標準パネルの誤選択、ホスト API 差。
 
@@ -78,10 +105,12 @@ S0 の計画・完了コミットは S1 の未コミット製品差分を含め�
 
 ### S1 実装・検証索引
 
+- 現行基点・品質観測・復元差分の識別情報は `/tmp/unified-s1-manifest.json` の `s0_base_resume` を参照。集約 Pass、公式照合の New 0。smells の実入力は基点 393・最終 394 件で、増分は承認済み新規ファイルのみ。各対象の内容と無視対象の有無、分類クエリの固定サンプルを記録した。旧最終観測は新規ファイルを含まず、その NG は履歴として保持する。完全な入力での 3 観測は 2 回が同値・改善、1 回が未変更ファイル間の類似コード 2 件を 15→17 と判定し、NG は解消していない。現行 `pnpm test` 再試行と UI は Pass。独立レビュー・現行先端 CI は Pending。Ready としない。
+
 - 計画先端は `0759afaf6f9645afe0e83021edd2cd963a20ea23`。計画後の本ファイルの書式変更は Main が実施し、実質的な計画変更ではない。
 - 標準パネルと独立パネルを別に保持し、パネル単位で登録・除去する。文書変更の debounce はパネル単位とし、閉鎖・名前変更・テーマ変更は対象の全パネルへ配信する。既存の Webview 内状態、Desktop / Web の境界、テレメトリー契約を保持する。同期や旧ビュー移行は S2 / S3 のまま。
 - 変更パスと受入条件の対応、検査ログと内容識別は `/tmp/unified-s1-manifest.json` を参照。S1 の追跡対応は本書末尾の表で維持しており、別の `TRACEABILITY.md` は存在しない。
-- 最終修正後の `pnpm test` は Desktop stable / 1.75 と Web を含め Pass、品質集約は Pass。公式 SARIF 照合の新規指摘は 0 件で、更新 1 件の複雑度は 10 から 9。非キャッシュ最終 check の driver 別対象一覧はマニフェストに記録。公式機構による数値悪化の機械的判定は Missing。UI の逐次再実行は Desktop stable / 1.75 と Web で Pass。独立レビューは未完了。詳細はマニフェストを参照し、これらの完了まで Ready としない。
+- 過去の `pnpm test`・UI・品質結果は履歴としてマニフェストに保持する。新基点での品質観測には未解消の NG があり、現行 S1 の品質 Pass として使用しない。
 - 独立レビュー指摘に対応し、`extension.test.ts` / `viewerWiring.test.ts` で実配線の複数パネル更新・名前変更、`viewerMessageRouting.test.ts` で送信失敗後の他パネルの生存・更新を検査。Desktop 契約スイートと品質集約は Pass。再レビューと品質比較は未完了。
 
 ## S2 — 連携する複数表示
@@ -124,6 +153,8 @@ S0 の計画・完了コミットは S1 の未コミット製品差分を含め�
 | 要求                                             | 対応  | 主な検証                                                              |
 | ------------------------------------------------ | ----- | --------------------------------------------------------------------- |
 | 公式対応付けと再現可能な数値判定                 | S0    | 固定サンプル・静的運用シナリオ・独立レビュー                          |
+| 表列ラベルの互換性と未使用投影の整理             | S0b   | 760 値の前後照合、構造化 accessor・ホスト・品質検証                   |
+| 列ラベルとフォールバックを維持し未使用投影を整理 | S0b   | 7 期待値・760 組の前後照合・DOM / ホスト・全体品質                    |
 | 独立した同一定義、既存タブ再利用、パネル寿命     | S1    | factory / mediator・実配線更新 / rename・送信失敗、Desktop / Web タブ |
 | 明示複製、共有・隔離、競合、更新、個別状態・履歴 | S2    | session 状態遷移、メッセージ、DOM / a11y、複数ホスト                  |
 | 旧ビュー同等性、既存入口、Semantic Diff          | S3    | UC 同等性表、diff / 表示契約、Desktop / Web ホスト                    |
