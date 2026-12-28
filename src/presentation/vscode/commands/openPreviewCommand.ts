@@ -2,6 +2,7 @@ import * as vscode from "vscode";
 
 export type PreviewPanelFactory = {
   getPanel(document: vscode.TextDocument): vscode.WebviewPanel;
+  createIndependentPanel?(document: vscode.TextDocument): vscode.WebviewPanel;
   getExistingPanel(
     document: vscode.TextDocument,
   ): vscode.WebviewPanel | undefined;
@@ -21,6 +22,7 @@ type ExecuteOpenPreviewCommandArgs = {
   viewType: string;
   panelFactory: PreviewPanelFactory;
   deps: OpenPreviewCommandDependencies;
+  independent?: boolean;
 };
 
 type OpenPreviewDocumentArgs = {
@@ -28,32 +30,34 @@ type OpenPreviewDocumentArgs = {
   viewType: string;
   panelFactory: PreviewPanelFactory;
   deps: OpenPreviewCommandDependencies;
+  independent?: boolean;
 };
 
 export const executeOpenPreviewCommand = ({
   viewType,
   panelFactory,
   deps,
+  independent = false,
 }: ExecuteOpenPreviewCommandArgs): void => {
   const document = getActiveDocument(deps, viewType);
-  if (document) {
-    console.log(
-      `invoke open.${viewType}. (${formatDocumentUriForLog(document)})`,
-    );
-    const existingPanel = getExistingPanel({
-      document,
-      panelFactory,
-      deps,
-      viewType,
-    });
-    if (existingPanel !== null) {
-      if (existingPanel) {
-        revealExistingPanel({ panel: existingPanel, viewType, deps });
-      } else {
-        createAndOpenPanel({ document, viewType, panelFactory, deps });
-      }
-    }
+  if (!document) return;
+  console.log(
+    `invoke open.${viewType}. (${formatDocumentUriForLog(document)})`,
+  );
+  if (independent) {
+    createAndOpenPanel({ document, viewType, panelFactory, deps, independent });
+    return;
   }
+  const existingPanel = getExistingPanel({
+    document,
+    panelFactory,
+    deps,
+    viewType,
+  });
+  if (existingPanel === null) return;
+  if (existingPanel)
+    revealExistingPanel({ panel: existingPanel, viewType, deps });
+  else createAndOpenPanel({ document, viewType, panelFactory, deps });
 };
 
 const getActiveDocument = (
@@ -125,10 +129,11 @@ const createAndOpenPanel = ({
   viewType,
   panelFactory,
   deps,
+  independent = false,
 }: OpenPreviewDocumentArgs): void => {
   let panel: vscode.WebviewPanel;
   try {
-    panel = panelFactory.getPanel(document);
+    panel = createRequestedPanel(panelFactory, document, independent);
   } catch {
     failToOpenViewer(deps, viewType, "Viewer could not be opened.");
     return;
@@ -140,6 +145,17 @@ const createAndOpenPanel = ({
     deps.onPanelFailed(panel);
     showErrorMessageSafely(deps, "Viewer could not be opened.");
   }
+};
+
+const createRequestedPanel = (
+  panelFactory: PreviewPanelFactory,
+  document: vscode.TextDocument,
+  independent: boolean,
+): vscode.WebviewPanel => {
+  if (!independent) return panelFactory.getPanel(document);
+  if (!panelFactory.createIndependentPanel)
+    throw new Error("Independent viewer unavailable.");
+  return panelFactory.createIndependentPanel(document);
 };
 
 const formatDocumentUriForLog = (document: vscode.TextDocument): string => {

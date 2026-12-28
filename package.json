@@ -79,6 +79,12 @@
         "title": "Open JP1/AJS Unified Viewer"
       },
       {
+        "enablement": "editorLangId == 'jp1ajs'",
+        "command": "open.ajsbutler.unifiedViewerIndependent",
+        "category": "View",
+        "title": "Open Independent JP1/AJS Unified Viewer"
+      },
+      {
         "command": "ajsbutler.importDefinitionViaWebApiBeta",
         "category": "JP1/AJS",
         "title": "Import JP1/AJS Definition via WebAPI (Beta)",

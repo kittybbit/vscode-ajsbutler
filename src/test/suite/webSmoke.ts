@@ -266,6 +266,7 @@ export async function run(): Promise<void> {
     "open.ajsbutler.tableViewer",
     "open.ajsbutler.flowViewer",
     "open.ajsbutler.unifiedViewer",
+    "open.ajsbutler.unifiedViewerIndependent",
     "ajsbutler.importDefinitionViaWebApiBeta",
     "ajsbutler.compareSemanticDiff",
     "ajsbutler.copySemanticDiffMarkdown",
@@ -276,6 +277,46 @@ export async function run(): Promise<void> {
     }
   }
   reportWebScenario("[host-smoke] command registration passed");
+
+  const multiDocument = await vscode.workspace.openTextDocument({
+    language: "jp1ajs",
+    content: "unit=multi,,jp1admin,;{ty=n;}",
+  });
+  const unifiedTabs = () =>
+    vscode.window.tabGroups.all
+      .flatMap((group) => group.tabs)
+      .filter(
+        (tab) =>
+          tab.input instanceof vscode.TabInputWebview &&
+          tab.input.viewType.endsWith("ajsbutler.unifiedViewer"),
+      );
+  const waitForTabs = async (count: number): Promise<void> => {
+    const deadline = Date.now() + 5000;
+    while (unifiedTabs().length !== count) {
+      if (Date.now() > deadline)
+        throw new Error(`Expected ${count} unified tabs`);
+      await new Promise((resolve) => setTimeout(resolve, 25));
+    }
+  };
+  await vscode.window.showTextDocument(multiDocument);
+  await vscode.commands.executeCommand("open.ajsbutler.unifiedViewer");
+  await waitForTabs(1);
+  const standardTab = unifiedTabs()[0];
+  await vscode.window.showTextDocument(multiDocument);
+  await vscode.commands.executeCommand(
+    "open.ajsbutler.unifiedViewerIndependent",
+  );
+  await waitForTabs(2);
+  const independentTab = unifiedTabs().find((tab) => tab !== standardTab);
+  if (!independentTab) throw new Error("Independent viewer missing");
+  await vscode.window.tabGroups.close(standardTab);
+  await vscode.window.showTextDocument(multiDocument);
+  await vscode.commands.executeCommand("open.ajsbutler.unifiedViewer");
+  await waitForTabs(2);
+  if (!unifiedTabs().includes(independentTab))
+    throw new Error("Independent viewer was replaced");
+  await vscode.window.tabGroups.close(unifiedTabs());
+  reportWebScenario("[host-smoke] independent viewer lifecycle passed");
 
   let sourceReadCount = 0;
   let reportCount = 0;

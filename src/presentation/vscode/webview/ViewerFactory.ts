@@ -5,7 +5,9 @@ import type {
 } from "./viewerMessageRouting";
 
 type ViewerFactoryStore = {
-  add(uri: vscode.Uri, panel: vscode.WebviewPanel): void;
+  add(uri: vscode.Uri, panel: vscode.WebviewPanel, independent?: boolean): void;
+  hasPanel?(uri: vscode.Uri, panel: vscode.WebviewPanel): boolean;
+  removePanel?(uri: vscode.Uri, panel: vscode.WebviewPanel): void;
   panelByUri(uri: vscode.Uri): vscode.WebviewPanel | undefined;
   removeByUri(uri: vscode.Uri): void;
 };
@@ -73,8 +75,15 @@ export class ViewerFactory {
     return this.#store.panelByUri(document.uri);
   }
 
+  public createIndependentPanel(
+    document: vscode.TextDocument,
+  ): vscode.WebviewPanel {
+    return this.createAndStorePanel(document, true);
+  }
+
   private createAndStorePanel(
     document: vscode.TextDocument,
+    independent = false,
   ): vscode.WebviewPanel {
     const panel = this.#deps.createWebviewPanel(
       this.#viewType,
@@ -89,8 +98,8 @@ export class ViewerFactory {
     try {
       // Register the panel before its callbacks so a synchronous disposal
       // during setup cannot leave a dead panel in the store.
-      this.#store.add(document.uri, panel);
-      if (this.#store.panelByUri(document.uri) !== panel) {
+      this.#store.add(document.uri, panel, independent);
+      if (!this.isRegistered(document.uri, panel)) {
         throw new Error("Viewer panel could not be registered.");
       }
       this.#deps.registerPanel({
@@ -98,33 +107,52 @@ export class ViewerFactory {
         panel,
         viewType: this.#viewType,
         handlers: this.#handlers,
-        isActivePanel: () => {
-          try {
-            return this.#store.panelByUri(document.uri) === panel;
-          } catch {
-            return false;
-          }
-        },
+        isActivePanel: () => this.isRegisteredSafely(document.uri, panel),
       });
     } catch (error) {
-      this.#store.removeByUri(document.uri);
-      try {
-        panel.dispose();
-      } catch {
-        // A cleanup failure must not replace the original setup failure.
-      }
+      this.removeRegisteredPanel(document.uri, panel);
+      this.disposePanelSafely(panel);
       throw error;
     }
 
-    if (this.#store.panelByUri(document.uri) !== panel) {
-      try {
-        panel.dispose();
-      } catch {
-        // The panel may already have been disposed by a lifecycle callback.
-      }
+    if (!this.isRegistered(document.uri, panel)) {
+      this.disposePanelSafely(panel);
       throw new Error("Viewer panel was disposed during setup.");
     }
 
     return panel;
+  }
+
+  private removeRegisteredPanel(
+    uri: vscode.Uri,
+    panel: vscode.WebviewPanel,
+  ): void {
+    if (this.#store.removePanel) this.#store.removePanel(uri, panel);
+    else this.#store.removeByUri(uri);
+  }
+
+  private disposePanelSafely(panel: vscode.WebviewPanel): void {
+    try {
+      panel.dispose();
+    } catch {
+      // A cleanup failure must not replace the setup outcome.
+    }
+  }
+
+  private isRegisteredSafely(
+    uri: vscode.Uri,
+    panel: vscode.WebviewPanel,
+  ): boolean {
+    try {
+      return this.isRegistered(uri, panel);
+    } catch {
+      return false;
+    }
+  }
+  private isRegistered(uri: vscode.Uri, panel: vscode.WebviewPanel): boolean {
+    return (
+      this.#store.hasPanel?.(uri, panel) ??
+      this.#store.panelByUri(uri) === panel
+    );
   }
 }

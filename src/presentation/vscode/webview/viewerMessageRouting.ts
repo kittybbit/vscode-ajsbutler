@@ -404,14 +404,17 @@ type ViewerPanelDisposeDeps = {
   uri: vscode.Uri;
   panel: vscode.WebviewPanel;
   viewType: string;
-  store: { removeByUri(uri: vscode.Uri): void };
+  store: {
+    removeByUri(uri: vscode.Uri): void;
+    removePanel?(uri: vscode.Uri, panel: vscode.WebviewPanel): void;
+  };
   receiveMessageDispose: Pick<vscode.Disposable, "dispose">;
   onDisposed: (panel: vscode.WebviewPanel) => void;
 };
 
 type ViewerPanelRegistrationDeps = ViewerPanelRegistrationRequest & {
   telemetry: TelemetryPort;
-  store: Pick<ViewerPanelDisposeDeps["store"], "removeByUri">;
+  store: ViewerPanelDisposeDeps["store"];
   profileStore?: ViewerMessageRoutingDeps["profileStore"];
   showErrorMessage: (message: string) => Thenable<string | undefined>;
 };
@@ -540,7 +543,19 @@ export const registerViewerPanelDispose = ({
     } catch {
       // Pending lifecycle reporting cannot interfere with panel disposal.
     }
-    store.removeByUri(uri);
-    receiveMessageDispose.dispose();
+    try {
+      removeRegisteredPanel(store, uri, panel);
+    } finally {
+      receiveMessageDispose.dispose();
+    }
   });
+};
+
+const removeRegisteredPanel = (
+  store: ViewerPanelDisposeDeps["store"],
+  uri: vscode.Uri,
+  panel: vscode.WebviewPanel,
+): void => {
+  if (store.removePanel) store.removePanel(uri, panel);
+  else store.removeByUri(uri);
 };

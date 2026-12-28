@@ -1,4 +1,5 @@
 import * as assert from "assert";
+import { exerciseMultiplePanelDocumentWiring } from "./viewerWiring.test";
 import * as vscode from "vscode";
 import { LANGUAGE_ID } from "../../presentation/vscode/constant";
 
@@ -61,5 +62,10 @@ suite("Extension Test Suite", () => {
 
     assert.ok(editor);
     assert.ok(hovers.length > 0);
+  });
+  test("updates and renames independently wired panels", async function () {
+    this.timeout(10_000);
+    await activateExtension();
+    await exerciseMultiplePanelDocumentWiring();
   });
 });

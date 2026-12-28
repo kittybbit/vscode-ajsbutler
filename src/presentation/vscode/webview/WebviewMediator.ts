@@ -8,6 +8,8 @@ type WebviewMediatorStore = {
   readonly allPanels: ReadonlySet<vscode.WebviewPanel>;
   dispose(): void;
   panelByUri(uri: vscode.Uri): vscode.WebviewPanel | undefined;
+  panelsByUri?(uri: vscode.Uri): ReadonlySet<vscode.WebviewPanel>;
+  removePanel?(uri: vscode.Uri, panel: vscode.WebviewPanel): void;
   removeByUri(uri: vscode.Uri): void;
 };
 
@@ -104,20 +106,13 @@ export class WebviewMediator implements vscode.Disposable {
       "invoke WebviewMediator.onDidChangeTextDocument.",
       `(${this.#viewType}, ${event.document.uri.toString()})`,
     );
-    let panel: vscode.WebviewPanel | undefined;
-    try {
-      panel = this.#store.panelByUri(event.document.uri);
-    } catch {
-      return;
-    }
-    if (panel === undefined) {
-      return;
-    }
-    try {
-      this.#change(event.document, panel);
-    } catch {
-      // A stale or disposed panel must not break document-change delivery.
-    }
+    this.panelsForUri(event.document.uri).forEach((panel) => {
+      try {
+        this.#change(event.document, panel);
+      } catch {
+        // Continue delivery to the other panels.
+      }
+    });
   }
 
   private onDidCloseTextDocument(document: vscode.TextDocument): void {
@@ -128,16 +123,9 @@ export class WebviewMediator implements vscode.Disposable {
       "invoke WebviewMediator.onDidCloseTextDocument.",
       `(${this.#viewType}), ${document.uri.toString()})`,
     );
-    let panel: vscode.WebviewPanel | undefined;
-    try {
-      panel = this.#store.panelByUri(document.uri);
-    } catch {
-      return;
-    }
-    if (panel === undefined) {
-      return;
-    }
-    this.removeAndDisposePanel(document.uri, panel);
+    this.panelsForUri(document.uri).forEach((panel) =>
+      this.removeAndDisposePanel(document.uri, panel),
+    );
   }
 
   private onDidRenameFiles(event: vscode.FileRenameEvent): void {
@@ -150,15 +138,9 @@ export class WebviewMediator implements vscode.Disposable {
         `File renamed from ${file.oldUri.toString()}`,
         `to ${file.newUri.toString()}`,
       );
-      let panel: vscode.WebviewPanel | undefined;
-      try {
-        panel = this.#store.panelByUri(file.oldUri);
-      } catch {
-        return;
-      }
-      if (panel !== undefined) {
-        this.removeAndDisposePanel(file.oldUri, panel);
-      }
+      this.panelsForUri(file.oldUri).forEach((panel) =>
+        this.removeAndDisposePanel(file.oldUri, panel),
+      );
     });
   }
 
@@ -184,12 +166,23 @@ export class WebviewMediator implements vscode.Disposable {
     this.#deps.mountPanel(this.#context, panel, this.#viewType);
   }
 
+  private panelsForUri(uri: vscode.Uri): ReadonlySet<vscode.WebviewPanel> {
+    try {
+      if (this.#store.panelsByUri) return this.#store.panelsByUri(uri);
+      const panel = this.#store.panelByUri(uri);
+      return new Set(panel ? [panel] : []);
+    } catch {
+      return new Set();
+    }
+  }
+
   private removeAndDisposePanel(
     uri: vscode.Uri,
     panel: vscode.WebviewPanel,
   ): void {
     try {
-      this.#store.removeByUri(uri);
+      if (this.#store.removePanel) this.#store.removePanel(uri, panel);
+      else this.#store.removeByUri(uri);
     } catch {
       // The panel is still disposed even if store cleanup races with it.
     }

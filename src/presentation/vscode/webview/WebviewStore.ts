@@ -1,15 +1,17 @@
 import * as vscode from "vscode";
+import { ViewerSessions } from "./viewerSessions";
 
 export class WebviewStore implements vscode.Disposable {
   readonly #viewType: string;
   readonly #mapPanel = new Map<string, vscode.WebviewPanel>();
+  readonly #sessions = new ViewerSessions();
   #disposed = false;
 
   constructor(viewType: string) {
     this.#viewType = viewType;
   }
 
-  add(uri: vscode.Uri, panel: vscode.WebviewPanel): void {
+  add(uri: vscode.Uri, panel: vscode.WebviewPanel, independent = false): void {
     console.log(
       `invoke WebviewStore.add. (${this.#viewType}, ${uri.toString()})`,
     );
@@ -18,7 +20,8 @@ export class WebviewStore implements vscode.Disposable {
       return;
     }
     const key = this.keyByUri(uri);
-    this.#mapPanel.set(key, panel);
+    if (!independent) this.#mapPanel.set(key, panel);
+    this.#sessions.add(uri, panel);
     this.prettyPrint();
   }
 
@@ -32,8 +35,24 @@ export class WebviewStore implements vscode.Disposable {
       this.prettyPrint();
       return;
     }
-    this.deleteByKey(key);
+    const panel = this.#mapPanel.get(key);
+    if (panel) this.removePanel(uri, panel);
     this.prettyPrint();
+  }
+
+  removePanel(uri: vscode.Uri, panel: vscode.WebviewPanel): void {
+    if (this.#mapPanel.get(this.keyByUri(uri)) === panel) {
+      this.#mapPanel.delete(this.keyByUri(uri));
+    }
+    this.#sessions.remove(uri, panel);
+  }
+
+  panelsByUri(uri: vscode.Uri): ReadonlySet<vscode.WebviewPanel> {
+    return this.#sessions.forUri(uri);
+  }
+
+  hasPanel(uri: vscode.Uri, panel: vscode.WebviewPanel): boolean {
+    return this.#sessions.forUri(uri).has(panel);
   }
 
   panelByUri(uri: vscode.Uri): vscode.WebviewPanel | undefined {
@@ -45,7 +64,7 @@ export class WebviewStore implements vscode.Disposable {
   }
 
   get allPanels(): ReadonlySet<vscode.WebviewPanel> {
-    return new Set(this.#mapPanel.values());
+    return new Set([...this.#mapPanel.values(), ...this.#sessions.allPanels]);
   }
 
   dispose(): void {
@@ -56,6 +75,7 @@ export class WebviewStore implements vscode.Disposable {
     console.log("invoke WebviewStore.dispose.");
     const panels = this.allPanels;
     this.#mapPanel.clear();
+    this.#sessions.clear();
     panels.forEach((panel) => {
       this.disposePanelSafely(panel);
     });
@@ -64,10 +84,6 @@ export class WebviewStore implements vscode.Disposable {
   private prettyPrint() {
     console.log("WebviewStore:");
     console.log("  #mapPanel:", this.#mapPanel);
-  }
-
-  private deleteByKey(key: string): void {
-    this.#mapPanel.delete(key);
   }
 
   private keyByUri(uri: vscode.Uri): string {

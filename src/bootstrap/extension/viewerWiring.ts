@@ -128,11 +128,8 @@ const getViewerDisplayState = (
   stateByPanel: WeakMap<vscode.WebviewPanel, ViewerDisplayState>,
   panel: vscode.WebviewPanel,
 ): ViewerDisplayState => {
-  let state = stateByPanel.get(panel);
-  if (!state) {
-    state = { pending: [] };
-    stateByPanel.set(panel, state);
-  }
+  const state = stateByPanel.get(panel) ?? { pending: [] };
+  stateByPanel.set(panel, state);
   return state;
 };
 
@@ -466,19 +463,39 @@ const createDocumentChangeHandler = (
         flowBridge?.onDocumentChanged(document, panel)
     : undefined;
 
-const createViewerReadyCallback =
-  ({
-    viewType,
-    flowBridge,
-  }: Readonly<{
-    viewType: string;
-    flowBridge?: SemanticDiffFlowViewerBridge;
-  }>): ((document: vscode.TextDocument, panel: vscode.WebviewPanel) => void) =>
-  (document, panel) => {
-    if (flowBridge && viewType === AJS_FLOW_VIEWER_TYPE) {
-      flowBridge.onReady(document, panel);
-    }
+const createViewerReadyCallback = ({
+  viewType,
+  flowBridge,
+}: Readonly<{
+  viewType: string;
+  flowBridge?: SemanticDiffFlowViewerBridge;
+}>): ((document: vscode.TextDocument, panel: vscode.WebviewPanel) => void) =>
+  viewType === AJS_FLOW_VIEWER_TYPE
+    ? (document, panel) => flowBridge?.onReady(document, panel)
+    : () => undefined;
+
+const createPerPanelDocumentChange = (
+  buildUnitList: BuildUnitList,
+  viewType: string,
+  flowBridge: SemanticDiffFlowViewerBridge | undefined,
+): ((document: vscode.TextDocument, panel: vscode.WebviewPanel) => void) => {
+  const handlers = new WeakMap<
+    vscode.WebviewPanel,
+    ReturnType<typeof createDebouncedAjsDocumentChange>
+  >();
+  const createHandler = (panel: vscode.WebviewPanel) => {
+    const handler = createDebouncedAjsDocumentChange(
+      buildUnitList,
+      300,
+      createDocumentChangeHandler(viewType, flowBridge),
+    );
+    handlers.set(panel, handler);
+    panel.onDidDispose(() => handler.dispose());
+    return handler;
   };
+  return (document, panel) =>
+    (handlers.get(panel) ?? createHandler(panel))(document, panel);
+};
 
 const createViewerMediator = ({
   context,
@@ -497,11 +514,7 @@ const createViewerMediator = ({
     context,
     viewType,
     store,
-    change: createDebouncedAjsDocumentChange(
-      buildUnitList,
-      300,
-      createDocumentChangeHandler(viewType, flowBridge),
-    ),
+    change: createPerPanelDocumentChange(buildUnitList, viewType, flowBridge),
   });
 
 const createPanelRegistrar =
@@ -703,6 +716,20 @@ const createViewerBundle = (
   return [
     mediator,
     createViewerOpenCommand(options.viewType, factory, options.previewDeps),
+    ...(options.viewType === AJS_UNIFIED_VIEWER_TYPE
+      ? [
+          vscode.commands.registerCommand(
+            "open.ajsbutler.unifiedViewerIndependent",
+            () =>
+              executeOpenPreviewCommand({
+                viewType: options.viewType,
+                panelFactory: factory,
+                deps: options.previewDeps,
+                independent: true,
+              }),
+          ),
+        ]
+      : []),
   ];
 };
 

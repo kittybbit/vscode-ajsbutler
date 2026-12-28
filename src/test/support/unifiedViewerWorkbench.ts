@@ -10,6 +10,92 @@ import {
 
 const listLabel = en["unified.table"];
 const flowLabel = en["unified.flow"];
+const independentCommand = "Open Independent JP1/AJS Unified Viewer";
+
+const runExactCommandWithDiagnostic = async (
+  page: Page,
+  command: string,
+): Promise<void> => {
+  const modifier = process.platform === "darwin" ? "Meta" : "Control";
+  const showCommands = page.getByRole("button", {
+    name: /show all commands|すべてのコマンドを表示/i,
+  });
+  if (
+    (await showCommands.count()) > 0 &&
+    (await showCommands.first().isVisible())
+  ) {
+    await showCommands.first().click();
+  } else {
+    await page.keyboard.press(`${modifier}+Shift+P`);
+  }
+  const input = await waitForQuickInput(page, `command ${command}`);
+  await input.fill(`>${command}`);
+  const rows = page.locator(".quick-input-widget .monaco-list-row");
+  let expectedId: string | null = null;
+  let rowCount = 0;
+  const deadline = Date.now() + 10_000;
+  while (Date.now() < deadline) {
+    const candidates = await rows.evaluateAll((elements) =>
+      elements.map((element) => ({
+        id: element.getAttribute("id"),
+        label: (element as HTMLElement).innerText
+          .split("\n")[0]
+          .replace(/^(File|View): /, "")
+          .trim(),
+      })),
+    );
+    rowCount = candidates.length;
+    const matches = candidates.filter(
+      (candidate) => candidate.label === command,
+    );
+    if (matches.length === 1 && matches[0].id) {
+      expectedId = matches[0].id;
+      break;
+    }
+    await new Promise((resolve) => setTimeout(resolve, 100));
+  }
+  let activeId = await input.getAttribute("aria-activedescendant");
+  for (
+    let step = 0;
+    expectedId && activeId !== expectedId && step < rowCount;
+    step += 1
+  ) {
+    await input.press("ArrowDown");
+    activeId = await input.getAttribute("aria-activedescendant");
+  }
+  console.log(
+    `[ui-test] independent command selection ${JSON.stringify({ expectedId, activeId, rowCount, command })}`,
+  );
+  assert.ok(
+    expectedId && activeId === expectedId,
+    `command ${command} must be the exact active result`,
+  );
+  await input.press("Enter");
+};
+
+const independentWorkbenchState = (page: Page): Promise<unknown> =>
+  page.evaluate(() => ({
+    tabs: Array.from(
+      document.querySelectorAll(".editor-group-container .tabs-container .tab"),
+    ).map((tab) => ({
+      text: tab.textContent?.trim(),
+      resource: tab.getAttribute("data-resource-name"),
+      selected: tab.getAttribute("aria-selected"),
+      active: tab.classList.contains("active"),
+      groupActive: Boolean(tab.closest(".editor-group-container.active")),
+    })),
+    notifications: Array.from(
+      document.querySelectorAll(
+        ".notifications-center, .notifications-toasts, [role=alert]",
+      ),
+    )
+      .map((element) => element.textContent?.trim())
+      .filter(Boolean),
+    quickInput: document
+      .querySelector(".quick-input-widget")
+      ?.textContent?.trim(),
+    focus: document.activeElement?.outerHTML.slice(0, 1000),
+  }));
 const documentContent = [
   "unit=unified-check,,jp1admin,;{ty=g;",
   "el=main-net,n,+0+0;",
@@ -32,7 +118,7 @@ const documentContent = [
 ].join("\n");
 
 const showLargeDefinition = async (page: Page): Promise<Locator> => {
-  await runWorkbenchCommand(page, "New Untitled Text File");
+  await runExactCommandWithDiagnostic(page, "New Untitled Text File");
   const editor = page.locator(".editor-instance .monaco-editor").last();
   await editor.waitFor({ state: "visible" });
   await editor.locator(".view-lines").click();
@@ -1597,89 +1683,266 @@ const waitForRevealedFocus = async (
   }
 };
 
+const waitForActiveUnifiedFrame = async (page: Page): Promise<Frame> => {
+  const deadline = Date.now() + 10_000;
+  while (Date.now() < deadline) {
+    for (const frame of page.frames()) {
+      try {
+        let ancestor: Frame | null = frame;
+        let visible = true;
+        while (ancestor?.parentFrame()) {
+          if (!(await (await ancestor.frameElement()).isVisible()))
+            visible = false;
+          ancestor = ancestor.parentFrame();
+        }
+        const input = unifiedSearchToolbar(frame).locator("input[placeholder]");
+        if (visible && (await input.count()) && (await input.isVisible()))
+          return frame;
+      } catch {
+        /* Webviews can detach during a switch. */
+      }
+    }
+    await new Promise((resolve) => setTimeout(resolve, 50));
+  }
+  throw new Error("No active Unified Viewer frame");
+};
+
 const isGeometryOnly = () =>
   process.env.VIEWER_SEARCH_GEOMETRY_BASE === "1" ||
   process.env.VIEWER_SEARCH_GEOMETRY_FINAL === "1";
 
 export const exerciseUnifiedViewerWorkbench = async (
   page: Page,
+  scope: "all" | "standard" | "independent" = "all",
 ): Promise<void> => {
   const sourceTab = await showLargeDefinition(page);
-  await runWorkbenchCommand(page, "Open JP1/AJS Unified Viewer");
-  const frame = await waitForWebviewFrame(page, [listLabel, flowLabel]);
+  const tabIds = async (): Promise<string[]> =>
+    page
+      .locator(".editor-group-container .tabs-container .tab")
+      .evaluateAll((tabs) =>
+        tabs
+          .map((tab) => tab.getAttribute("data-resource-name"))
+          .filter((id): id is string =>
+            Boolean(id && id.startsWith("webview-")),
+          )
+          .sort(),
+      );
+  const beforeStandard = await tabIds();
+  await runExactCommandWithDiagnostic(page, "Open JP1/AJS Unified Viewer");
+  let frame = await waitForWebviewFrame(page, [listLabel, flowLabel]);
+  const firstStandardId = await page
+    .locator(".editor-group-container.active .tabs-container .tab.active")
+    .getAttribute("data-resource-name");
+  assert.ok(firstStandardId?.startsWith("webview-"));
+  const afterStandard = await tabIds();
+  assert.deepStrictEqual(
+    afterStandard.filter((id) => !beforeStandard.includes(id)),
+    [firstStandardId],
+  );
   if (isGeometryOnly()) {
     await measureUnifiedSearch(page, frame);
     await exerciseStandaloneSearch(page, sourceTab);
     return;
   }
-  await exerciseNoRevealRoundTrip(page, frame);
-  await exerciseValidReveal(frame);
-  const originalViewport = page.viewportSize() ?? { width: 1280, height: 800 };
-  const iframe = await frame.frameElement();
-  const originalIframeStyle = await iframe.getAttribute("style");
-  try {
-    await setWebviewWidth(page, frame, 420, originalViewport.height);
-    await exerciseNarrowTableDetailFocus(frame);
-    await exerciseDefinitionDialog(frame);
-    await exerciseNarrowSearch(frame);
-    await exerciseNarrowAdvancedSearch(frame);
-    await exerciseAdvancedFlowGroupFocus(frame);
-    await exerciseOverlayIsolation(frame);
-    await exerciseModeRoundTripState(frame);
-    const themePicker = await openColorThemePicker(page);
-    const selectedThemeLabel = await findBuiltInHighContrastTheme(
-      page,
-      themePicker,
-    );
-    await selectBuiltInHighContrastTheme(page, themePicker, selectedThemeLabel);
+  if (scope !== "independent") {
+    await exerciseNoRevealRoundTrip(page, frame);
+    await exerciseValidReveal(frame);
+    const originalViewport = page.viewportSize() ?? {
+      width: 1280,
+      height: 800,
+    };
+    const iframe = await frame.frameElement();
+    const originalIframeStyle = await iframe.getAttribute("style");
     try {
-      await themePicker.waitFor({ state: "hidden", timeout: 10_000 });
-      await frame.waitForFunction(
-        () =>
-          [
-            "vscode-high-contrast",
-            "vscode-high-contrast-light",
-            "vscode-high-contrast-dark",
-          ].some((className) => document.body.classList.contains(className)),
-        undefined,
-        { timeout: 10_000 },
+      await setWebviewWidth(page, frame, 420, originalViewport.height);
+      await exerciseNarrowTableDetailFocus(frame);
+      await exerciseDefinitionDialog(frame);
+      await exerciseNarrowSearch(frame);
+      await exerciseNarrowAdvancedSearch(frame);
+      await exerciseAdvancedFlowGroupFocus(frame);
+      await exerciseOverlayIsolation(frame);
+      await exerciseModeRoundTripState(frame);
+      const themePicker = await openColorThemePicker(page);
+      const selectedThemeLabel = await findBuiltInHighContrastTheme(
+        page,
+        themePicker,
+      );
+      await selectBuiltInHighContrastTheme(
+        page,
+        themePicker,
+        selectedThemeLabel,
+      );
+      try {
+        await themePicker.waitFor({ state: "hidden", timeout: 10_000 });
+        await frame.waitForFunction(
+          () =>
+            [
+              "vscode-high-contrast",
+              "vscode-high-contrast-light",
+              "vscode-high-contrast-dark",
+            ].some((className) => document.body.classList.contains(className)),
+          undefined,
+          { timeout: 10_000 },
+        );
+      } catch (error) {
+        const diagnostic = {
+          viewer: await frame.evaluate(() => ({
+            bodyClass: document.body.className,
+            rootClass: document.documentElement.className,
+          })),
+          workbench: await page.evaluate(() => ({
+            bodyClass: document.body.className,
+            workbenchClass:
+              document.querySelector(".monaco-workbench")?.className,
+          })),
+          selectedThemeLabel,
+        };
+        throw new Error(
+          `High Contrast selection was not applied: ${JSON.stringify(diagnostic)}; ${String(error)}`,
+        );
+      }
+      await exerciseNarrowSearch(frame);
+      await exerciseCollapsedFlowGroupSearch(frame);
+    } finally {
+      await iframe.evaluate((element, style) => {
+        const iframeElement = element as HTMLElement;
+        if (style === null) iframeElement.removeAttribute("style");
+        else iframeElement.setAttribute("style", style);
+      }, originalIframeStyle);
+      await page.setViewportSize(originalViewport);
+    }
+    await clickWithWorkbenchDiagnostic(
+      frame,
+      frame.getByRole("button", { name: listLabel, exact: true }),
+    );
+    await assertDefinitionResultOrder(frame, "table");
+    await searchAction(frame, "clear").click();
+    await measureUnifiedSearch(page, frame);
+    await assertWorkerPathPolicy(frame);
+    await exercisePackagedRegex(frame);
+    await exerciseResponsiveRegex(frame);
+    await exerciseStandaloneSearch(page, sourceTab);
+  }
+  if (scope === "standard") return;
+  await sourceTab.click();
+  const beforeReopen = await tabIds();
+  await runExactCommandWithDiagnostic(page, "Open JP1/AJS Unified Viewer");
+  frame = await waitForActiveUnifiedFrame(page);
+  if (!isGeometryOnly()) {
+    const activeTab =
+      ".editor-group-container.active .tabs-container .tab.active";
+    const standardId = await page
+      .locator(activeTab)
+      .getAttribute("data-resource-name");
+    assert.equal(
+      standardId,
+      firstStandardId,
+      "standard command must reuse the original viewer",
+    );
+    assert.deepStrictEqual(
+      await tabIds(),
+      beforeReopen,
+      "standard command must not add a viewer tab",
+    );
+    await unifiedSearchToolbar(frame)
+      .locator("input[placeholder]")
+      .fill("searchtoken-primary");
+    const errors: string[] = [];
+    const onConsole = (message: import("playwright").ConsoleMessage): void => {
+      if (message.type() === "error") errors.push(message.text());
+    };
+    const onPageError = (error: Error): void => {
+      errors.push(String(error));
+    };
+    page.on("console", onConsole);
+    page.on("pageerror", onPageError);
+    try {
+      await sourceTab.click();
+      console.log(
+        `[ui-test] independent before command ${JSON.stringify(await independentWorkbenchState(page))}`,
+      );
+      await runExactCommandWithDiagnostic(page, independentCommand);
+      await page.waitForFunction(
+        ({ selector, oldId }) => {
+          const id = document
+            .querySelector(selector)
+            ?.getAttribute("data-resource-name");
+          return id?.startsWith("webview-") && id !== oldId;
+        },
+        { selector: activeTab, oldId: standardId },
+      );
+      console.log(
+        `[ui-test] independent after command ${JSON.stringify(await independentWorkbenchState(page))}`,
       );
     } catch (error) {
-      const diagnostic = {
-        viewer: await frame.evaluate(() => ({
-          bodyClass: document.body.className,
-          rootClass: document.documentElement.className,
-        })),
-        workbench: await page.evaluate(() => ({
-          bodyClass: document.body.className,
-          workbenchClass:
-            document.querySelector(".monaco-workbench")?.className,
-        })),
-        selectedThemeLabel,
-      };
-      throw new Error(
-        `High Contrast selection was not applied: ${JSON.stringify(diagnostic)}; ${String(error)}`,
+      const state = await independentWorkbenchState(page).catch(
+        (diagnosticError: unknown) => ({
+          diagnosticError: String(diagnosticError),
+        }),
       );
+      throw new Error(
+        `Independent viewer command failed: ${JSON.stringify({ standardId, state, errors })}; ${String(error)}`,
+      );
+    } finally {
+      page.off("console", onConsole);
+      page.off("pageerror", onPageError);
     }
-    await exerciseNarrowSearch(frame);
-    await exerciseCollapsedFlowGroupSearch(frame);
-  } finally {
-    await iframe.evaluate((element, style) => {
-      const iframeElement = element as HTMLElement;
-      if (style === null) iframeElement.removeAttribute("style");
-      else iframeElement.setAttribute("style", style);
-    }, originalIframeStyle);
-    await page.setViewportSize(originalViewport);
+    const independentId = await page
+      .locator(activeTab)
+      .getAttribute("data-resource-name");
+    assert.ok(independentId && independentId !== standardId);
+    const afterIndependent = await tabIds();
+    assert.ok(afterIndependent.includes(standardId));
+    assert.deepStrictEqual(
+      afterIndependent.filter((id) => !beforeReopen.includes(id)),
+      [independentId],
+    );
+    assert.deepStrictEqual(
+      beforeReopen.filter((id) => !afterIndependent.includes(id)),
+      [],
+    );
+    let independentFrame = await waitForActiveUnifiedFrame(page);
+    const independentSearch =
+      unifiedSearchToolbar(independentFrame).locator("input[placeholder]");
+    assert.equal(await independentSearch.inputValue(), "");
+    await independentSearch.fill("searchtoken-secondary");
+    await page.locator(`[data-resource-name="${standardId}"]`).click();
+    await page.waitForFunction(
+      ({ selector, id }) =>
+        document.querySelector(selector)?.getAttribute("data-resource-name") ===
+        id,
+      { selector: activeTab, id: standardId },
+    );
+    frame = await waitForActiveUnifiedFrame(page);
+    assert.equal(
+      await unifiedSearchToolbar(frame)
+        .locator("input[placeholder]")
+        .inputValue(),
+      "searchtoken-primary",
+    );
+    await page.locator(`[data-resource-name="${independentId}"]`).click();
+    await page.waitForFunction(
+      ({ selector, id }) =>
+        document.querySelector(selector)?.getAttribute("data-resource-name") ===
+        id,
+      { selector: activeTab, id: independentId },
+    );
+    independentFrame = await waitForActiveUnifiedFrame(page);
+    assert.equal(
+      await unifiedSearchToolbar(independentFrame)
+        .locator("input[placeholder]")
+        .inputValue(),
+      "searchtoken-secondary",
+    );
+    await page.locator(`[data-resource-name="${standardId}"]`).click();
+    await page.waitForFunction(
+      ({ selector, id }) =>
+        document.querySelector(selector)?.getAttribute("data-resource-name") ===
+        id,
+      { selector: activeTab, id: standardId },
+    );
+    frame = await waitForActiveUnifiedFrame(page);
+    await unifiedSearchToolbar(frame).locator("input[placeholder]").fill("");
+    console.log("[ui-test] independent viewer search state passed");
   }
-  await clickWithWorkbenchDiagnostic(
-    frame,
-    frame.getByRole("button", { name: listLabel, exact: true }),
-  );
-  await assertDefinitionResultOrder(frame, "table");
-  await searchAction(frame, "clear").click();
-  await measureUnifiedSearch(page, frame);
-  await assertWorkerPathPolicy(frame);
-  await exercisePackagedRegex(frame);
-  await exerciseResponsiveRegex(frame);
-  await exerciseStandaloneSearch(page, sourceTab);
 };
