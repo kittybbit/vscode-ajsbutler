@@ -61,6 +61,7 @@ const writeSmokeResult = async (
 export const runDesktopClipboardSmoke = async (
   version: DesktopTestTarget["version"],
   extensionDevelopmentPath: string,
+  scope: "standard" | "independent" = "standard",
 ): Promise<void> => {
   const profile = await fs.mkdtemp(
     path.join(os.tmpdir(), "ajs-flow-desktop-smoke-"),
@@ -88,7 +89,7 @@ export const runDesktopClipboardSmoke = async (
       () => ({ ok: true }) as const,
       (error: unknown) => ({ ok: false, error }) as const,
     );
-    await exerciseUnifiedViewerWorkbench(page);
+    await exerciseUnifiedViewerWorkbench(page, scope);
     console.log(
       `[ui-test] VS Code ${version} Unified Viewer round trips passed`,
     );
@@ -112,6 +113,12 @@ export const runDesktopClipboardSmoke = async (
     await application?.close();
     await fs.rm(profile, { recursive: true, force: true });
   }
+  if (scope === "standard")
+    await runDesktopClipboardSmoke(
+      version,
+      extensionDevelopmentPath,
+      "independent",
+    );
 };
 
 const createSmokeLaunchArgs = (

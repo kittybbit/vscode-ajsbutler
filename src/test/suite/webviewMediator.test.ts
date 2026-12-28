@@ -50,6 +50,67 @@ suite("WebviewMediator", () => {
     mediator.dispose();
   });
 
+  test("delivers updates and close to all panels even when one fails", () => {
+    let onChange: Listener<vscode.TextDocumentChangeEvent> | undefined;
+    let onClose: Listener<vscode.TextDocument> | undefined;
+    const document = {
+      languageId: "jp1ajs",
+      uri: vscode.Uri.parse("file:///one.ajs"),
+    } as vscode.TextDocument;
+    const disposed: string[] = [];
+    const first = {
+      dispose() {
+        disposed.push("first");
+        throw new Error("dispose");
+      },
+    } as unknown as vscode.WebviewPanel;
+    const second = {
+      dispose() {
+        disposed.push("second");
+      },
+    } as unknown as vscode.WebviewPanel;
+    const panels = new Set([first, second]);
+    const changed: vscode.WebviewPanel[] = [];
+    const noop = () => ({ dispose() {} });
+    const mediator = new WebviewMediator({
+      context: { subscriptions: [] } as unknown as vscode.ExtensionContext,
+      viewType: "test",
+      store: {
+        allPanels: panels,
+        panelByUri: () => first,
+        panelsByUri: () => new Set(panels),
+        removePanel: (_uri, panel) => {
+          panels.delete(panel);
+        },
+        removeByUri: () => {},
+        dispose: () => {},
+      },
+      change: (_document, panel) => {
+        changed.push(panel);
+        if (panel === first) throw new Error("change");
+      },
+      deps: {
+        onDidChangeTextDocument(listener) {
+          onChange = listener;
+          return noop();
+        },
+        onDidCloseTextDocument(listener) {
+          onClose = listener;
+          return noop();
+        },
+        onDidRenameFiles: noop,
+        onDidChangeActiveColorTheme: noop,
+        mountPanel: () => {},
+      },
+    });
+    onChange?.({ document } as vscode.TextDocumentChangeEvent);
+    onClose?.(document);
+    assert.deepStrictEqual(changed, [first, second]);
+    assert.deepStrictEqual(disposed, ["first", "second"]);
+    assert.strictEqual(panels.size, 0);
+    mediator.dispose();
+  });
+
   test("routes close, rename, and theme events through focused handlers", () => {
     const removedByUri: string[] = [];
     const mounted: string[] = [];

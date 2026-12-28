@@ -5,6 +5,9 @@ import {
 } from "../../presentation/webview/viewerHostMessages";
 import * as assert from "assert";
 import * as vscode from "vscode";
+import * as fs from "node:fs/promises";
+import * as os from "node:os";
+import * as path from "node:path";
 import type { TelemetryPort } from "../../application/telemetry/TelemetryPort";
 import type { BuildUnitList } from "../../application/unit-list/buildUnitList";
 import type { UnitListDocumentDto } from "../../application/unit-list/unitListDocument";
@@ -47,6 +50,8 @@ const overrideProperty = (
 type ViewerPanelFixture = {
   panel: vscode.WebviewPanel;
   receive: (message: unknown) => void;
+  messages: unknown[];
+  isDisposed: () => boolean;
 };
 
 const registerWritableMemoryFileSystem = (
@@ -118,6 +123,7 @@ const createViewerPanelFixture = (
   title: string,
   postMessage: (message: unknown) => Thenable<boolean> = async () => true,
 ): ViewerPanelFixture => {
+  const messages: unknown[] = [];
   let receive: (message: unknown) => void = () => undefined;
   const disposeListeners: (() => void)[] = [];
   let disposed = false;
@@ -140,14 +146,22 @@ const createViewerPanelFixture = (
       html: "",
       cspSource: "vscode-webview:",
       asWebviewUri: (uri: vscode.Uri) => uri,
-      postMessage,
+      postMessage: (message: unknown) => {
+        messages.push(message);
+        return postMessage(message);
+      },
       onDidReceiveMessage: (listener: (message: unknown) => void) => {
         receive = listener;
         return { dispose: () => undefined };
       },
     },
   } as unknown as vscode.WebviewPanel;
-  return { panel, receive: (message) => receive(message) };
+  return {
+    panel,
+    messages,
+    isDisposed: () => disposed,
+    receive: (message) => receive(message),
+  };
 };
 
 const createViewerLifecycleHarness = (
@@ -248,6 +262,74 @@ const createViewerLifecycleHarness = (
       overrides.reverse().forEach(({ restore }) => restore());
     },
   };
+};
+
+export const exerciseMultiplePanelDocumentWiring = async (): Promise<void> => {
+  const directory = await fs.mkdtemp(path.join(os.tmpdir(), "viewer-wiring-"));
+  const source = vscode.Uri.file(path.join(directory, "source.ajs"));
+  const renamed = vscode.Uri.file(path.join(directory, "renamed.ajs"));
+  await fs.writeFile(source.fsPath, "unit=source,,jp1admin,;{ty=g;}");
+  const document = await vscode.languages.setTextDocumentLanguage(
+    await vscode.workspace.openTextDocument(source),
+    "jp1ajs",
+  );
+  const other = await vscode.workspace.openTextDocument({
+    language: "jp1ajs",
+    content: "unit=other,,jp1admin,;{ty=g;}",
+  });
+  const built: string[] = [];
+  const harness = createViewerLifecycleHarness({
+    buildUnitList: (text) => {
+      built.push(text);
+      return { errors: [] };
+    },
+  });
+  try {
+    const open = harness.commandHandlers.get("open.ajsbutler.unifiedViewer")!;
+    const independent = harness.commandHandlers.get(
+      "open.ajsbutler.unifiedViewerIndependent",
+    )!;
+    harness.setActiveDocument(document);
+    open();
+    independent();
+    harness.setActiveDocument(other);
+    open();
+    const [standard, second, unrelated] = harness.panels;
+    for (const suffix of ["\n# first", "\n# final"]) {
+      const edit = new vscode.WorkspaceEdit();
+      edit.insert(
+        document.uri,
+        document.positionAt(document.getText().length),
+        suffix,
+      );
+      assert.strictEqual(await vscode.workspace.applyEdit(edit), true);
+    }
+    const deadline = Date.now() + 5_000;
+    while (
+      (standard.messages.length < 1 || second.messages.length < 1) &&
+      Date.now() < deadline
+    )
+      await new Promise((resolve) => setTimeout(resolve, 25));
+    assert.deepStrictEqual(built, [document.getText(), document.getText()]);
+    assert.deepStrictEqual(
+      standard.messages.map((message) => (message as { type: string }).type),
+      ["changeDocument"],
+    );
+    assert.deepStrictEqual(
+      second.messages.map((message) => (message as { type: string }).type),
+      ["changeDocument"],
+    );
+    assert.deepStrictEqual(unrelated.messages, []);
+    const rename = new vscode.WorkspaceEdit();
+    rename.renameFile(source, renamed);
+    assert.strictEqual(await vscode.workspace.applyEdit(rename), true);
+    assert.strictEqual(standard.isDisposed(), true);
+    assert.strictEqual(second.isDisposed(), true);
+    assert.strictEqual(unrelated.isDisposed(), false);
+  } finally {
+    harness.restore();
+    await fs.rm(directory, { recursive: true, force: true });
+  }
 };
 
 const flushMicrotasks = async (): Promise<void> => {
@@ -836,7 +918,7 @@ suite("Viewer wiring", () => {
     });
 
     try {
-      assert.strictEqual(subscriptions.length, 6);
+      assert.strictEqual(subscriptions.length, 7);
       assert.strictEqual(new Set(subscriptions).size, subscriptions.length);
       assert.deepStrictEqual(context.subscriptions, []);
       subscriptions.forEach((subscription) => {
@@ -844,6 +926,32 @@ suite("Viewer wiring", () => {
       });
     } finally {
       subscriptions.forEach((subscription) => subscription.dispose());
+    }
+  });
+
+  test("opens an independent panel without replacing the standard panel", () => {
+    const harness = createViewerLifecycleHarness();
+    try {
+      harness.setActiveDocument(harness.document);
+      const open = harness.commandHandlers.get("open.ajsbutler.unifiedViewer");
+      const independent = harness.commandHandlers.get(
+        "open.ajsbutler.unifiedViewerIndependent",
+      );
+      assert.ok(open);
+      assert.ok(independent);
+      open();
+      independent();
+      assert.equal(harness.panels.length, 2);
+      open();
+      assert.equal(harness.panels.length, 2);
+      harness.panels[0].panel.dispose();
+      open();
+      assert.equal(harness.panels.length, 3);
+      harness.panels[1].panel.dispose();
+      open();
+      assert.equal(harness.panels.length, 3);
+    } finally {
+      harness.restore();
     }
   });
 

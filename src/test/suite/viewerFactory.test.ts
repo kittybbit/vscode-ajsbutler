@@ -1,5 +1,6 @@
 import * as assert from "assert";
 import * as vscode from "vscode";
+import { WebviewStore } from "../../presentation/vscode/webview/WebviewStore";
 import type { TelemetryPort } from "../../application/telemetry/TelemetryPort";
 import {
   resolveViewerPanelTitle,
@@ -32,6 +33,55 @@ suite("ViewerFactory", () => {
         store,
         showErrorMessage: async () => undefined,
       });
+
+  test("keeps standard and independent panels isolated through disposal and setup failure", () => {
+    const store = new WebviewStore("test");
+    const document = {
+      uri: vscode.Uri.parse("file:///one.ajs"),
+    } as vscode.TextDocument;
+    const other = {
+      uri: vscode.Uri.parse("file:///two.ajs"),
+    } as vscode.TextDocument;
+    const panels: vscode.WebviewPanel[] = [];
+    let failRegistration = false;
+    const factory = new ViewerFactory({
+      viewType: "test",
+      store,
+      handlers: { onReady: () => {}, onNavigate: () => {} },
+      deps: {
+        createWebviewPanel: () => {
+          const panel = { dispose() {} } as vscode.WebviewPanel;
+          panels.push(panel);
+          return panel;
+        },
+        registerPanel: () => {
+          if (failRegistration) throw new Error("registration");
+        },
+      },
+    });
+    const standard = factory.getPanel(document);
+    const independent = factory.createIndependentPanel(document);
+    const otherPanel = factory.getPanel(other);
+    assert.strictEqual(factory.getPanel(document), standard);
+    assert.deepStrictEqual(
+      store.panelsByUri(document.uri),
+      new Set([standard, independent]),
+    );
+    failRegistration = true;
+    assert.throws(() => factory.createIndependentPanel(document));
+    assert.deepStrictEqual(
+      store.panelsByUri(document.uri),
+      new Set([standard, independent]),
+    );
+    store.removePanel(document.uri, standard);
+    failRegistration = false;
+    const replacement = factory.getPanel(document);
+    assert.notStrictEqual(replacement, independent);
+    store.removePanel(document.uri, independent);
+    assert.strictEqual(store.panelByUri(document.uri), replacement);
+    assert.strictEqual(store.panelByUri(other.uri), otherPanel);
+    store.dispose();
+  });
 
   test("resolves filename-equivalent and stable URI panel titles", () => {
     assert.strictEqual(

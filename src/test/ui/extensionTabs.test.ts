@@ -72,6 +72,40 @@ suite("Extension Test Suite", () => {
     if (opened) await vscode.window.tabGroups.close(opened);
   });
 
+  test("opens an independent viewer and retains the standard panel", async function () {
+    this.timeout(10_000);
+    await activateExtension();
+    const document = await vscode.workspace.openTextDocument({
+      language: LANGUAGE_ID,
+      content: "unit=multi,,jp1admin,;{ty=n;}",
+    });
+    const tabs = () =>
+      vscode.window.tabGroups.all
+        .flatMap((group) => group.tabs)
+        .filter(
+          (tab) =>
+            tab.input instanceof vscode.TabInputWebview &&
+            tab.input.viewType.endsWith(AJS_UNIFIED_VIEWER_TYPE),
+        );
+    await vscode.window.showTextDocument(document);
+    await vscode.commands.executeCommand("open.ajsbutler.unifiedViewer");
+    await waitForCondition(() => tabs().length === 1);
+    const standard = tabs()[0];
+    await vscode.window.showTextDocument(document);
+    await vscode.commands.executeCommand(
+      "open.ajsbutler.unifiedViewerIndependent",
+    );
+    await waitForCondition(() => tabs().length === 2);
+    const independent = tabs().find((tab) => tab !== standard);
+    assert.ok(independent);
+    await vscode.window.tabGroups.close(standard);
+    await vscode.window.showTextDocument(document);
+    await vscode.commands.executeCommand("open.ajsbutler.unifiedViewer");
+    await waitForCondition(() => tabs().length === 2);
+    assert.ok(tabs().includes(independent));
+    await vscode.window.tabGroups.close(tabs());
+  });
+
   test("opens table and flow viewers as webview tabs", async function () {
     this.timeout(7_000);
     await activateExtension();

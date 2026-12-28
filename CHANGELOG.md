@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Added **View: Open Independent JP1/AJS Unified Viewer** to open another
+  panel for the same definition with its own search and display state.
+
 - Added Advanced Search to Unified Viewer with up to 12 combined conditions,
   declaration and effective-value filters for supported JP1 parameters, match
   filtering and highlighting, session history, workspace-saved searches, and

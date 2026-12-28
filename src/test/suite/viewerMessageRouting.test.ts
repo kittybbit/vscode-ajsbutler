@@ -1,4 +1,6 @@
 import * as assert from "assert";
+import * as vscode from "vscode";
+import { WebviewStore } from "../../presentation/vscode/webview/WebviewStore";
 import {
   createCsvExportedEvent,
   createSearchExecutedEvent,
@@ -823,6 +825,84 @@ suite("Viewer message routing", () => {
       "The viewer document could not be refreshed.",
       "Viewer navigation could not be completed.",
     ]);
+  });
+
+  test("keeps the other registered panel active after a send failure", async () => {
+    const uri = vscode.Uri.parse("file:///routing-multiple.ajs");
+    const store = new WebviewStore(AJS_UNIFIED_VIEWER_TYPE);
+    const received: unknown[] = [];
+    const errors: string[] = [];
+    const createPanel = (send: (value: unknown) => Promise<boolean>) => {
+      let receive: (value: unknown) => void = () => undefined;
+      const disposeListeners: (() => void)[] = [];
+      const panel = {
+        webview: {
+          postMessage: send,
+          onDidReceiveMessage: (handler: (value: unknown) => void) => {
+            receive = handler;
+            return { dispose() {} };
+          },
+        },
+        onDidDispose: (handler: () => void) => {
+          disposeListeners.push(handler);
+          return { dispose() {} };
+        },
+        dispose: () => disposeListeners.forEach((handler) => handler()),
+      } as unknown as vscode.WebviewPanel;
+      return { panel, receive: (value: unknown) => receive(value) };
+    };
+    const failing = createPanel(async () => {
+      throw new Error("transport failed");
+    });
+    const survivor = createPanel(async (message) => {
+      received.push(message);
+      return true;
+    });
+    store.add(uri, failing.panel);
+    store.add(uri, survivor.panel, true);
+    for (const fixture of [failing, survivor]) {
+      registerViewerPanel({
+        document: { uri } as vscode.TextDocument,
+        panel: fixture.panel,
+        viewType: AJS_UNIFIED_VIEWER_TYPE,
+        handlers: {
+          onReady: async (_document, panel) => {
+            await panel.webview.postMessage({
+              type: "changeDocument",
+              data: null,
+            });
+          },
+          onNavigate() {},
+        },
+        isActivePanel: () => store.hasPanel(uri, fixture.panel),
+        telemetry: { report() {}, dispose() {} },
+        store,
+        showErrorMessage: async (message) => {
+          errors.push(message);
+          return undefined;
+        },
+      });
+    }
+    try {
+      failing.receive(createViewerReadyRequest());
+      await flushMicrotasks();
+      assert.deepStrictEqual(errors, [
+        "The viewer document could not be refreshed.",
+      ]);
+      assert.strictEqual(store.hasPanel(uri, survivor.panel), true);
+      survivor.receive(createViewerReadyRequest());
+      await flushMicrotasks();
+      assert.deepStrictEqual(received, [
+        { type: "changeDocument", data: null },
+      ]);
+      failing.panel.dispose();
+      assert.strictEqual(store.hasPanel(uri, survivor.panel), true);
+      survivor.receive(createViewerReadyRequest());
+      await flushMicrotasks();
+      assert.strictEqual(received.length, 2);
+    } finally {
+      store.dispose();
+    }
   });
 
   test("registers active-panel guards and cleans up on disposal", () => {

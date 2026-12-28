@@ -5,9 +5,9 @@
 ## エージェントへの要点
 
 - 選択機能: `docs/specs/features/unified-viewer-multi-view`。Replanning、比較基準は `main` の `dc98b46f6831c392c991700fe262799a984622a0`。
-- ライフサイクル状態: S0 は `SLICE_COMMITTED`、S1 は `IMPLEMENTING` のまま保全中。S0b の再計画は新たな独立レビュー・承認待ち。S0 PR #381 の現行先端 `12cdb6c4f6653d96a2400391afa5e283bbe32110` を S0b の基点とし、S1 は S0b のゲート通過後に新基点へ移す。S1 の必須証跡・独立レビューは未完了。
+- ライフサイクル状態: S0 は `SLICE_COMMITTED`、S1 は `SLICE_APPROVED`。S0b PR #382 のゲート通過済み先端 `c9fa188d702114483882d0e8cf2ef9b21d1fcfcb` を S1 の新基点とする。S1 の二人の独立レビュー Ready と自動承認を取得済み、完了コミット待ち。
 - 目的・受入契約: [SPECS](SPECS.md)。Main は独立セッションの入口、復元範囲、競合順序、定義更新、Semantic Diff の対象と overlay を決定した。
-- 次: S0b の再計画レビュー・承認・実装と現行先端ゲートを経て、S1 の新基点に対する検証と二人を含む独立実装レビューを受ける。S1 の品質 NG を保持する。
+- 次: S1 をコミット・PR 公開し、正確な先端の GitHub / Cloud ゲートを確認する。旧基点の品質 NG は履歴として保持する。
 - 旧シェルは S3 の同等性検証前に削除しない。共有対象は検索条件・結果・選択、個別対象は表示コンテキスト・履歴・diff overlay。別定義・独立セッションは隔離する。
 
 ## 根拠と Solution Shape
@@ -23,6 +23,8 @@
 
 ## スタックと承認
 
+S1 完了レビュー: 二人の `implementation-reviewer` が基点 `c9fa188d702114483882d0e8cf2ef9b21d1fcfcb`、追跡差分 SHA-256 `2baade52318ce8789cb570d448039a3bbee2869947625659da2495ff15c40384`、新規 `viewerSessions.ts` SHA-256 `d3b15bfd7bef9722a0af31742aeb4a0ea98b1062ebddb94e50c6236706a1bc0a` を Ready と判定。Main は依頼範囲と `/tmp/unified-s1-manifest.json` の証跡に基づき自動承認した。旧 UI timeout の直接原因は未確定として履歴を保持する。本段落はゲート記録である。
+
 S0b 完了レビュー: `implementation-reviewer` は基点 `bd248ae367d4b8768f00d08ae3fcb87f04c61a7b`、パッチ SHA-256 `0a818ff37bd8b5f8c835aac29a300ec79bc3f388df917d2d120e5c0c677c36e5` を Ready と判定。Main は依頼範囲と `/tmp/unified-s0b-implementation-manifest.txt` の証跡に基づき自動承認した。本段落はゲート記録である。
 
 S0b 重複整理の再計画レビュー: `plan-reviewer` は基点 `c57c77ffda667766515302f0c79f0d9a69a46711`、TASKS SHA-256 `f8fcc06cd7a75137f7a19f6f0d59c2a1d674cf4213af3b40cf15db81fa69c64f` を Ready for approval と判定。Main は利用者の非決定性対策依頼に基づき、記載された範囲を自動承認した。
@@ -37,13 +39,13 @@ S0b 再計画レビュー: `plan-reviewer` は TASKS SHA-256 `6e91e64a757c662864
 
 再計画の契機は公式 SARIF Multitool が対応付けを提供する一方、対応済み測定値の数値悪化を判定できず、現行の公式比較のみという品質契約では S1 の比較が Missing となったこと。Main は公式対応付けを維持し、固定サンプルで検証した汎用クエリによる限定的な数値判定を選択した。既存承認は当時の範囲の来歴として保持し、この再計画は独立レビューと新たな承認を要する。
 
-| 層  | ブランチと PR 基点                                                  | 基点・先端と状態                                                                                                                            |
-| --- | ------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
-| S0  | `feature/unified-viewer-multi-view` → `main`                        | 基点 `dc98b46f6831c392c991700fe262799a984622a0`、PR #381 現行先端 `12cdb6c4f6653d96a2400391afa5e283bbe32110`、必須ゲート Pass               |
-| S0b | `feature/unified-viewer-multi-view-quality-stability` → S0 ブランチ | 基点 `12cdb6c4f6653d96a2400391afa5e283bbe32110`、計画先端 `c57c77ffda667766515302f0c79f0d9a69a46711`、PR 未作成、新再計画レビュー・承認待ち |
-| S1  | `feature/unified-viewer-multi-view-independent` → S0b ブランチ      | 旧基点 `12cdb6c4f6653d96a2400391afa5e283bbe32110`、未コミット差分を保全。新基点は S0b PR のゲート通過済み先端、PR 未作成                    |
-| S2  | `feature/unified-viewer-multi-view-sync` → S1 ブランチ              | S1 の公開済み現行先端を基点に作成、先端・PR 未作成                                                                                          |
-| S3  | `feature/unified-viewer-multi-view-migration` → S2 ブランチ         | S2 の公開済み現行先端を基点に作成、先端・PR 未作成                                                                                          |
+| 層  | ブランチと PR 基点                                                  | 基点・先端と状態                                                                                                              |
+| --- | ------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| S0  | `feature/unified-viewer-multi-view` → `main`                        | 基点 `dc98b46f6831c392c991700fe262799a984622a0`、PR #381 現行先端 `12cdb6c4f6653d96a2400391afa5e283bbe32110`、必須ゲート Pass |
+| S0b | `feature/unified-viewer-multi-view-quality-stability` → S0 ブランチ | 基点 `12cdb6c4f6653d96a2400391afa5e283bbe32110`、PR #382 先端 `c9fa188d702114483882d0e8cf2ef9b21d1fcfcb`、必須ゲート Pass     |
+| S1  | `feature/unified-viewer-multi-view-independent-v2` → S0b ブランチ   | 基点 `c9fa188d702114483882d0e8cf2ef9b21d1fcfcb`、未コミット実装、PR 未作成                                                    |
+| S2  | `feature/unified-viewer-multi-view-sync` → S1 ブランチ              | S1 の公開済み現行先端を基点に作成、先端・PR 未作成                                                                            |
+| S3  | `feature/unified-viewer-multi-view-migration` → S2 ブランチ         | S2 の公開済み現行先端を基点に作成、先端・PR 未作成                                                                            |
 
 S0 の計画・完了コミットは S1 の未コミット製品差分を含めない。Main は既存差分と未追跡製品ファイルの内容・パスを識別して安全に保全し、S0 の検証入力とステージ済み差分から除外する。無関係な `sdd-progressive-disclosure` も変更しない。S0 の PR と正確な先端の必須 GitHub CI・適用 Cloud ゲートを確認してから S1 ブランチを作り、保全した差分を復元して範囲と内容を照合する。保全・分離・復元を確認できなければ停止する。以降も直前 PR の正確な先端に対するゲートを確認し、下層を先にマージしない。各層のレビュー・承認・検証・PR と基点・先端を共通マニフェストに記録する。
 
@@ -105,13 +107,19 @@ S0 の計画・完了コミットは S1 の未コミット製品差分を含め�
 
 ### S1 実装・検証索引
 
-- 現行基点・品質観測・復元差分の識別情報は `/tmp/unified-s1-manifest.json` の `s0_base_resume` を参照。集約 Pass、公式照合の New 0。smells の実入力は基点 393・最終 394 件で、増分は承認済み新規ファイルのみ。各対象の内容と無視対象の有無、分類クエリの固定サンプルを記録した。旧最終観測は新規ファイルを含まず、その NG は履歴として保持する。完全な入力での 3 観測は 2 回が同値・改善、1 回が未変更ファイル間の類似コード 2 件を 15→17 と判定し、NG は解消していない。現行 `pnpm test` 再試行と UI は Pass。独立レビュー・現行先端 CI は Pending。Ready としない。
+- 独立レビュー追加調査で New Untitled と標準ビューのコマンド取り違えを実証。テスト支援を候補行全体の完全一致に修正し、標準 ID の再利用と独立タブ 1 件の追加を前後のタブ集合で確認した。修正後の全ホスト UI・`pnpm test` は Pass、品質集約と公式比較は新規・悪化 0。旧タイムアウトとこの不備の因果は証明できず、旧失敗は Missing として保持する。試行・失敗・証跡はマニフェスト `v2_s0b_base.exact_command_correction`。
+
+- 独立レビューへの診断対応: 承認済みテスト支援で正確なコマンド候補の選択とタブ・通知・エラーを記録。全ホスト UI と Desktop stable の独立操作 3 回は Pass、候補 3 件から正しい行を選択した。旧タイムアウトは再現せず原因を実証できないため Missing を維持。変更後の品質集約と公式比較は新規・悪化 0、`pnpm test` は Pass。詳細はマニフェストの `v2_s0b_base.diagnostic_correction`。
+
+- 新基点 `c9fa188d702114483882d0e8cf2ef9b21d1fcfcb` の全対象と検証は `/tmp/unified-s1-manifest.json` の `v2_s0b_base` に記録。品質集約 Pass、公式照合は新規・悪化 0、既存 yamllint 1 件は両側で同一。`pnpm test` は Desktop stable / 1.75 / Web で Pass。UI の逐次再試行は全ホストで Pass したが、初回の独立タブ待機タイムアウトは製品失敗とハーネス失敗を区別できず Missing。独立レビューは Pending。旧基点の NG は同マニフェストに履歴として保持する。
+
+- 旧基点での品質観測・復元差分の履歴は `/tmp/unified-s1-manifest.json` の `s0_base_resume` を参照。集約 Pass、公式照合の New 0。smells の実入力は基点 393・最終 394 件で、増分は承認済み新規ファイルのみ。各対象の内容と無視対象の有無、分類クエリの固定サンプルを記録した。旧最終観測は新規ファイルを含まず、その NG は履歴として保持する。完全な入力での 3 観測は 2 回が同値・改善、1 回が未変更ファイル間の類似コード 2 件を 15→17 と判定し、NG は解消していない。当時の `pnpm test` 再試行と UI は Pass。
 
 - 計画先端は `0759afaf6f9645afe0e83021edd2cd963a20ea23`。計画後の本ファイルの書式変更は Main が実施し、実質的な計画変更ではない。
 - 標準パネルと独立パネルを別に保持し、パネル単位で登録・除去する。文書変更の debounce はパネル単位とし、閉鎖・名前変更・テーマ変更は対象の全パネルへ配信する。既存の Webview 内状態、Desktop / Web の境界、テレメトリー契約を保持する。同期や旧ビュー移行は S2 / S3 のまま。
 - 変更パスと受入条件の対応、検査ログと内容識別は `/tmp/unified-s1-manifest.json` を参照。S1 の追跡対応は本書末尾の表で維持しており、別の `TRACEABILITY.md` は存在しない。
-- 過去の `pnpm test`・UI・品質結果は履歴としてマニフェストに保持する。新基点での品質観測には未解消の NG があり、現行 S1 の品質 Pass として使用しない。
-- 独立レビュー指摘に対応し、`extension.test.ts` / `viewerWiring.test.ts` で実配線の複数パネル更新・名前変更、`viewerMessageRouting.test.ts` で送信失敗後の他パネルの生存・更新を検査。Desktop 契約スイートと品質集約は Pass。再レビューと品質比較は未完了。
+- 旧基点の `pnpm test`・UI・品質結果は履歴として保持する。現基点の品質集約と比較は上記の結果であり、旧基点の NG と区別する。
+- 独立レビュー指摘に対応し、`extension.test.ts` / `viewerWiring.test.ts` で実配線の複数パネル更新・名前変更、`viewerMessageRouting.test.ts` で送信失敗後の他パネルの生存・更新を検査。Desktop 契約スイートと現基点の品質集約・比較は完了。独立再レビューと UI タイムアウトの原因特定は未完了。
 
 ## S2 — 連携する複数表示
 

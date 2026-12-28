@@ -34,6 +34,14 @@ function readPackageJson(): PackageJson {
 }
 
 suite("Package manifest", () => {
+  test("contributes the independent Unified Viewer command for source editors", () => {
+    const command = readPackageJson().contributes.commands.find(
+      (item) => item.command === "open.ajsbutler.unifiedViewerIndependent",
+    );
+    assert.equal(command?.enablement, "editorLangId == 'jp1ajs'");
+    assert.equal(command?.title, "Open Independent JP1/AJS Unified Viewer");
+  });
+
   test("contributes the Unified Viewer command for JP1/AJS editors", () => {
     const { contributes } = readPackageJson();
     const command = contributes.commands.find(
